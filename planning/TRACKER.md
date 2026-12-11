@@ -1,0 +1,91 @@
+# Blog Aggregator — Tracker
+
+Top-level tracker. Source of requirements: [`blog_aggregator_initial_notes.md`](../blog_aggregator_initial_notes.md).
+Individual work items live in [`tickets/`](tickets/), one file per ticket.
+
+**Conventions**
+- Ticket IDs: `T-NNN`. Open questions: `Q-NN` (product) and `D-NN` (technical decision).
+- Status: `todo` · `in-progress` · `blocked` · `review` · `done` · `dropped`.
+- A ticket's `blocked_by` lists the `Q-`/`D-`/`T-` items that must be resolved first.
+- When a question is resolved, record the answer + date in the Decision Log at the bottom and update any tickets it unblocks.
+
+---
+
+## Milestones
+
+| #  | Milestone | Status | Notes |
+|----|-----------|--------|-------|
+| M0 | Planning: tech stack, architecture, tracking | in-progress | Priority order from notes: stack → architecture → roadmap → Claude setup |
+| M1 | Project setup: scaffolding, tooling, Claude context | todo | Blocked on M0 decisions |
+| M2 | POC: pull articles from 1 RSS feed and display | todo | Can start before most product questions are answered |
+| M3 | Add feeds manually | todo | |
+| M4 | Summaries ("why I'd care") | todo | First LLM feature — settles D-05/D-06 |
+| M5 | Scoring / rating | todo | Blocked on Q-04, Q-05 |
+| M6 | Suggestions (from feeds) | todo | Blocked on Q-01, Q-02 |
+| M7 | Suggestions from in-article links | todo | Needs link classification (is it an article?) |
+| M8 | Accepting feedback (my ratings) | todo | Blocked on Q-06 |
+| M9 | Using feedback: prompt tuning + evals | todo | Wait for real feedback data, not synthetic |
+| M10 | Suggestions from web search | todo | Blocked on Q-10 |
+
+## Tickets
+
+| ID | Title | Milestone | Status | Blocked by |
+|----|-------|-----------|--------|------------|
+| [T-001](tickets/T-001-ticket-tool.md) | Choose ticket / tracking tool | M0 | done | — |
+| [T-002](tickets/T-002-tech-stack.md) | Finalize tech stack | M0 | in-progress | D-01…D-04 |
+| [T-003](tickets/T-003-feed-content-spike.md) | Spike: sample feed content (size, full vs truncated) | M0 | done | — |
+| [T-004](tickets/T-004-architecture.md) | Architecture doc + data model v0 | M0 | todo | T-002 |
+| [T-005](tickets/T-005-backend-scaffold.md) | Backend scaffold (FastAPI, tooling, tests) | M1 | todo | T-002, T-004 |
+| [T-006](tickets/T-006-frontend-scaffold.md) | Frontend scaffold (React, MUI, TanStack Query) | M1 | todo | T-002, T-007 |
+| [T-007](tickets/T-007-claude-context.md) | Claude context: CLAUDE.md + frontend skills | M1 | todo | T-004 |
+| [T-008](tickets/T-008-db-setup.md) | DB setup: feed + document | M2 | todo | T-005 |
+| [T-009](tickets/T-009-rss-ingestion.md) | RSS → DB ingestion (single feed) | M2 | todo | T-008, Q-08 (partial) |
+| [T-010](tickets/T-010-document-read-api.md) | Document read: repo + service + API | M2 | todo | T-008 |
+| [T-011](tickets/T-011-fe-feed-view.md) | FE: article list + article page | M2 | todo | T-006, T-010 |
+| [T-012](tickets/T-012-feed-api.md) | Feed service + API (add/list/remove feeds) | M3 | todo | T-009 |
+| [T-013](tickets/T-013-fe-add-feed.md) | FE: manage feeds + filter by feed | M3 | todo | T-011, T-012 |
+
+M4+ tickets will be written once M2 is done — the POC is expected to sharpen several product questions.
+
+---
+
+## Open questions — product
+
+| ID | Question | Blocks | Current lean |
+|----|----------|--------|--------------|
+| Q-01 | Core framing: **library** (only saved articles) vs **feed aggregator** w/ favorites vs hybrid. What are the top-level views? | M6, FE beyond POC | Hybrid: feeds always browsable; library = things I chose to keep; suggestions = ranked discovery. Revisit after M2. |
+| Q-02 | Accepting a suggestion: add article to library, or add its feed? | M6 | Separate actions: "save article" and "follow feed". |
+| Q-03 | Save vs favorite — one concept or two? | Library feature | Undecided |
+| Q-04 | Relevance — relevant to *what*? Per-topic scores, one topic collection, or a personal profile (evolving)? | M5 | Start with one fixed topic: building agents (evals, tooling, architecture). |
+| Q-05 | Which score dimensions, on what scale? (sensationalism, sales-pitch, relevance, …) | M5 | 1–5 per dimension, stored flexibly so dims can be added. Evals on the ratings stay binary. |
+| Q-06 | Do I need "mark irrelevant"? Separate projects/topics? | M8 | Undecided — may fold into Q-04 |
+| Q-07 | Page structure: landing page? Separate feed vs suggestions pages, or one page with a "boost suggestions" view? Per-feed detail page? | FE beyond POC | POC: single aggregated article list with feed filter. |
+| Q-08 | When does ingestion happen? On refresh, on schedule? What if the app/laptop is off? | T-009 (partial), M3 | POC: manual "refresh" endpoint + refresh-on-startup. Scheduling later. |
+| Q-09 | Mobile access: export/sync library to an existing tool (Readwise, Instapaper, OPML/RSS-out)? | Post-M8 | Defer |
+| Q-10 | Web search: what sources? Cost controls given lower precision? | M10 | Defer |
+| Q-11 | Feed author profiles — worth building? | Post-M5 | Defer |
+| Q-12 | ~~"jev filter?"~~ **Resolved:** use a cheap classifier tier (Jev or a similar model from another provider) as a pre-filter before full LLM scoring | M5 cost planning | Two tiers: cheap classifier triages everything (especially web/link suggestions), full LLM only for survivors. Benchmark against the full LLM on my feedback data (M9). |
+
+## Open questions — technical
+
+| ID | Decision | Blocks | Current lean |
+|----|----------|--------|--------------|
+| D-01 | Database: SQLite vs MongoDB vs other | T-004, T-008 | **SQLite + JSON columns** (see T-002 for tradeoffs) — single file, no server, flexible fields via JSON, FTS5 for search. Mongo would need a running server/container. |
+| D-02 | Run model: local processes vs docker-compose | T-005, Q-08 | Local processes (`uv` + Vite) to start; containerize only if needed |
+| D-03 | Python tooling: `uv`, `ruff`, `pytest`, `pyright`/`mypy` | T-005 | uv + ruff + pytest + pyright |
+| D-04 | Libraries: RSS parsing, full-text extraction, article rendering, FE routing | T-005, T-006, T-011 | feedparser; trafilatura (if feeds are truncated — T-003); sanitized HTML rendering (DOMPurify); TanStack Router |
+| D-05 | LangGraph vs plain LangChain / direct SDK for LLM features | M4 | Decide at M4; default to graph only where there's real branching |
+| D-06 | LangSmith for tracing/evals | M4 | Likely yes for tracing (sampled); evals in M9 |
+| D-07 | LLM provider + model tiers, cost budget per article | M4, M5 | Decide at M4 |
+| D-08 | Stored content format: raw HTML, cleaned HTML, markdown, or several | T-008 | Per T-003: raw HTML + sanitized display HTML + plain text (LLM/search). Max seen ~29k tokens. |
+| D-10 | Ingestion design for per-source quirks: pagination backfill (Blogger), sitemap backfill, link-out stubs with non-unique guid | T-009 | Pluggable per-feed-type adapters; dedupe key falls back to hash(feed, title, date). See T-003 findings. |
+| D-09 | Ticket / tracking tool | everything | See T-001 |
+
+---
+
+## Decision log
+
+| Date | ID | Decision | Notes |
+|------|----|----------|-------|
+| 2026-12-11 | D-09 / T-001 | Tickets as markdown in repo (`planning/`), repo pushed to a GitHub remote | Revisit GitHub Issues once M2 implementation is underway |
+| 2026-12-11 | Q-12 | "Jev filter" = cheap classifier tier (Jev or similar) for pre-filtering before full LLM | Provider-agnostic |

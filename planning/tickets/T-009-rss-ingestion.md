@@ -1,0 +1,17 @@
+---
+id: T-009
+title: RSS → DB ingestion (single feed)
+milestone: M2
+status: todo
+blocked_by: [T-008, Q-08]
+---
+
+## Scope
+- Ingestion service: fetch feed → parse → dedupe on guid/link → (extract full text if needed, per T-003) → store
+- Seed with one feed (murat)
+- Trigger: manual refresh endpoint + on startup (Q-08 lean); idempotent re-runs
+- Backfill: whatever the feed exposes; deeper backfill (archive crawling) is a separate later ticket
+
+## Acceptance
+- [ ] Running ingestion twice creates no duplicates
+- [ ] Tests with a fixture feed (no network in unit tests)
