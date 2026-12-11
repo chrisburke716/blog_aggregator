@@ -88,4 +88,7 @@ M4+ tickets will be written once M2 is done — the POC is expected to sharpen s
 | Date | ID | Decision | Notes |
 |------|----|----------|-------|
 | 2026-12-11 | D-09 / T-001 | Tickets as markdown in repo (`planning/`), repo pushed to a GitHub remote | Revisit GitHub Issues once M2 implementation is underway |
+| 2026-12-11 | D-02 | Local processes (uv backend + Vite dev server); no containers for now | Ingestion scheduling (Q-08) via in-process scheduler with catch-up on startup |
+| 2026-12-11 | D-04 (data layer) | SQLAlchemy 2 + Alembic in repo layer; separate Pydantic schemas at API layer | Assumes SQL DB (D-01 pending) |
+| 2026-12-11 | D-04 (FE router) | TanStack Router | |
 | 2026-12-11 | Q-12 | "Jev filter" = cheap classifier tier (Jev or similar) for pre-filtering before full LLM | Provider-agnostic |

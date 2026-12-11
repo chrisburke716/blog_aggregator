@@ -38,3 +38,17 @@ in JSON columns or a key/value-ish `ratings` table, keeping only stable fields a
 ## Acceptance
 - [ ] Each D-0x answered in the TRACKER decision log
 - [ ] Short "Stack" section ready to paste into CLAUDE.md (T-007)
+
+## Progress (2026-12-11)
+- D-02: **local processes** ✅
+- D-04 data layer: **SQLAlchemy 2 + Alembic**, Pydantic schemas at the API layer ✅
+- D-04 FE router: **TanStack Router** ✅
+- D-01: open. Question raised: does SQLite + JSON rule out vector search later? Answer: no.
+  - `sqlite-vec` extension: `vec0` virtual table, KNN in SQL. Brute force is fast at personal scale
+    (~10k articles). Needs a Python whose sqlite3 allows loading extensions (uv-managed Pythons should; verify in T-005).
+  - Or: store embeddings as BLOBs and compute cosine similarity in numpy. Trivial at this scale.
+  - Or: an embedded vector store (LanceDB/Chroma) next to SQLite.
+  - Escape hatch: SQLAlchemy makes a later move to Postgres + pgvector feasible.
+- D-03: proposed uv + ruff + pytest + pyright. Awaiting confirmation.
+- Remaining libraries (proposed): httpx, feedparser, trafilatura (fallback only), nh3 (server-side HTML
+  sanitizing), pydantic-settings, APScheduler (or a simple asyncio loop) for scheduled ingestion.
