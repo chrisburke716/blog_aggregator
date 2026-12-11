@@ -15,7 +15,7 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 
 | #  | Milestone | Status | Notes |
 |----|-----------|--------|-------|
-| M0 | Planning: tech stack, architecture, tracking | in-progress | Priority order from notes: stack → architecture → roadmap → Claude setup |
+| M0 | Planning: tech stack, architecture, tracking | in-progress | Stack ✅ (T-002). Next: architecture (T-004) |
 | M1 | Project setup: scaffolding, tooling, Claude context | todo | Blocked on M0 decisions |
 | M2 | POC: pull articles from 1 RSS feed and display | todo | Can start before most product questions are answered |
 | M3 | Add feeds manually | todo | |
@@ -32,7 +32,7 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | ID | Title | Milestone | Status | Blocked by |
 |----|-------|-----------|--------|------------|
 | [T-001](tickets/T-001-ticket-tool.md) | Choose ticket / tracking tool | M0 | done | — |
-| [T-002](tickets/T-002-tech-stack.md) | Finalize tech stack | M0 | in-progress | D-01…D-04 |
+| [T-002](tickets/T-002-tech-stack.md) | Finalize tech stack | M0 | done | — |
 | [T-003](tickets/T-003-feed-content-spike.md) | Spike: sample feed content (size, full vs truncated) | M0 | done | — |
 | [T-004](tickets/T-004-architecture.md) | Architecture doc + data model v0 | M0 | todo | T-002 |
 | [T-005](tickets/T-005-backend-scaffold.md) | Backend scaffold (FastAPI, tooling, tests) | M1 | todo | T-002, T-004 |
@@ -91,4 +91,7 @@ M4+ tickets will be written once M2 is done — the POC is expected to sharpen s
 | 2026-12-11 | D-02 | Local processes (uv backend + Vite dev server); no containers for now | Ingestion scheduling (Q-08) via in-process scheduler with catch-up on startup |
 | 2026-12-11 | D-04 (data layer) | SQLAlchemy 2 + Alembic in repo layer; separate Pydantic schemas at API layer | Assumes SQL DB (D-01 pending) |
 | 2026-12-11 | D-04 (FE router) | TanStack Router | |
+| 2026-12-11 | D-01 | SQLite; stable fields as columns, evolving data in JSON columns | Vector search later via sqlite-vec / numpy / embedded store; Postgres+pgvector as escape hatch |
+| 2026-12-11 | D-03 | uv + ruff + pytest + pyright | |
+| 2026-12-11 | D-04 (libs) | httpx, feedparser, trafilatura (fallback), nh3, pydantic-settings, APScheduler | Adjust as we go |
 | 2026-12-11 | Q-12 | "Jev filter" = cheap classifier tier (Jev or similar) for pre-filtering before full LLM | Provider-agnostic |

@@ -2,8 +2,8 @@
 id: T-002
 title: Finalize tech stack
 milestone: M0
-status: in-progress
-blocked_by: [D-01, D-02, D-03, D-04, T-003]
+status: done
+blocked_by: []
 ---
 
 ## Goal
@@ -36,8 +36,8 @@ in JSON columns or a key/value-ish `ratings` table, keeping only stable fields a
 ### D-04 Libraries — feedparser, trafilatura (pending T-003), DOMPurify, TanStack Router, ORM (SQLAlchemy 2 / SQLModel / raw sqlite3)
 
 ## Acceptance
-- [ ] Each D-0x answered in the TRACKER decision log
-- [ ] Short "Stack" section ready to paste into CLAUDE.md (T-007)
+- [x] Each D-0x answered in the TRACKER decision log
+- [x] Short "Stack" section ready to paste into CLAUDE.md (T-007)
 
 ## Progress (2026-12-11)
 - D-02: **local processes** ✅
@@ -52,3 +52,20 @@ in JSON columns or a key/value-ish `ratings` table, keeping only stable fields a
 - D-03: proposed uv + ruff + pytest + pyright. Awaiting confirmation.
 - Remaining libraries (proposed): httpx, feedparser, trafilatura (fallback only), nh3 (server-side HTML
   sanitizing), pydantic-settings, APScheduler (or a simple asyncio loop) for scheduled ingestion.
+
+## Resolution (2026-12-11)
+- D-01: **SQLite** ✅
+- D-03: **uv + ruff + pytest + pyright** ✅
+- Remaining libraries accepted as proposed; adjust as we go.
+
+## Stack (paste into CLAUDE.md, T-007)
+- **Backend:** Python, FastAPI, managed with uv. SQLAlchemy 2 ORM + Alembic migrations on SQLite. Stable fields
+  are columns; evolving data (scores, labels, metadata) goes in JSON columns. Pydantic schemas at the API layer,
+  separate from ORM models. Settings via pydantic-settings + `.env`.
+- **Ingestion:** httpx + feedparser. trafilatura only as a fallback when the feed's text is truncated. nh3 to
+  sanitize HTML for display. APScheduler in-process, with a catch-up fetch on startup.
+- **Quality:** ruff (lint + format), pyright, pytest.
+- **Frontend:** React + TypeScript + Vite, MUI (custom theme), TanStack Query, TanStack Router.
+- **Run model:** local processes (backend via `uv run`, Vite dev server), no containers.
+- **Deferred to M4:** LLM framework (D-05), LangSmith (D-06), LLM provider/models (D-07); cheap classifier tier
+  for pre-filtering (Q-12).
