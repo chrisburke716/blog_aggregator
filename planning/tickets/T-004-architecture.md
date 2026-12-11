@@ -2,7 +2,7 @@
 id: T-004
 title: Architecture doc + data model v0
 milestone: M0
-status: todo
+status: review
 blocked_by: [T-002]
 ---
 

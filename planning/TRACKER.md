@@ -34,7 +34,7 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | [T-001](tickets/T-001-ticket-tool.md) | Choose ticket / tracking tool | M0 | done | — |
 | [T-002](tickets/T-002-tech-stack.md) | Finalize tech stack | M0 | done | — |
 | [T-003](tickets/T-003-feed-content-spike.md) | Spike: sample feed content (size, full vs truncated) | M0 | done | — |
-| [T-004](tickets/T-004-architecture.md) | Architecture doc + data model v0 | M0 | todo | T-002 |
+| [T-004](tickets/T-004-architecture.md) | Architecture doc + data model v0 | M0 | review | — |
 | [T-005](tickets/T-005-backend-scaffold.md) | Backend scaffold (FastAPI, tooling, tests) | M1 | todo | T-002, T-004 |
 | [T-006](tickets/T-006-frontend-scaffold.md) | Frontend scaffold (React, MUI, TanStack Query) | M1 | todo | T-002, T-007 |
 | [T-007](tickets/T-007-claude-context.md) | Claude context: CLAUDE.md + frontend skills | M1 | todo | T-004 |

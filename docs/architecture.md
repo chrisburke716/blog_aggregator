@@ -1,0 +1,168 @@
+# Architecture
+
+Status: **draft v0** (T-004). Stack decisions: [T-002](../planning/tickets/T-002-tech-stack.md).
+This doc covers what M2–M3 need. Later features are sketched only to keep v0 from boxing us in.
+
+## Layers
+
+```
+Frontend (React) ──HTTP/JSON──▶ API ──▶ Service ──▶ Repo ──▶ SQLite
+                                           │
+                                           └──▶ Clients (HTTP fetch, LLM later)
+```
+
+| Layer | Lives in | Does | Never does |
+|---|---|---|---|
+| **API** | `api/` | FastAPI routers, request/response Pydantic schemas, dependency wiring, HTTP errors | Touch repos or the DB session directly; business logic |
+| **Service** | `services/` | Business logic and orchestration; owns the transaction (`commit`); calls repos and clients | Build SQL; know about HTTP request/response shapes |
+| **Repo** | `repos/` | All DB reads and writes via SQLAlchemy; one repo per aggregate (feed, document, …) | Commit; call clients or LLMs; contain business rules |
+| **Client** | `clients/` | Thin wrappers around outside systems (feed HTTP fetch, article fetch, LLM later) | Touch the DB |
+| **Ingestion adapters** | `ingestion/adapters/` | Feed-type-specific parsing and backfill (see below) | Touch the DB. They return plain data objects |
+
+Rules:
+- Dependencies point one way: api → services → repos/clients. Nothing imports "upward".
+- Repos and services return ORM objects. API schemas use `from_attributes` to serialize them. We'll add separate
+  domain objects only if the ORM objects start leaking problems.
+- **Sync everywhere** (sync SQLAlchemy, `def` endpoints, sync httpx). Single user plus SQLite means async buys
+  little. Parallel feed fetching, if needed, uses a thread pool. *(Decision — see review questions.)*
+- Session per request via a FastAPI dependency. Background jobs open their own session.
+
+## Repo layout
+
+```
+backend/
+  pyproject.toml
+  alembic/                      # migrations
+  src/blog_aggregator/
+    main.py                     # app factory, router registration, scheduler start
+    config.py                   # pydantic-settings
+    db.py                       # engine, session factory, SQLite pragmas
+    models/                     # SQLAlchemy ORM models
+    repos/
+    services/
+    clients/
+    ingestion/
+      adapters/                 # generic_feed.py, blogger.py, (sitemap.py later)
+      content.py                # sanitize (nh3), text extraction, trafilatura fallback
+    api/
+      routers/
+      schemas/
+  tests/
+    fixtures/                   # saved sample feeds: no network in unit tests
+frontend/                       # Vite + React + TS (layout defined in T-006/T-007)
+docs/
+planning/
+data/                           # SQLite file lives here (gitignored)
+```
+
+## SQLite setup
+- File at `data/app.db` (path set in config).
+- On connect: `journal_mode=WAL` (API reads don't block the scheduler's writes), `foreign_keys=ON`,
+  `busy_timeout=5000`.
+- Run uvicorn with **a single worker**: the in-process scheduler would duplicate across workers.
+
+## Data model v0
+
+### Built in M2–M3
+
+**feed**
+| column | type | notes |
+|---|---|---|
+| id | int pk | |
+| feed_url | text unique | the actual RSS/Atom URL |
+| site_url | text | homepage |
+| title, description | text | from feed, editable later |
+| adapter | text | `generic` \| `blogger` \| … picks the ingestion adapter |
+| is_active | bool | paused feeds are skipped by the scheduler |
+| etag, last_modified | text | HTTP caching for cheap polling |
+| last_fetched_at | datetime | drives catch-up-on-startup |
+| last_fetch_status, last_fetch_error | text | shown in UI for broken feeds |
+| backfill_state | JSON | adapter-specific cursor (e.g. Blogger `start-index`) and a `complete` flag |
+| extra | JSON | anything else |
+| created_at, updated_at | datetime | |
+
+**document**: one article, whatever its source
+| column | type | notes |
+|---|---|---|
+| id | int pk | |
+| feed_id | fk → feed, **nullable** | null for link/web suggestions later (M7/M10) |
+| source | text | `feed` \| `link` \| `web` \| `manual` |
+| dedupe_key | text | unique together with `feed_id` (see below) |
+| guid | text | as given by the feed, may be junk |
+| url | text, indexed, **not unique** | hamel's link-out stubs all share `https://hamel.dev/` |
+| title, author | text | |
+| published_at, source_updated_at | datetime | |
+| excerpt | text | feed-provided summary/description |
+| content_raw_html | text, *deferred* | exactly what we received |
+| content_html | text, *deferred* | sanitized (nh3), for display |
+| content_text | text, *deferred* | plain text, for LLM input and future full-text search (FTS5) |
+| content_status | text | `full` \| `stub` \| `extracted` \| `failed` |
+| word_count | int | cheap length signal for the UI and for LLM cost estimates |
+| extra | JSON | feed categories/tags, enclosure info, etc. |
+| fetched_at, created_at, updated_at | datetime | |
+
+"Deferred" columns are loaded only when asked for, so list queries never pull article bodies.
+
+**Dedupe key:** guid, if it is present and isn't just the feed's site URL. Otherwise the normalized URL, if that
+isn't the site URL. Otherwise `sha256(feed_id, title, published_at)`. Re-ingesting updates an existing row
+(when `source_updated_at` changes) instead of inserting.
+
+### Sketched, not built (to check that v0 fits)
+
+- **rating** (M5, M8), long format: `document_id, dimension, score, scale, rationale, rater, model,
+  prompt_version, created_at`.
+  - `dimension` is a string (`relevance:agents`, `sensationalism`, `sales_pitch`, …), so a new score needs no
+    migration.
+  - `rater` = `llm` \| `classifier` \| `user`. **My own ratings go in the same table**, so comparing LLM scores
+    with mine (the evals in M9) is a single join.
+  - Keep history (no overwrite), so a prompt change doesn't lose old scores.
+- **document_analysis** (M4): `document_id, kind (summary | why_care | topics), payload JSON, model,
+  prompt_version, created_at`.
+- **document_state** (library, Q-01/Q-03): one row per document with `read_at`, `saved_at`, `dismissed_at`, and
+  maybe `favorited_at`. Waiting on the product questions.
+- **document_link** (M7): `from_document_id, url, anchor_text, is_article (classified), target_document_id`.
+- **Suggestions:** probably **a query, not a table**. A suggestion = a document (from a feed, link or web) that
+  has no `document_state` decision yet, ranked by its ratings. Add a table only if suggestions need their own
+  lifecycle.
+- **Feedback:** covered by `rating` (rater=`user`) plus `document_state`. Add a `feedback` table for free-text
+  notes when needed.
+
+## Ingestion flow
+
+```
+scheduler tick / POST /feeds/{id}/refresh / app startup (if stale)
+  → IngestionService.refresh(feed)
+      → FeedClient.fetch(feed_url, etag, last_modified)      # 304 → done
+      → adapter.parse(response) → [EntryData]                # pure, fixture-testable
+      → for each entry: compute dedupe_key → repo upsert
+          → content.process(entry): sanitize + text; detect stub
+              → stub with a real article URL → fetch + trafilatura → `extracted` or `failed`
+              → stub with only the site URL → keep as `stub`
+      → update feed fetch status → commit
+```
+
+- **Adapters:** `generic` (feedparser, any RSS/Atom) is the default. `blogger` adds paginated backfill.
+  `sitemap` (backfill from sitemap.xml, e.g. hamel) comes later. The adapter is chosen when a feed is added
+  (by detecting the URL pattern) and stored on the feed row.
+- **Backfill** is a separate, resumable operation: `adapter.backfill(feed, state)` yields pages and persists
+  `backfill_state` after each page. It never runs inside the normal refresh.
+- **Scheduling:** APScheduler interval job (default hourly) plus a catch-up on startup when
+  `last_fetched_at` is older than the interval. While the laptop is off nothing runs. The catch-up covers it,
+  unless a feed only keeps a short window (hamel: 20 items) and we stay offline long enough to miss posts.
+  Acceptable.
+
+## API conventions
+- All routes under `/api`. Plural resources: `/api/feeds`, `/api/documents`.
+- List endpoints are paginated (`limit`/`offset` to start) and return list-shaped schemas without article bodies.
+- The frontend gets a typed client generated from FastAPI's OpenAPI schema (decided in T-006).
+
+## Config & secrets
+- `pydantic-settings` reads env vars and `.env`. `.env.example` is committed, `.env` never is.
+- LLM keys arrive in M4. Nothing secret is needed before then.
+
+## Testing
+- **Repos:** run against a real temporary SQLite file (no DB mocks).
+- **Adapters / content:** run against saved fixture feeds (trimmed samples from the T-003 spike, including a
+  hamel link-out stub).
+- **Services:** real repos plus fake clients.
+- **API:** FastAPI `TestClient` over a temp DB.
