@@ -2,7 +2,7 @@
 id: T-004
 title: Architecture doc + data model v0
 milestone: M0
-status: review
+status: done
 blocked_by: [T-002]
 ---
 
@@ -19,5 +19,5 @@ Short `docs/architecture.md` that CLAUDE.md can point to.
 - Config & secrets handling (.env, never committed)
 
 ## Acceptance
-- [ ] docs/architecture.md exists and is ≤ ~2 pages
-- [ ] Data model v0 reviewed by me
+- [x] docs/architecture.md exists and is ≤ ~2 pages
+- [x] Data model v0 reviewed by me

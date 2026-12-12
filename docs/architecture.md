@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **draft v0** (T-004). Stack decisions: [T-002](../planning/tickets/T-002-tech-stack.md).
+Status: **v0** (T-004, reviewed 2026-12-12). Stack decisions: [T-002](../planning/tickets/T-002-tech-stack.md).
 This doc covers what M2–M3 need. Later features are sketched only to keep v0 from boxing us in.
 
 ## Layers
@@ -24,7 +24,7 @@ Rules:
 - Repos and services return ORM objects. API schemas use `from_attributes` to serialize them. We'll add separate
   domain objects only if the ORM objects start leaking problems.
 - **Sync everywhere** (sync SQLAlchemy, `def` endpoints, sync httpx). Single user plus SQLite means async buys
-  little. Parallel feed fetching, if needed, uses a thread pool. *(Decision — see review questions.)*
+  little. Parallel feed fetching and LLM calls use a thread pool.
 - Session per request via a FastAPI dependency. Background jobs open their own session.
 
 ## Repo layout
@@ -73,7 +73,7 @@ data/                           # SQLite file lives here (gitignored)
 | site_url | text | homepage |
 | title, description | text | from feed, editable later |
 | adapter | text | `generic` \| `blogger` \| … picks the ingestion adapter |
-| is_active | bool | paused feeds are skipped by the scheduler |
+| status | text | `active` \| `paused` \| `candidate`. Only `active` feeds are polled (see "Candidate feeds") |
 | etag, last_modified | text | HTTP caching for cheap polling |
 | last_fetched_at | datetime | drives catch-up-on-startup |
 | last_fetch_status, last_fetch_error | text | shown in UI for broken feeds |
@@ -85,8 +85,8 @@ data/                           # SQLite file lives here (gitignored)
 | column | type | notes |
 |---|---|---|
 | id | int pk | |
-| feed_id | fk → feed, **nullable** | null for link/web suggestions later (M7/M10) |
-| source | text | `feed` \| `link` \| `web` \| `manual` |
+| feed_id | fk → feed, **nullable** | the feed this article belongs to, if known. For link/web documents this may point at a `candidate` feed, or be null if no feed was found |
+| source | text | `feed` \| `link` \| `web` \| `manual`: **how we found it**, independent of `feed_id` |
 | dedupe_key | text | unique together with `feed_id` (see below) |
 | guid | text | as given by the feed, may be junk |
 | url | text, indexed, **not unique** | hamel's link-out stubs all share `https://hamel.dev/` |
@@ -103,6 +103,13 @@ data/                           # SQLite file lives here (gitignored)
 
 "Deferred" columns are loaded only when asked for, so list queries never pull article bodies.
 
+**Candidate feeds:** when a link/web document is ingested (M7/M10), we try to discover its site's feed
+(`<link rel="alternate">`, common paths). If one is found, we create a `feed` row with `status=candidate` (not
+polled) and point the document's `feed_id` at it. `source` stays `link`/`web`. "Follow this feed" then means:
+flip the feed to `active` and run ingestion. Candidate feeds also let us aggregate suggestion quality per site
+before following it (ties into Q-11 feed profiles). When ingestion later sees the same article, it matches the
+existing row by URL within the feed, so we don't get a duplicate.
+
 **Dedupe key:** guid, if it is present and isn't just the feed's site URL. Otherwise the normalized URL, if that
 isn't the site URL. Otherwise `sha256(feed_id, title, published_at)`. Re-ingesting updates an existing row
 (when `source_updated_at` changes) instead of inserting.
@@ -110,14 +117,15 @@ isn't the site URL. Otherwise `sha256(feed_id, title, published_at)`. Re-ingesti
 ### Sketched, not built (to check that v0 fits)
 
 - **rating** (M5, M8), long format: `document_id, dimension, score, scale, rationale, rater, model,
-  prompt_version, created_at`.
+  prompt_hash, created_at`.
   - `dimension` is a string (`relevance:agents`, `sensationalism`, `sales_pitch`, …), so a new score needs no
     migration.
   - `rater` = `llm` \| `classifier` \| `user`. **My own ratings go in the same table**, so comparing LLM scores
     with mine (the evals in M9) is a single join.
   - Keep history (no overwrite), so a prompt change doesn't lose old scores.
 - **document_analysis** (M4): `document_id, kind (summary | why_care | topics), payload JSON, model,
-  prompt_version, created_at`.
+  prompt_hash, created_at`.
+- **prompt** (M4): `hash pk, name, template, created_at`. See "Prompt versioning" below.
 - **document_state** (library, Q-01/Q-03): one row per document with `read_at`, `saved_at`, `dismissed_at`, and
   maybe `favorited_at`. Waiting on the product questions.
 - **document_link** (M7): `from_document_id, url, anchor_text, is_article (classified), target_document_id`.
@@ -151,6 +159,17 @@ scheduler tick / POST /feeds/{id}/refresh / app startup (if stale)
   unless a feed only keeps a short window (hamel: 20 items) and we stay offline long enough to miss posts.
   Acceptable.
 
+## Prompt versioning (M4+)
+Prompts live as files in git, so git remains the source of truth for editing and history. Git alone can't say
+which *database row* came from which prompt, though. So:
+- When an LLM call runs, compute `prompt_hash` = short sha of (prompt name + template text). This is automatic,
+  with no manual version bumping.
+- On first use, upsert the template into the `prompt` table under that hash. Every rating/analysis row stores
+  `prompt_hash` and `model`.
+- That enables queries like "scores from the old vs new relevance prompt", "re-run only rows on an outdated
+  prompt", and eval comparisons, without digging through git history.
+- No prompt registry or hub (e.g. LangSmith's) for now. Revisit at D-06.
+
 ## API conventions
 - All routes under `/api`. Plural resources: `/api/feeds`, `/api/documents`.
 - List endpoints are paginated (`limit`/`offset` to start) and return list-shaped schemas without article bodies.
@@ -161,8 +180,14 @@ scheduler tick / POST /feeds/{id}/refresh / app startup (if stale)
 - LLM keys arrive in M4. Nothing secret is needed before then.
 
 ## Testing
+Backend (pytest):
 - **Repos:** run against a real temporary SQLite file (no DB mocks).
 - **Adapters / content:** run against saved fixture feeds (trimmed samples from the T-003 spike, including a
   hamel link-out stub).
 - **Services:** real repos plus fake clients.
 - **API:** FastAPI `TestClient` over a temp DB.
+
+Frontend:
+- **Vitest** (Vite-native, Jest-compatible API, so no separate Jest/Babel config) + **React Testing Library** for
+  component behaviour, and **MSW** to mock the API at the network layer.
+- Playwright e2e later, if needed (from the notes).
