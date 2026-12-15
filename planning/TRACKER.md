@@ -16,7 +16,7 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | #  | Milestone | Status | Notes |
 |----|-----------|--------|-------|
 | M0 | Planning: tech stack, architecture, tracking | done | Stack (T-002), architecture (T-004), testing approach ([docs/testing.md](../docs/testing.md)) |
-| M1 | Project setup: scaffolding, tooling, Claude context | in-progress | Backend scaffold (T-005) and Claude context (T-007) done. Next: T-006, T-014 |
+| M1 | Project setup: scaffolding, tooling, Claude context | in-progress | Backend scaffold (T-005) and Claude context (T-007) done. Next: T-006, T-014, T-015 |
 | M2 | POC: pull articles from 1 RSS feed and display | todo | Can start before most product questions are answered |
 | M3 | Add feeds manually | todo | |
 | M4 | Summaries ("why I'd care") | todo | First LLM feature — settles D-05/D-06 |
@@ -39,6 +39,7 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | [T-006](tickets/T-006-frontend-scaffold.md) | Frontend scaffold (React, MUI, TanStack Query) | M1 | in-progress | — |
 | [T-007](tickets/T-007-claude-context.md) | Claude context: CLAUDE.md + frontend skills | M1 | done | — |
 | [T-014](tickets/T-014-ci.md) | CI: run make check on every PR | M1 | todo | — |
+| [T-015](tickets/T-015-qa-skill.md) | QA skill: Claude runs the manual QA checks | M1 | todo | T-006 |
 | [T-008](tickets/T-008-db-setup.md) | DB setup: feed + document | M2 | todo | — |
 | [T-009](tickets/T-009-rss-ingestion.md) | RSS → DB ingestion (single feed) | M2 | todo | T-008, Q-08 (partial) |
 | [T-010](tickets/T-010-document-read-api.md) | Document read: repo + service + API | M2 | todo | T-008 |
@@ -88,6 +89,7 @@ M4+ tickets will be written once M2 is done — the POC is expected to sharpen s
 
 | Date | ID | Decision | Notes |
 |------|----|----------|-------|
+| 2026-12-15 | Workflow | Manual QA step after review: each ticket gets a `## Manual QA` checklist the user runs in the app; merge-check requires it. T-015 plans a `/qa` skill so Claude runs it | CLAUDE.md, [docs/testing.md](../docs/testing.md), [T-015](tickets/T-015-qa-skill.md) |
 | 2026-12-15 | T-006 | Confirms the T-007 frontend choices. TypeScript pinned to 5.9 and ESLint to 9 until openapi-typescript / typescript-eslint / jsx-a11y support newer; code-based TanStack routes; generated `schema.d.ts` committed; frontend included in `make check` | [T-006](tickets/T-006-frontend-scaffold.md), [frontend skill](../.claude/skills/frontend/SKILL.md) |
 | 2026-12-15 | T-007 | Frontend conventions (provisional, T-006 confirms): `openapi-typescript` + `openapi-fetch` client, no global state library, no date library, ESLint `react-hooks` + `jsx-a11y` + `react/no-danger`, light mode only, desktop-first | [frontend skill](../.claude/skills/frontend/SKILL.md) |
 | 2026-12-14 | Workflow | `merge-check` skill updates tracker/tickets/docs/PR description before merge; a PreToolUse hook blocks PR merges (gh CLI and the T3 merge tool) unless the PR head sha passed it | `.claude/skills/merge-check/`, `.claude/hooks/` |

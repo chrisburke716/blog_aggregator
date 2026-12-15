@@ -40,6 +40,9 @@ user decision and ask once, at the end of this step.
 - Acceptance checkboxes ticked only for what is actually done and verified.
 - Implementation notes say what was built and any deviation from the plan.
 - Review outcome recorded if a review ran (what was fixed, what was dropped).
+- `## Manual QA` section exists, and every check is ticked or marked as failed with what happened.
+  Unticked checks: ask the user whether they ran them. A failed check is a blocker (not ready to merge).
+  No section: the change must have nothing to run (docs, planning) and say so.
 - Lessons / follow-ups written down.
 
 **Follow-ups**

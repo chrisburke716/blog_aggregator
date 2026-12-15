@@ -46,7 +46,18 @@ I have less FE experience → T-007's frontend skills should land first so the s
 - Verified: `make check` passes (8 backend + 4 frontend tests); `make dev` + `make dev-fe` serve the app and
   `/api/health` through the Vite proxy. `react/no-danger` confirmed to fire.
 
-## Review outcome (multi-review, 2026-12-15)
+## Manual QA
+Run `make migrate`, then `make dev` and `make dev-fe` in two terminals, and open http://localhost:5173.
+- [ ] The page shows a teal app bar with "Blog Aggregator" and a visible white "Home" link, the "Articles"
+      heading, and a green "Backend OK, database connected" alert.
+- [ ] Tab from the address bar: focus lands on "Home" with a visible focus outline; Enter keeps you on `/`.
+- [ ] Stop `make dev` and reload: a grey skeleton briefly, then (about a second later) a red "Backend
+      unavailable" alert with a Retry button.
+- [ ] Start `make dev` again and click Retry: the button reads "Retrying…" while disabled, then the green alert.
+- [ ] `curl -i localhost:5173/api/health` returns `200` with `{"ok":true,"database":true}` (proxy works).
+- [ ] Open http://localhost:5173/nope: the app bar still renders (TanStack's default not-found text below it).
+- [ ] Browser console has no errors or warnings, apart from the React DevTools suggestion.
+ (multi-review, 2026-12-15)
 Fixed: the nav link was invisible (MUI Link defaults to primary on a primary AppBar; theme now makes links
 inside the AppBar inherit the bar's text color); `gen:api` now has Python write the schema into
 `node_modules/.cache/` instead of redirecting stdout into `frontend/openapi.json`, so a failed run leaves nothing
