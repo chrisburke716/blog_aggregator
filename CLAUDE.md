@@ -45,7 +45,8 @@ test behavior through public methods, every bug fix adds a test. LLM evals are s
 1. One branch and one PR per ticket: `t-NNN-short-name`. Set the ticket to `in-progress`.
 2. Build it, keeping `make check` green. Note deviations from the plan in the ticket as you go.
 3. Open the PR (use the `pr-description` skill for the body).
-4. `/multi-review`, then fix what's worth fixing. Record what was fixed and what was dropped in the ticket.
+4. `/multi-review`, then fix what's worth fixing. Record what was fixed and what was dropped in the ticket,
+   and add a "Lessons" section: what you'd do differently, what the workflow should change.
 5. `/merge-check`: brings the ticket, tracker, docs and PR description up to date and records a pass.
    A PreToolUse hook blocks merges of any PR head that hasn't passed it.
 6. The user decides when to merge.

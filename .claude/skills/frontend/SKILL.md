@@ -28,7 +28,7 @@ frontend/src/
   theme.ts              # the one MUI theme: palette, typography, component defaults
   api/
     schema.d.ts         # generated, never edited by hand (`npm run gen:api`)
-    client.ts           # the openapi-fetch client; base URL /api
+    client.ts           # the openapi-fetch client; no baseUrl (schema paths already start with /api)
     <resource>.ts       # query keys + hooks per resource: documents.ts, feeds.ts
   routes/               # one file per route (TanStack Router)
   components/           # shared presentational components
@@ -51,9 +51,10 @@ Tests sit next to the code: `ArticleList.tsx` + `ArticleList.test.tsx`.
     return useQuery({
       queryKey: documentKeys.list(params),
       queryFn: async () => {
-        const { data, error } = await client.GET('/api/documents', { params: { query: params } });
-        if (error) throw error;
-        return data;
+        const { data, error, response } = await client.GET('/api/documents', { params: { query: params } });
+        // FastAPI errors are `{detail}` objects, not Errors; empty error bodies are falsy. Check the status.
+        if (!response.ok) throw new Error(`${response.status}: ${JSON.stringify(error?.detail ?? '')}`);
+        return data!;
       },
     });
   }
@@ -63,7 +64,7 @@ Tests sit next to the code: `ArticleList.tsx` + `ArticleList.test.tsx`.
   asks for optimistic updates.
 - Every view that fetches renders all four states: **loading** (MUI `Skeleton` shaped like the content),
   **error** (an `Alert` with a retry button calling `refetch`), **empty** (a sentence saying what to do next),
-  and **data**. Write them as early returns at the top of the component.
+  and **data**. Write them as early returns at the top of the component, and test all four.
 
 ## State and effects
 Follows react.dev's [You Might Not Need an Effect](https://react.dev/learn/you-might-not-need-an-effect)
@@ -94,15 +95,18 @@ and [Choosing the State Structure](https://react.dev/learn/choosing-the-state-st
   `p: 2`, `borderRadius: 1`), never hex codes or raw pixels.
 - Change MUI defaults once, in the theme's `components` section, not per usage.
 - Layout with `Stack`, `Box` and `Container`; `Grid` only for real grids.
-- Desktop-first, but nothing may scroll sideways at 375px wide.
-- Light and dark both work: the theme defines both palettes.
+- Desktop-first. Light mode only.
 
 ## Article HTML (security)
 Feed content is untrusted. The backend sanitizes it with nh3, and the frontend sanitizes again with DOMPurify.
 - Exactly one component renders article HTML (`ArticleContent`). It runs `DOMPurify.sanitize` and is the only
-  place `dangerouslySetInnerHTML` is allowed. A lint rule or review flags it anywhere else.
-- Links inside articles and to external sites open with `target="_blank" rel="noopener noreferrer"`.
-- Images inside articles get `max-width: 100%` and `loading="lazy"`.
+  place `dangerouslySetInnerHTML` is allowed. ESLint's `react/no-danger` is on everywhere and disabled for
+  that one file.
+- DOMPurify strips `target`, and feed HTML rarely has `rel` or `loading`. So `ArticleContent` adds them in a
+  DOMPurify `afterSanitizeAttributes` hook: every `<a>` gets `target="_blank" rel="noopener noreferrer"`
+  (overwriting whatever the feed had), every `<img>` gets `loading="lazy"`. Images get `max-width: 100%`
+  via `sx`.
+- Links the app itself renders to external sites also use `target="_blank" rel="noopener noreferrer"`.
 
 ## Accessibility
 - Semantic elements first: buttons are `Button`/`IconButton`, links are `Link`. No clickable `div`.
@@ -117,16 +121,15 @@ Feed content is untrusted. The backend sanitizes it with nh3, and the frontend s
 - Navigate with the router's `Link` and `useNavigate`, never `window.location`.
 
 ## Testing
-See `docs/testing.md`. Concretely:
-- Query by what the user sees: `getByRole('button', { name: 'Refresh' })`, `getByText`. Avoid `getByTestId`
-  unless nothing else works. Never assert on class names or MUI internals.
+Rules are in `docs/testing.md` (colocated tests, test what the user sees, typed MSW handlers, all view
+states). Specifics:
+- Prefer `getByRole`/`getByText`; `getByTestId` only when nothing else works. Never assert on class names
+  or MUI internals.
 - `userEvent` for interaction, `findBy...` to wait for async results.
-- MSW handlers in `src/test/handlers.ts` return data typed with the generated schema types, so a backend
-  change breaks the test at compile time. Override per test with `server.use(...)` for error and empty cases.
-- Every data-fetching view gets loading, error and empty-state tests.
+- Handlers live in `src/test/handlers.ts`; override per test with `server.use(...)` for error and empty cases.
 - A fresh `QueryClient` per test with `retry: false` (the render helper in `src/test/` does this).
 
 ## Before you finish
 - `npm run lint`, `npm run typecheck`, `npm test` pass (and `make check` once it includes the frontend).
-- Check the change in the browser at desktop width and at 375px, in light and dark mode.
+- Check the change in the browser.
 - New patterns not covered here: add them to this file.

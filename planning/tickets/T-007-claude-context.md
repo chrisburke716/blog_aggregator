@@ -31,3 +31,13 @@ per ticket; keep a "lessons" section in each ticket to feed that.
   (DOMPurify in one component), accessibility, routing (filters in search params), testing.
 - Choices the skill makes ahead of T-006 (T-006 can overturn them): `openapi-typescript` + `openapi-fetch`
   for the typed client; no global state library; no date library; ESLint with `react-hooks` + `jsx-a11y`.
+
+## Review outcome (multi-review, 2026-12-15)
+Fixed: client base URL (schema paths already include `/api`), the example now checks `response.ok` and
+throws a real `Error`, DOMPurify hook for link/img attributes, `react/no-danger` named, decision-log row,
+architecture.md points to the skill, T-006 "Carried over" list, Lessons step in the CLAUDE.md workflow,
+testing section trimmed to what docs/testing.md lacks. Dropped: dark mode and the 375px check (no ticket
+asked for them). Skipped: a layout section in CLAUDE.md (it links to architecture.md, which has one).
+
+## Lessons
+- Example code in a skill gets copied verbatim; check it against the real app (here the `/api` prefix).
