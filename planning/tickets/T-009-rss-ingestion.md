@@ -15,3 +15,7 @@ blocked_by: [T-008, Q-08]
 ## Acceptance
 - [ ] Running ingestion twice creates no duplicates
 - [ ] Tests with a fixture feed (no network in unit tests)
+
+## Carried over
+- Decide httpx vs httpx2 for the feed client (T-005 switched the test dependency to httpx2 because Starlette
+  deprecated httpx in TestClient). Record the decision in docs/architecture.md.

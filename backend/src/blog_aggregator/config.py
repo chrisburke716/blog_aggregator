@@ -16,7 +16,6 @@ class Settings(BaseSettings):
     )
 
     database_url: str = f"sqlite:///{REPO_ROOT / 'data' / 'app.db'}"
-    log_level: str = "INFO"
 
 
 @lru_cache
