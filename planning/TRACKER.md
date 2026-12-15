@@ -88,6 +88,7 @@ M4+ tickets will be written once M2 is done — the POC is expected to sharpen s
 
 | Date | ID | Decision | Notes |
 |------|----|----------|-------|
+| 2026-12-14 | Workflow | `merge-check` skill updates tracker/tickets/docs/PR description before merge; a PreToolUse hook blocks PR merges (gh CLI and the T3 merge tool) unless the PR head sha passed it | `.claude/skills/merge-check/`, `.claude/hooks/` |
 | 2026-12-14 | Testing | Testing approach accepted: tests vs evals kept separate, real SQLite, no network, fixtures per source quirk, backend `tests/` mirrors src, frontend tests colocated, no coverage target, CI runs `make check` (T-014) | [docs/testing.md](../docs/testing.md) |
 | 2026-12-14 | Logging | stdlib `logging` to stdout + rotating file `data/logs/app.log`; anything worth querying (feed errors, LLM usage) lives in the DB, not logs. Implement in T-009 | [docs/architecture.md](../docs/architecture.md#logging) |
 | 2026-12-14 | T-005 | `UTCDateTime` column type for all datetimes (SQLite drops tzinfo); `/api/health` returns 503 when unhealthy | From PR #1 review |

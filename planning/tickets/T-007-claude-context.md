@@ -8,7 +8,8 @@ blocked_by: [T-004]
 
 ## Scope
 - Root `CLAUDE.md`: stack, layout, commands, layering rules, link to architecture doc, testing doc + tracker,
-  ticket workflow, PR workflow (branch per ticket, `/multi-review` before merge)
+  ticket workflow, PR workflow (branch per ticket, `/multi-review` for review, then `/merge-check` before merge;
+  a hook enforces merge-check)
 - Frontend skill(s): React/MUI/TanStack Query conventions, component structure, data-fetching patterns, testing — the
   strongest guardrails go here since this is my weaker area
 - Backend conventions (could live in CLAUDE.md unless it grows)
