@@ -43,5 +43,21 @@ I have less FE experience → T-007's frontend skills should land first so the s
   - Client passes `fetch: (r) => globalThis.fetch(r)`: openapi-fetch otherwise keeps the import-time fetch,
     which MSW hasn't patched yet, so tests hit the network.
   - The error check from the skill's example moved into one helper, `ensureOk` in `api/client.ts`.
-- Verified: `make check` passes (8 backend + 3 frontend tests); `make dev` + `make dev-fe` serve the app and
+- Verified: `make check` passes (8 backend + 4 frontend tests); `make dev` + `make dev-fe` serve the app and
   `/api/health` through the Vite proxy. `react/no-danger` confirmed to fire.
+
+## Review outcome (multi-review, 2026-12-15)
+Fixed: the nav link was invisible (MUI Link defaults to primary on a primary AppBar; theme now makes links
+inside the AppBar inherit the bar's text color); `gen:api` now has Python write the schema into
+`node_modules/.cache/` instead of redirecting stdout into `frontend/openapi.json`, so a failed run leaves nothing
+to commit and stdout logging can't corrupt it; added an app-shell test that renders the real router; loading
+skeleton has `role="status"`; app retries once instead of three times; Retry shows "Retrying…" while it runs;
+dropped a condition that could never be false; typed the 503 test handler.
+Skipped: Skeleton `height={48}` (a component prop, not styling), `eslint.config.js` in tsconfig `include`,
+`ensureOk` and empty 2xx bodies (no 204 endpoint yet).
+
+## Lessons
+- Test the app shell through the real router, not just the page: the invisible link would have shown up in a
+  browser check, and the shell test now guards the structure.
+- Library defaults collide with themes (Link color on a primary AppBar). Look at the page once before calling
+  a UI change done.

@@ -1,13 +1,14 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import type { Schemas } from '../api/client';
 import { server } from '../test/server';
 import { renderWithProviders } from '../test/render';
 import { HomePage } from './index';
 
 test('shows a placeholder while the health check loads', () => {
   renderWithProviders(<HomePage />);
-  expect(screen.getByLabelText('Checking backend')).toBeInTheDocument();
+  expect(screen.getByRole('status', { name: 'Checking backend' })).toBeInTheDocument();
 });
 
 test('shows backend status when healthy', async () => {
@@ -17,7 +18,9 @@ test('shows backend status when healthy', async () => {
 
 test('shows an error with retry when unhealthy, and recovers', async () => {
   server.use(
-    http.get('/api/health', () => HttpResponse.json({ ok: false, database: false }, { status: 503 })),
+    http.get('/api/health', () =>
+      HttpResponse.json({ ok: false, database: false } satisfies Schemas['HealthResponse'], { status: 503 }),
+    ),
   );
   renderWithProviders(<HomePage />);
   expect(await screen.findByText(/Backend unavailable \(503\)/)).toBeInTheDocument();

@@ -15,7 +15,11 @@ export const theme = createTheme({
   },
   shape: { borderRadius: 8 },
   components: {
-    MuiAppBar: { defaultProps: { elevation: 0, color: 'primary' } },
+    MuiAppBar: {
+      defaultProps: { elevation: 0, color: 'primary' },
+      // MUI Link defaults to the primary color, which would vanish on the primary-colored bar.
+      styleOverrides: { root: { '& .MuiLink-root': { color: 'inherit' } } },
+    },
     MuiButton: { defaultProps: { disableElevation: true } },
   },
 });

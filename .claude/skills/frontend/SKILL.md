@@ -133,5 +133,5 @@ states). Specifics:
 
 ## Before you finish
 - `npm run lint`, `npm run typecheck`, `npm test` pass (and `make check` once it includes the frontend).
-- Check the change in the browser.
+- Check the change in the browser (`make dev` + `make dev-fe`). Tests in jsdom never see colors or layout.
 - New patterns not covered here: add them to this file.

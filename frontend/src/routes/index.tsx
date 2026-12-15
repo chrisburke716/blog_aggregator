@@ -20,21 +20,23 @@ export function HomePage() {
 }
 
 function BackendStatus() {
-  const { data, error, isPending, refetch } = useHealth();
+  const { error, isPending, isFetching, refetch } = useHealth();
 
-  if (isPending) return <Skeleton variant="rounded" height={48} aria-label="Checking backend" />;
+  if (isPending)
+    return <Skeleton variant="rounded" height={48} role="status" aria-label="Checking backend" />;
   if (error)
     return (
       <Alert
         severity="error"
         action={
-          <Button color="inherit" size="small" onClick={() => refetch()}>
-            Retry
+          <Button color="inherit" size="small" disabled={isFetching} onClick={() => refetch()}>
+            {isFetching ? 'Retrying…' : 'Retry'}
           </Button>
         }
       >
         Backend unavailable ({error.message})
       </Alert>
     );
-  return <Alert severity="success">Backend OK{data.database ? ', database connected' : ''}</Alert>;
+  // A 2xx always means the database answered: the backend returns 503 otherwise.
+  return <Alert severity="success">Backend OK, database connected</Alert>;
 }
