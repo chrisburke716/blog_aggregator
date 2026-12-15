@@ -64,9 +64,21 @@ Tests sit next to the code: `ArticleList.tsx` + `ArticleList.test.tsx`.
 - Every view that fetches renders all four states: **loading** (MUI `Skeleton` shaped like the content),
   **error** (an `Alert` with a retry button calling `refetch`), **empty** (a sentence saying what to do next),
   and **data**. Write them as early returns at the top of the component.
-- Never copy query data into `useState`. Derive from it during render.
-- No `useEffect` to fetch data, sync state or respond to events. Effects are only for talking to things
-  outside React (focus, a third-party widget). If you're writing one, say why in a comment.
+
+## State and effects
+Follows react.dev's [You Might Not Need an Effect](https://react.dev/learn/you-might-not-need-an-effect)
+and [Choosing the State Structure](https://react.dev/learn/choosing-the-state-structure).
+- Keep state minimal. Anything computable from props, state or query data is computed during render, never
+  stored. Never copy query data into `useState`. Replace contradictory booleans with one status value.
+- No `useEffect` to fetch data, derive state or respond to events. Effects are only for syncing with things
+  outside React (focus, a third-party widget, a browser API). If you're writing one, say why in a comment.
+- Work caused by a user action (a POST, notifying the parent, navigating) goes in the event handler.
+- To reset a component's state when an id changes, give it `key={id}`. Don't clear state in an effect.
+- Subscribing to a browser API (`matchMedia`, online status): `useSyncExternalStore`, not an effect.
+- Every effect cleans up after itself (React runs effects twice in dev to catch this). Never disable
+  `react-hooks/exhaustive-deps`; if it complains, restructure the code.
+- No `useMemo`/`useCallback` by default; add one only for a measured slow render or a dependency that
+  needs a stable identity.
 
 ## Components
 - Function components with a typed props object. One exported component per file, named like the file.
