@@ -1,0 +1,68 @@
+# Testing
+
+How this project is tested and why. Architecture context: [architecture.md](architecture.md).
+
+## Principles
+- **Tests check that the code is correct. Evals check that LLM output is good.** These are kept separate:
+  - **Tests** are fast and give the same result every run. They use no real LLM and gate every merge (`make check`).
+  - **Evals** use the real LLM, cost money and vary between runs. They are never part of `make check`. They
+    arrive in M9, are pass/fail, and are built from real feedback data rather than synthetic data.
+- **Test behavior, not implementation.** Test each layer through its public methods. A refactor that keeps
+  behavior the same should not break tests.
+- **No network in tests.** External data (feeds, article pages, LLM responses) comes from saved fixtures or
+  fake clients.
+- **Real database, never mocked.** SQLite is a temp file per test: fast and realistic.
+- **Every bug fix adds a test that would have caught it.**
+- **Keep the suite fast:** a few seconds, so it gets run constantly by you and by agents.
+- **No coverage target.** Check coverage occasionally to find code with no tests at all.
+
+## Backend (pytest)
+
+### Layout
+One `tests/` folder (outside the package) mirroring `src/blog_aggregator/`:
+
+```
+backend/tests/
+  conftest.py          # shared fixtures: settings, engine, session, client, data helpers
+  fixtures/            # saved sample feeds and pages (from real sources, trimmed)
+  repos/  services/  api/  ingestion/  models/
+```
+
+The suite currently has only flat files (`test_health.py`, `test_models.py`, `test_migrations.py`). Split them
+into these folders once a layer has more than one test file (starting in T-008).
+
+### What each layer's tests look like
+`tests/test_health.py` has one example test per layer.
+
+| Layer | How | Weight |
+|---|---|---|
+| Repos | Real temp SQLite via the `session` fixture | Many |
+| Services | Real repos + **fake clients** (feed fetcher, LLM). Assert on results and on what was committed | Most |
+| Ingestion adapters / content | Pure functions over fixture files from `tests/fixtures/` | Many: every source quirk gets one |
+| API | `TestClient` (`client` fixture) over a temp DB. Check wiring, status codes and response shape, not business logic again | A few per endpoint |
+| Models | Custom column types and constraints (e.g. `UTCDateTime` round trip) | As needed |
+| Migrations | Upgrade a fresh DB to head; **drift check**: models and migrations must match (added in T-008) | 2 tests |
+
+### Conventions
+- **Test data:** small builder functions in `conftest.py`, e.g. `make_feed(session, **overrides)`. No
+  factory library.
+- **Swapping a dependency** in API tests: `client.app.dependency_overrides[get_x_service] = ...`
+  (see `test_api_health_returns_503_when_unhealthy`).
+- **Test-only ORM models** use their own `DeclarativeBase`, never the app's `Base`, so they don't pollute the
+  metadata Alembic compares against (see `tests/test_models.py`).
+- **Ingestion quirks** from [T-003](../planning/tickets/T-003-feed-content-spike.md) each become a fixture
+  test: Blogger pagination, hamel's link-out posts that share a guid/link, dedupe on re-ingest, truncated
+  content.
+- **LLM code** (M4+) is tested with a fake LLM client that returns canned responses. These tests check
+  prompt assembly, parsing, error handling and what gets stored, not output quality (that's evals).
+
+## Frontend (Vitest)
+- **Vitest + React Testing Library + MSW.** Tests live **next to the code** (`ArticleList.tsx` +
+  `ArticleList.test.tsx`), the usual convention for Vitest/React.
+- Test what the user sees and does (text, roles, clicks). Avoid testing component internals.
+- MSW fakes the API at the network layer. Handlers return data shaped like the generated API types.
+- Every data-fetching view gets tests for its loading, error and empty states.
+- Playwright end-to-end tests later, only if needed.
+
+## Gate
+`make check` (lint + typecheck + tests) must pass before merge, locally and in CI (T-014).
