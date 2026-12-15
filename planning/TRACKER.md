@@ -37,7 +37,7 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | [T-004](tickets/T-004-architecture.md) | Architecture doc + data model v0 | M0 | done | — |
 | [T-005](tickets/T-005-backend-scaffold.md) | Backend scaffold (FastAPI, tooling, tests) | M1 | done | — |
 | [T-006](tickets/T-006-frontend-scaffold.md) | Frontend scaffold (React, MUI, TanStack Query) | M1 | todo | T-002, T-007 |
-| [T-007](tickets/T-007-claude-context.md) | Claude context: CLAUDE.md + frontend skills | M1 | todo | — |
+| [T-007](tickets/T-007-claude-context.md) | Claude context: CLAUDE.md + frontend skills | M1 | in-progress | — |
 | [T-014](tickets/T-014-ci.md) | CI: run make check on every PR | M1 | todo | — |
 | [T-008](tickets/T-008-db-setup.md) | DB setup: feed + document | M2 | todo | T-005 |
 | [T-009](tickets/T-009-rss-ingestion.md) | RSS → DB ingestion (single feed) | M2 | todo | T-008, Q-08 (partial) |

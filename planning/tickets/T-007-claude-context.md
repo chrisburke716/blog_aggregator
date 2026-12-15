@@ -2,7 +2,7 @@
 id: T-007
 title: "Claude context: CLAUDE.md + frontend skills"
 milestone: M1
-status: todo
+status: in-progress
 blocked_by: [T-004]
 ---
 
@@ -21,3 +21,13 @@ per ticket; keep a "lessons" section in each ticket to feed that.
 
 ## Acceptance
 - [ ] CLAUDE.md + at least one FE skill committed
+
+## Implementation notes (2026-12-14)
+- `CLAUDE.md`: read-first pointers, stack, commands, backend rules people break most (full detail stays in
+  docs/architecture.md), testing summary, PR workflow, tracker upkeep. Backend conventions live here (no
+  separate skill).
+- `.claude/skills/frontend/SKILL.md`: one skill covering layout, data fetching (query keys + hooks per
+  resource, four view states, no fetch-in-effect), components, theme-only styling, article HTML safety
+  (DOMPurify in one component), accessibility, routing (filters in search params), testing.
+- Choices the skill makes ahead of T-006 (T-006 can overturn them): `openapi-typescript` + `openapi-fetch`
+  for the typed client; no global state library; no date library; ESLint with `react-hooks` + `jsx-a11y`.
