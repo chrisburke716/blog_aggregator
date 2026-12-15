@@ -37,6 +37,10 @@ blocked_by: [T-002, T-004]
   logging in T-009) and the `uv init` stub; Alembic `fileConfig` no longer disables existing loggers.
 - Dropped: "missing `alembic/versions/` breaks a clean clone". Verified false: Alembic creates the folder.
 
+## Workflow added in this PR
+- `/multi-review` and `/merge-check` skills; a PreToolUse hook blocks PR merges unless the head sha passed
+  merge-check (see tracker decision log). Documenting them in CLAUDE.md is carried in T-007.
+
 ## Lessons / follow-ups
 - Starlette's TestClient warns that `httpx` is deprecated and asks for `httpx2`. Using `httpx2` as the test
   dependency. **Follow-up for T-009:** re-evaluate httpx vs httpx2 for the feed client (T-002 assumed httpx).
