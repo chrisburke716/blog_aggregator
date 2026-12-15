@@ -11,15 +11,18 @@ The repo owner is newer to frontend work. Follow these rules exactly, keep code 
 from one, say so and why in the PR. If a rule here turns out wrong in practice, fix this file in the same PR.
 
 ## Stack and versions
-- Vite + React + TypeScript with `strict: true`. No `any`; use `unknown` and narrow it.
+- Vite + React + TypeScript (5.9: openapi-typescript and typescript-eslint don't support 6/7 yet) with
+  `strict: true`. No `any`; use `unknown` and narrow it.
 - MUI for every visual element. Style with the theme and the `sx` prop. No CSS files except a minimal
   global reset, no Tailwind, no styled-components, no second component library.
 - TanStack Query for all server data. TanStack Router for routes. No Redux/Zustand: server state lives in
   Query, URL state (filters, page, selected feed) lives in route search params, and what's left is local
   `useState`.
-- Typed API client generated from FastAPI's OpenAPI schema (`openapi-typescript` types + `openapi-fetch`;
-  T-006 confirms the choice). Never hand-write a type the backend already defines.
-- ESLint (with `react-hooks` and `jsx-a11y`) + Prettier. Lint warnings count as failures.
+- Typed API client generated from FastAPI's OpenAPI schema (`openapi-typescript` types + `openapi-fetch`).
+  Never hand-write a type the backend already defines; use `Schemas['Name']` from `api/client.ts`.
+  After changing a backend schema, run `make gen-api` and commit `schema.d.ts`.
+- ESLint 9 (with `react-hooks` and `jsx-a11y`; jsx-a11y doesn't support ESLint 10 yet) + Prettier. Lint
+  warnings count as failures.
 
 ## Layout
 ```
@@ -27,13 +30,14 @@ frontend/src/
   main.tsx              # providers: QueryClient, Router, ThemeProvider, CssBaseline
   theme.ts              # the one MUI theme: palette, typography, component defaults
   api/
-    schema.d.ts         # generated, never edited by hand (`npm run gen:api`)
-    client.ts           # the openapi-fetch client; no baseUrl (schema paths already start with /api)
+    schema.d.ts         # generated, never edited by hand (`make gen-api`)
+    client.ts           # the openapi-fetch client, `ensureOk`, `Schemas` type
     <resource>.ts       # query keys + hooks per resource: documents.ts, feeds.ts
-  routes/               # one file per route (TanStack Router)
+  router.ts             # builds the route tree; register every new route here
+  routes/               # one file per route (code-based TanStack Router: createRoute), __root.tsx = shell
   components/           # shared presentational components
   features/<name>/      # components used by one feature only; promote to components/ when reused
-  test/                 # setup.ts, MSW server + handlers, render helper
+  test/                 # setup.ts, server.ts + handlers.ts (MSW), render.tsx (renderWithProviders)
 ```
 Tests sit next to the code: `ArticleList.tsx` + `ArticleList.test.tsx`.
 
@@ -50,12 +54,8 @@ Tests sit next to the code: `ArticleList.tsx` + `ArticleList.test.tsx`.
   export function useDocuments(params: DocumentListParams) {
     return useQuery({
       queryKey: documentKeys.list(params),
-      queryFn: async () => {
-        const { data, error, response } = await client.GET('/api/documents', { params: { query: params } });
-        // FastAPI errors are `{detail}` objects, not Errors; empty error bodies are falsy. Check the status.
-        if (!response.ok) throw new Error(`${response.status}: ${JSON.stringify(error?.detail ?? '')}`);
-        return data!;
-      },
+      // ensureOk throws a real Error on any non-2xx status (FastAPI errors are `{detail}` objects).
+      queryFn: async () => ensureOk(await client.GET('/api/documents', { params: { query: params } })),
     });
   }
   ```
@@ -127,9 +127,11 @@ states). Specifics:
   or MUI internals.
 - `userEvent` for interaction, `findBy...` to wait for async results.
 - Handlers live in `src/test/handlers.ts`; override per test with `server.use(...)` for error and empty cases.
-- A fresh `QueryClient` per test with `retry: false` (the render helper in `src/test/` does this).
+- Render with `renderWithProviders` from `src/test/render.tsx`: a fresh `QueryClient` with `retry: false`.
+- Test route components by exporting the page component and rendering it directly (see
+  `routes/index.test.tsx`); reach for a test router only when the page uses router hooks.
 
 ## Before you finish
 - `npm run lint`, `npm run typecheck`, `npm test` pass (and `make check` once it includes the frontend).
-- Check the change in the browser.
+- Check the change in the browser (`make dev` + `make dev-fe`). Tests in jsdom never see colors or layout.
 - New patterns not covered here: add them to this file.

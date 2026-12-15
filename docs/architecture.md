@@ -177,7 +177,9 @@ which *database row* came from which prompt, though. So:
 ## API conventions
 - All routes under `/api`. Plural resources: `/api/feeds`, `/api/documents`.
 - List endpoints are paginated (`limit`/`offset` to start) and return list-shaped schemas without article bodies.
-- The frontend gets a typed client generated from FastAPI's OpenAPI schema (`openapi-typescript` + `openapi-fetch`; see the frontend skill).
+- The frontend gets a typed client generated from FastAPI's OpenAPI schema (`openapi-typescript` + `openapi-fetch`; see the frontend skill). `make gen-api` regenerates
+  `frontend/src/api/schema.d.ts` from `create_app().openapi()` without a running server; the file is committed.
+  In dev, Vite on :5173 proxies `/api` to the backend on :8000.
 
 ## Logging
 - stdlib `logging`, configured once at startup: stdout plus a rotating file at `data/logs/app.log` (a few files

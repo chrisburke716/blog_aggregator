@@ -1,26 +1,38 @@
-.PHONY: install dev test lint format typecheck check migrate
+.PHONY: install dev dev-fe test lint format typecheck check migrate gen-api
 
 BACKEND := cd backend &&
+FRONTEND := cd frontend &&
 
-install:  ## Install backend dependencies
+install:  ## Install backend and frontend dependencies
 	$(BACKEND) uv sync
+	$(FRONTEND) npm ci
 
 dev:  ## Run the backend with auto-reload (single worker: the scheduler must not run twice)
 	$(BACKEND) uv run uvicorn blog_aggregator.main:create_app --factory --reload --port 8000
 
-test:  ## Run backend tests
+dev-fe:  ## Run the frontend dev server on :5173 (proxies /api to :8000)
+	$(FRONTEND) npm run dev
+
+test:  ## Run backend and frontend tests
 	$(BACKEND) uv run pytest
+	$(FRONTEND) npm test
 
 lint:  ## Lint + format check
 	$(BACKEND) uv run ruff check . && uv run ruff format --check .
+	$(FRONTEND) npm run lint
 
 format:  ## Auto-format and apply safe lint fixes
 	$(BACKEND) uv run ruff format . && uv run ruff check --fix .
+	$(FRONTEND) npm run format
 
 typecheck:
 	$(BACKEND) uv run pyright
+	$(FRONTEND) npm run typecheck
 
 check: lint typecheck test  ## Everything CI would run
 
 migrate:  ## Apply DB migrations
 	$(BACKEND) uv run alembic upgrade head
+
+gen-api:  ## Regenerate the frontend's API types from the backend's OpenAPI schema
+	$(FRONTEND) npm run gen:api

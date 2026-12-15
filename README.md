@@ -8,13 +8,15 @@ A personal app for reading blog articles in one place and finding new high-quali
 
 ## Development
 
-Requires [uv](https://docs.astral.sh/uv/). uv provides Python 3.14 if you don't have it.
+Requires [uv](https://docs.astral.sh/uv/) (it provides Python 3.14) and Node 20.19+ with npm.
 
 ```sh
-make install     # install backend dependencies
+make install     # install backend and frontend dependencies
 make migrate     # create/upgrade the SQLite DB (data/app.db)
 make dev         # API at http://localhost:8000 (docs at /docs)
-make check       # lint + typecheck + tests
+make dev-fe      # frontend at http://localhost:5173 (run alongside make dev)
+make gen-api     # regenerate frontend API types after changing backend schemas
+make check       # lint + typecheck + tests, backend and frontend
 ```
 
 Settings come from env vars or `backend/.env` (see `backend/.env.example`). All use the `BLOG_AGG_` prefix.

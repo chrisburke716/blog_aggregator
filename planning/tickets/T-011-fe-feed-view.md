@@ -3,7 +3,7 @@ id: T-011
 title: "FE: article list + article page"
 milestone: M2
 status: todo
-blocked_by: [T-006, T-010]
+blocked_by: [T-010]
 ---
 
 ## Scope

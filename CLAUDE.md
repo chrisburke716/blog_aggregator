@@ -10,16 +10,18 @@ Single user, runs locally.
 
 ## Stack
 - Backend: Python 3.14, uv, FastAPI, SQLAlchemy 2 + Alembic, SQLite, pydantic-settings. ruff, pyright, pytest.
-- Frontend (from T-006): Vite + React + TypeScript, MUI, TanStack Query + Router, Vitest + RTL + MSW.
+- Frontend: Vite + React + TypeScript, MUI, TanStack Query + Router, Vitest + RTL + MSW.
   **Before writing or changing anything in `frontend/`, load the `frontend` skill.**
 
 ## Commands (from repo root)
 ```sh
-make install   # backend deps
+make install   # backend + frontend deps
 make migrate   # create/upgrade data/app.db
 make dev       # API on :8000 (single worker: the scheduler must not run twice)
-make check     # lint + typecheck + tests; must pass before merge
-make format    # ruff format + safe fixes
+make dev-fe    # frontend on :5173, proxies /api to :8000
+make gen-api   # regenerate frontend/src/api/schema.d.ts after changing API schemas; commit it
+make check     # lint + typecheck + tests (backend + frontend); must pass before merge
+make format    # ruff + prettier/eslint fixes
 ```
 Run one test: `cd backend && uv run pytest tests/test_health.py -k name`.
 
@@ -47,9 +49,14 @@ test behavior through public methods, every bug fix adds a test. LLM evals are s
 3. Open the PR (use the `pr-description` skill for the body).
 4. `/multi-review`, then fix what's worth fixing. Record what was fixed and what was dropped in the ticket,
    and add a "Lessons" section: what you'd do differently, what the workflow should change.
-5. `/merge-check`: brings the ticket, tracker, docs and PR description up to date and records a pass.
+5. Manual QA: write a `## Manual QA` section in the ticket: a checklist of things to try in the running app
+   (`make dev` + `make dev-fe`) or against the API (`curl`, `/docs`), each with the expected result. Cover the
+   happy path, error and empty states, and anything tests can't see (layout, colors, real data). The user runs
+   them and ticks the boxes; a failed check is a bug to fix before merge. Skip only for changes with nothing
+   to run (docs, planning), and say so in the section. (T-015 will let Claude run most of these itself.)
+6. `/merge-check`: brings the ticket, tracker, docs and PR description up to date and records a pass.
    A PreToolUse hook blocks merges of any PR head that hasn't passed it.
-6. The user decides when to merge.
+7. The user decides when to merge.
 
 ## Keeping the tracker honest
 - Ticket status lives in the ticket's front matter and in its `TRACKER.md` row. Keep both in step.
