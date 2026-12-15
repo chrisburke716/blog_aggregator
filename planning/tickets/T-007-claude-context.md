@@ -2,7 +2,7 @@
 id: T-007
 title: "Claude context: CLAUDE.md + frontend skills"
 milestone: M1
-status: in-progress
+status: done
 blocked_by: [T-004]
 ---
 
@@ -20,7 +20,7 @@ Agent-orchestrated SDLC (plan → implement → review → test → human approv
 per ticket; keep a "lessons" section in each ticket to feed that.
 
 ## Acceptance
-- [ ] CLAUDE.md + at least one FE skill committed
+- [x] CLAUDE.md + at least one FE skill committed
 
 ## Implementation notes (2026-12-14)
 - `CLAUDE.md`: read-first pointers, stack, commands, backend rules people break most (full detail stays in
