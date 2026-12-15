@@ -16,7 +16,7 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | #  | Milestone | Status | Notes |
 |----|-----------|--------|-------|
 | M0 | Planning: tech stack, architecture, tracking | done | Stack (T-002), architecture (T-004), testing approach ([docs/testing.md](../docs/testing.md)) |
-| M1 | Project setup: scaffolding, tooling, Claude context | in-progress | Backend scaffold (T-005) and Claude context (T-007) done. Next: T-006, T-014, T-015 |
+| M1 | Project setup: scaffolding, tooling, Claude context | in-progress | Backend scaffold (T-005), Claude context (T-007) and frontend scaffold (T-006) done. Next: T-014 (CI), T-015 (QA skill) |
 | M2 | POC: pull articles from 1 RSS feed and display | todo | Can start before most product questions are answered |
 | M3 | Add feeds manually | todo | |
 | M4 | Summaries ("why I'd care") | todo | First LLM feature — settles D-05/D-06 |
@@ -36,14 +36,14 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | [T-003](tickets/T-003-feed-content-spike.md) | Spike: sample feed content (size, full vs truncated) | M0 | done | — |
 | [T-004](tickets/T-004-architecture.md) | Architecture doc + data model v0 | M0 | done | — |
 | [T-005](tickets/T-005-backend-scaffold.md) | Backend scaffold (FastAPI, tooling, tests) | M1 | done | — |
-| [T-006](tickets/T-006-frontend-scaffold.md) | Frontend scaffold (React, MUI, TanStack Query) | M1 | in-progress | — |
+| [T-006](tickets/T-006-frontend-scaffold.md) | Frontend scaffold (React, MUI, TanStack Query) | M1 | done | — |
 | [T-007](tickets/T-007-claude-context.md) | Claude context: CLAUDE.md + frontend skills | M1 | done | — |
 | [T-014](tickets/T-014-ci.md) | CI: run make check on every PR | M1 | todo | — |
-| [T-015](tickets/T-015-qa-skill.md) | QA skill: Claude runs the manual QA checks | M1 | todo | T-006 |
+| [T-015](tickets/T-015-qa-skill.md) | QA skill: Claude runs the manual QA checks | M1 | todo | — |
 | [T-008](tickets/T-008-db-setup.md) | DB setup: feed + document | M2 | todo | — |
 | [T-009](tickets/T-009-rss-ingestion.md) | RSS → DB ingestion (single feed) | M2 | todo | T-008, Q-08 (partial) |
 | [T-010](tickets/T-010-document-read-api.md) | Document read: repo + service + API | M2 | todo | T-008 |
-| [T-011](tickets/T-011-fe-feed-view.md) | FE: article list + article page | M2 | todo | T-006, T-010 |
+| [T-011](tickets/T-011-fe-feed-view.md) | FE: article list + article page | M2 | todo | T-010 |
 | [T-012](tickets/T-012-feed-api.md) | Feed service + API (add/list/remove feeds) | M3 | todo | T-009 |
 | [T-013](tickets/T-013-fe-add-feed.md) | FE: manage feeds + filter by feed | M3 | todo | T-011, T-012 |
 

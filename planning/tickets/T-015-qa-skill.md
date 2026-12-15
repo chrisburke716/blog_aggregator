@@ -3,7 +3,7 @@ id: T-015
 title: "QA skill: Claude runs the manual QA checks"
 milestone: M1
 status: todo
-blocked_by: [T-006]
+blocked_by: []
 ---
 
 ## Goal
