@@ -1,0 +1,135 @@
+---
+name: frontend
+description: >
+  Conventions and guardrails for this repo's frontend (Vite + React + TypeScript, MUI, TanStack Query,
+  TanStack Router, Vitest + React Testing Library + MSW). Load before writing, changing or reviewing anything
+  under frontend/, including the T-006 scaffold. Use for "add a page", "new component", "fetch X from the
+  API", "frontend test", or any React/MUI work in this repo.
+---
+
+The repo owner is newer to frontend work. Follow these rules exactly, keep code boring, and when you deviate
+from one, say so and why in the PR. If a rule here turns out wrong in practice, fix this file in the same PR.
+
+## Stack and versions
+- Vite + React + TypeScript with `strict: true`. No `any`; use `unknown` and narrow it.
+- MUI for every visual element. Style with the theme and the `sx` prop. No CSS files except a minimal
+  global reset, no Tailwind, no styled-components, no second component library.
+- TanStack Query for all server data. TanStack Router for routes. No Redux/Zustand: server state lives in
+  Query, URL state (filters, page, selected feed) lives in route search params, and what's left is local
+  `useState`.
+- Typed API client generated from FastAPI's OpenAPI schema (`openapi-typescript` types + `openapi-fetch`;
+  T-006 confirms the choice). Never hand-write a type the backend already defines.
+- ESLint (with `react-hooks` and `jsx-a11y`) + Prettier. Lint warnings count as failures.
+
+## Layout
+```
+frontend/src/
+  main.tsx              # providers: QueryClient, Router, ThemeProvider, CssBaseline
+  theme.ts              # the one MUI theme: palette, typography, component defaults
+  api/
+    schema.d.ts         # generated, never edited by hand (`npm run gen:api`)
+    client.ts           # the openapi-fetch client; no baseUrl (schema paths already start with /api)
+    <resource>.ts       # query keys + hooks per resource: documents.ts, feeds.ts
+  routes/               # one file per route (TanStack Router)
+  components/           # shared presentational components
+  features/<name>/      # components used by one feature only; promote to components/ when reused
+  test/                 # setup.ts, MSW server + handlers, render helper
+```
+Tests sit next to the code: `ArticleList.tsx` + `ArticleList.test.tsx`.
+
+## Data fetching
+- Components never call `fetch` or the client directly. They call a hook from `api/<resource>.ts`.
+- Each resource file owns its query keys, so cache invalidation has one source:
+  ```ts
+  export const documentKeys = {
+    all: ['documents'] as const,
+    list: (params: DocumentListParams) => [...documentKeys.all, 'list', params] as const,
+    detail: (id: number) => [...documentKeys.all, 'detail', id] as const,
+  };
+
+  export function useDocuments(params: DocumentListParams) {
+    return useQuery({
+      queryKey: documentKeys.list(params),
+      queryFn: async () => {
+        const { data, error, response } = await client.GET('/api/documents', { params: { query: params } });
+        // FastAPI errors are `{detail}` objects, not Errors; empty error bodies are falsy. Check the status.
+        if (!response.ok) throw new Error(`${response.status}: ${JSON.stringify(error?.detail ?? '')}`);
+        return data!;
+      },
+    });
+  }
+  ```
+- Mutations invalidate the keys they affect in `onSuccess`
+  (`queryClient.invalidateQueries({ queryKey: documentKeys.all })`). No manual cache surgery unless a ticket
+  asks for optimistic updates.
+- Every view that fetches renders all four states: **loading** (MUI `Skeleton` shaped like the content),
+  **error** (an `Alert` with a retry button calling `refetch`), **empty** (a sentence saying what to do next),
+  and **data**. Write them as early returns at the top of the component, and test all four.
+
+## State and effects
+Follows react.dev's [You Might Not Need an Effect](https://react.dev/learn/you-might-not-need-an-effect)
+and [Choosing the State Structure](https://react.dev/learn/choosing-the-state-structure).
+- Keep state minimal. Anything computable from props, state or query data is computed during render, never
+  stored. Never copy query data into `useState`. Replace contradictory booleans with one status value.
+- No `useEffect` to fetch data, derive state or respond to events. Effects are only for syncing with things
+  outside React (focus, a third-party widget, a browser API). If you're writing one, say why in a comment.
+- Work caused by a user action (a POST, notifying the parent, navigating) goes in the event handler.
+- To reset a component's state when an id changes, give it `key={id}`. Don't clear state in an effect.
+- Subscribing to a browser API (`matchMedia`, online status): `useSyncExternalStore`, not an effect.
+- Every effect cleans up after itself (React runs effects twice in dev to catch this). Never disable
+  `react-hooks/exhaustive-deps`; if it complains, restructure the code.
+- No `useMemo`/`useCallback` by default; add one only for a measured slow render or a dependency that
+  needs a stable identity.
+
+## Components
+- Function components with a typed props object. One exported component per file, named like the file.
+- Props in, callbacks out. Keep components presentational where possible; the route file wires data hooks
+  to them. That keeps most components testable without MSW.
+- Lists use a stable id from the data as `key`, never the array index.
+- Under ~150 lines per component. Bigger: split by visual section.
+- Dates come from the API as ISO strings with a time zone. Format them in one helper (`formatDate`), using
+  `Intl.DateTimeFormat`. No date library until one is clearly needed.
+
+## Styling and the theme
+- All colors, spacing, fonts and radii come from `theme.ts`. In `sx`, use theme values (`color: 'text.secondary'`,
+  `p: 2`, `borderRadius: 1`), never hex codes or raw pixels.
+- Change MUI defaults once, in the theme's `components` section, not per usage.
+- Layout with `Stack`, `Box` and `Container`; `Grid` only for real grids.
+- Desktop-first. Light mode only.
+
+## Article HTML (security)
+Feed content is untrusted. The backend sanitizes it with nh3, and the frontend sanitizes again with DOMPurify.
+- Exactly one component renders article HTML (`ArticleContent`). It runs `DOMPurify.sanitize` and is the only
+  place `dangerouslySetInnerHTML` is allowed. ESLint's `react/no-danger` is on everywhere and disabled for
+  that one file.
+- DOMPurify strips `target`, and feed HTML rarely has `rel` or `loading`. So `ArticleContent` adds them in a
+  DOMPurify `afterSanitizeAttributes` hook: every `<a>` gets `target="_blank" rel="noopener noreferrer"`
+  (overwriting whatever the feed had), every `<img>` gets `loading="lazy"`. Images get `max-width: 100%`
+  via `sx`.
+- Links the app itself renders to external sites also use `target="_blank" rel="noopener noreferrer"`.
+
+## Accessibility
+- Semantic elements first: buttons are `Button`/`IconButton`, links are `Link`. No clickable `div`.
+- Every `IconButton` has an `aria-label`. Every input has a visible label (`TextField label=...`).
+- One `h1` per page, headings in order. Use `Typography variant` for looks and `component` for the
+  real element.
+- Everything works with the keyboard; never remove focus outlines.
+
+## Routing
+- Route search params (validated with a schema in the route definition) hold filter and pagination state,
+  so the back button and shared links work.
+- Navigate with the router's `Link` and `useNavigate`, never `window.location`.
+
+## Testing
+Rules are in `docs/testing.md` (colocated tests, test what the user sees, typed MSW handlers, all view
+states). Specifics:
+- Prefer `getByRole`/`getByText`; `getByTestId` only when nothing else works. Never assert on class names
+  or MUI internals.
+- `userEvent` for interaction, `findBy...` to wait for async results.
+- Handlers live in `src/test/handlers.ts`; override per test with `server.use(...)` for error and empty cases.
+- A fresh `QueryClient` per test with `retry: false` (the render helper in `src/test/` does this).
+
+## Before you finish
+- `npm run lint`, `npm run typecheck`, `npm test` pass (and `make check` once it includes the frontend).
+- Check the change in the browser.
+- New patterns not covered here: add them to this file.

@@ -50,7 +50,7 @@ backend/
       schemas/
   tests/                        # mirrors src/ (see testing.md)
     fixtures/                   # saved sample feeds: no network in unit tests
-frontend/                       # Vite + React + TS (layout defined in T-006/T-007)
+frontend/                       # Vite + React + TS (layout and conventions: `.claude/skills/frontend/SKILL.md`)
 docs/
 planning/
 data/                           # SQLite file + logs live here (gitignored)
@@ -177,7 +177,7 @@ which *database row* came from which prompt, though. So:
 ## API conventions
 - All routes under `/api`. Plural resources: `/api/feeds`, `/api/documents`.
 - List endpoints are paginated (`limit`/`offset` to start) and return list-shaped schemas without article bodies.
-- The frontend gets a typed client generated from FastAPI's OpenAPI schema (decided in T-006).
+- The frontend gets a typed client generated from FastAPI's OpenAPI schema (`openapi-typescript` + `openapi-fetch`; see the frontend skill).
 
 ## Logging
 - stdlib `logging`, configured once at startup: stdout plus a rotating file at `data/logs/app.log` (a few files

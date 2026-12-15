@@ -16,7 +16,7 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | #  | Milestone | Status | Notes |
 |----|-----------|--------|-------|
 | M0 | Planning: tech stack, architecture, tracking | done | Stack (T-002), architecture (T-004), testing approach ([docs/testing.md](../docs/testing.md)) |
-| M1 | Project setup: scaffolding, tooling, Claude context | in-progress | Backend scaffold done (T-005). Next: T-007, T-014 |
+| M1 | Project setup: scaffolding, tooling, Claude context | in-progress | Backend scaffold (T-005) and Claude context (T-007) done. Next: T-006, T-014 |
 | M2 | POC: pull articles from 1 RSS feed and display | todo | Can start before most product questions are answered |
 | M3 | Add feeds manually | todo | |
 | M4 | Summaries ("why I'd care") | todo | First LLM feature — settles D-05/D-06 |
@@ -36,10 +36,10 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | [T-003](tickets/T-003-feed-content-spike.md) | Spike: sample feed content (size, full vs truncated) | M0 | done | — |
 | [T-004](tickets/T-004-architecture.md) | Architecture doc + data model v0 | M0 | done | — |
 | [T-005](tickets/T-005-backend-scaffold.md) | Backend scaffold (FastAPI, tooling, tests) | M1 | done | — |
-| [T-006](tickets/T-006-frontend-scaffold.md) | Frontend scaffold (React, MUI, TanStack Query) | M1 | todo | T-002, T-007 |
-| [T-007](tickets/T-007-claude-context.md) | Claude context: CLAUDE.md + frontend skills | M1 | todo | — |
+| [T-006](tickets/T-006-frontend-scaffold.md) | Frontend scaffold (React, MUI, TanStack Query) | M1 | todo | — |
+| [T-007](tickets/T-007-claude-context.md) | Claude context: CLAUDE.md + frontend skills | M1 | done | — |
 | [T-014](tickets/T-014-ci.md) | CI: run make check on every PR | M1 | todo | — |
-| [T-008](tickets/T-008-db-setup.md) | DB setup: feed + document | M2 | todo | T-005 |
+| [T-008](tickets/T-008-db-setup.md) | DB setup: feed + document | M2 | todo | — |
 | [T-009](tickets/T-009-rss-ingestion.md) | RSS → DB ingestion (single feed) | M2 | todo | T-008, Q-08 (partial) |
 | [T-010](tickets/T-010-document-read-api.md) | Document read: repo + service + API | M2 | todo | T-008 |
 | [T-011](tickets/T-011-fe-feed-view.md) | FE: article list + article page | M2 | todo | T-006, T-010 |
@@ -88,6 +88,7 @@ M4+ tickets will be written once M2 is done — the POC is expected to sharpen s
 
 | Date | ID | Decision | Notes |
 |------|----|----------|-------|
+| 2026-12-15 | T-007 | Frontend conventions (provisional, T-006 confirms): `openapi-typescript` + `openapi-fetch` client, no global state library, no date library, ESLint `react-hooks` + `jsx-a11y` + `react/no-danger`, light mode only, desktop-first | [frontend skill](../.claude/skills/frontend/SKILL.md) |
 | 2026-12-14 | Workflow | `merge-check` skill updates tracker/tickets/docs/PR description before merge; a PreToolUse hook blocks PR merges (gh CLI and the T3 merge tool) unless the PR head sha passed it | `.claude/skills/merge-check/`, `.claude/hooks/` |
 | 2026-12-14 | Testing | Testing approach accepted: tests vs evals kept separate, real SQLite, no network, fixtures per source quirk, backend `tests/` mirrors src, frontend tests colocated, no coverage target, CI runs `make check` (T-014) | [docs/testing.md](../docs/testing.md) |
 | 2026-12-14 | Logging | stdlib `logging` to stdout + rotating file `data/logs/app.log`; anything worth querying (feed errors, LLM usage) lives in the DB, not logs. Implement in T-009 | [docs/architecture.md](../docs/architecture.md#logging) |

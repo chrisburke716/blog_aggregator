@@ -1,0 +1,60 @@
+# Blog Aggregator
+
+A personal app for reading blog articles in one place and finding good new ones, ranked by an LLM.
+Single user, runs locally.
+
+## Read first
+- `planning/TRACKER.md`: milestones, tickets, open questions (`Q-` product, `D-` technical), decision log.
+- The ticket you're working on: `planning/tickets/T-NNN-*.md`.
+- `docs/architecture.md` (layers, data model, conventions) and `docs/testing.md`.
+
+## Stack
+- Backend: Python 3.14, uv, FastAPI, SQLAlchemy 2 + Alembic, SQLite, pydantic-settings. ruff, pyright, pytest.
+- Frontend (from T-006): Vite + React + TypeScript, MUI, TanStack Query + Router, Vitest + RTL + MSW.
+  **Before writing or changing anything in `frontend/`, load the `frontend` skill.**
+
+## Commands (from repo root)
+```sh
+make install   # backend deps
+make migrate   # create/upgrade data/app.db
+make dev       # API on :8000 (single worker: the scheduler must not run twice)
+make check     # lint + typecheck + tests; must pass before merge
+make format    # ruff format + safe fixes
+```
+Run one test: `cd backend && uv run pytest tests/test_health.py -k name`.
+
+## Backend conventions
+Full detail in `docs/architecture.md`. The rules people break most:
+- Layers: `api/` → `services/` → `repos/` / `clients/`. Imports never point upward.
+- Routers call services only, never repos or the session. Services own `commit`. Repos never commit.
+  Clients and ingestion adapters never touch the DB.
+- Sync everywhere: `def` endpoints, sync SQLAlchemy. Parallel work uses a thread pool, not async.
+- Repos and services return ORM objects. API schemas are separate Pydantic models with `from_attributes`.
+- Every datetime column is `UTCDateTime`; use `utcnow()`, never naive datetimes.
+- Schema changes go through an Alembic migration (autogenerate, then read and fix by hand).
+- Settings live in `config.py` with the `BLOG_AGG_` prefix; keep `backend/.env.example` in step.
+- `/api/health` is the reference slice: copy its shape (router → service → repo, and one test per layer in
+  `tests/test_health.py`) for new features.
+
+## Testing
+See `docs/testing.md`. In short: real temp SQLite (never mock the DB), no network (fixtures and fake clients),
+test behavior through public methods, every bug fix adds a test. LLM evals are separate and never run in
+`make check`.
+
+## Workflow
+1. One branch and one PR per ticket: `t-NNN-short-name`. Set the ticket to `in-progress`.
+2. Build it, keeping `make check` green. Note deviations from the plan in the ticket as you go.
+3. Open the PR (use the `pr-description` skill for the body).
+4. `/multi-review`, then fix what's worth fixing. Record what was fixed and what was dropped in the ticket,
+   and add a "Lessons" section: what you'd do differently, what the workflow should change.
+5. `/merge-check`: brings the ticket, tracker, docs and PR description up to date and records a pass.
+   A PreToolUse hook blocks merges of any PR head that hasn't passed it.
+6. The user decides when to merge.
+
+## Keeping the tracker honest
+- Ticket status lives in the ticket's front matter and in its `TRACKER.md` row. Keep both in step.
+- A decision made while working (a library swap, a new convention, a design change) gets a dated row in the
+  decision log, plus a line in the doc where it belongs.
+- Anything deferred goes into the ticket that will do it (a "Carried over" section) or a new ticket, never
+  only into a PR comment.
+- An answered `Q-`/`D-` question: update its lean or mark it resolved, and log the decision.
