@@ -10,16 +10,18 @@ Single user, runs locally.
 
 ## Stack
 - Backend: Python 3.14, uv, FastAPI, SQLAlchemy 2 + Alembic, SQLite, pydantic-settings. ruff, pyright, pytest.
-- Frontend (from T-006): Vite + React + TypeScript, MUI, TanStack Query + Router, Vitest + RTL + MSW.
+- Frontend: Vite + React + TypeScript, MUI, TanStack Query + Router, Vitest + RTL + MSW.
   **Before writing or changing anything in `frontend/`, load the `frontend` skill.**
 
 ## Commands (from repo root)
 ```sh
-make install   # backend deps
+make install   # backend + frontend deps
 make migrate   # create/upgrade data/app.db
 make dev       # API on :8000 (single worker: the scheduler must not run twice)
-make check     # lint + typecheck + tests; must pass before merge
-make format    # ruff format + safe fixes
+make dev-fe    # frontend on :5173, proxies /api to :8000
+make gen-api   # regenerate frontend/src/api/schema.d.ts after changing API schemas; commit it
+make check     # lint + typecheck + tests (backend + frontend); must pass before merge
+make format    # ruff + prettier/eslint fixes
 ```
 Run one test: `cd backend && uv run pytest tests/test_health.py -k name`.
 

@@ -2,7 +2,7 @@
 id: T-006
 title: Frontend scaffold
 milestone: M1
-status: todo
+status: in-progress
 blocked_by: [T-002, T-007]
 ---
 
@@ -25,5 +25,23 @@ The frontend skill assumes these exist; build them in the scaffold:
 I have less FE experience → T-007's frontend skills should land first so the scaffold follows them.
 
 ## Acceptance
-- [ ] App shell with nav placeholder renders and calls backend health endpoint
-- [ ] lint + test pass
+- [x] App shell with nav placeholder renders and calls backend health endpoint
+- [x] lint + test pass
+
+## Implementation notes (2026-12-15)
+- `frontend/`: Vite 8, React 19, MUI 9, TanStack Query 5 + Router 1 (code-based routes, registered in
+  `src/router.ts`), openapi-fetch + openapi-typescript, DOMPurify installed. Vitest 4 + RTL + MSW 2.
+- App shell (`routes/__root.tsx`): app bar with nav, `main` container. Home page shows backend health with
+  loading / error-with-retry / data states and three tests. Health has no empty state.
+- Placeholder theme: muted teal primary, serif headings, warm off-white background. Light mode only.
+- `make install|lint|typecheck|test|check|format` now cover the frontend; new `make dev-fe` and `make gen-api`.
+- Deviations from the skill (skill updated):
+  - TypeScript 5.9, not 6/7: openapi-typescript and typescript-eslint don't support them yet. ESLint 9, not 10:
+    jsx-a11y doesn't support 10.
+  - Client `baseUrl` is `window.location.origin`, not empty: Node's fetch in tests needs absolute URLs. Paths
+    still carry `/api`.
+  - Client passes `fetch: (r) => globalThis.fetch(r)`: openapi-fetch otherwise keeps the import-time fetch,
+    which MSW hasn't patched yet, so tests hit the network.
+  - The error check from the skill's example moved into one helper, `ensureOk` in `api/client.ts`.
+- Verified: `make check` passes (8 backend + 3 frontend tests); `make dev` + `make dev-fe` serve the app and
+  `/api/health` through the Vite proxy. `react/no-danger` confirmed to fire.
