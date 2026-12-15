@@ -2,7 +2,7 @@
 id: T-005
 title: Backend scaffold
 milestone: M1
-status: review
+status: done
 blocked_by: [T-002, T-004]
 ---
 
@@ -28,8 +28,14 @@ blocked_by: [T-002, T-004]
   constraint naming convention on `Base.metadata`. No migrations yet; T-008 adds the first. A test upgrades a
   temp DB to head.
 - Root `Makefile`: `install`, `dev`, `test`, `lint`, `format`, `typecheck`, `check`, `migrate`.
-- Verified: `make check` passes; `make dev` serves `GET /api/health` → `{"ok":true,"database":true}`.
+- Verified: `make check` passes (8 tests after review fixes); `make dev` serves `GET /api/health` → `{"ok":true,"database":true}`.
 - Verified (from T-002): this Python's sqlite3 supports `enable_load_extension`, so sqlite-vec stays an option.
+
+## PR #1 review (multi-review, 2026-12-14)
+- Fixed: datetimes came back naive from SQLite, so added a `UTCDateTime` type with a round-trip test;
+  busy_timeout now asserted; health returns 503 when unhealthy; removed unused `log_level` (returns with
+  logging in T-009) and the `uv init` stub; Alembic `fileConfig` no longer disables existing loggers.
+- Dropped: "missing `alembic/versions/` breaks a clean clone". Verified false: Alembic creates the folder.
 
 ## Lessons / follow-ups
 - Starlette's TestClient warns that `httpx` is deprecated and asks for `httpx2`. Using `httpx2` as the test

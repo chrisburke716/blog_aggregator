@@ -17,5 +17,7 @@ blocked_by: [T-008, Q-08]
 - [ ] Tests with a fixture feed (no network in unit tests)
 
 ## Carried over
+- Logging setup per docs/architecture.md#logging: stdlib logging to stdout + rotating `data/logs/app.log`,
+  restore the `BLOG_AGG_LOG_LEVEL` setting (removed in T-005 because it was unused).
 - Decide httpx vs httpx2 for the feed client (T-005 switched the test dependency to httpx2 because Starlette
   deprecated httpx in TestClient). Record the decision in docs/architecture.md.

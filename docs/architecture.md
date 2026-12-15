@@ -45,14 +45,16 @@ backend/
       adapters/                 # generic_feed.py, blogger.py, (sitemap.py later)
       content.py                # sanitize (nh3), text extraction, trafilatura fallback
     api/
+      deps.py                   # dependency wiring: session -> repos -> services
       routers/
       schemas/
-  tests/
+  tests/                        # mirrors src/ (see testing.md)
     fixtures/                   # saved sample feeds: no network in unit tests
 frontend/                       # Vite + React + TS (layout defined in T-006/T-007)
 docs/
 planning/
-data/                           # SQLite file lives here (gitignored)
+data/                           # SQLite file + logs live here (gitignored)
+Makefile                        # dev / test / lint / check / migrate
 ```
 
 ## SQLite setup
@@ -60,6 +62,8 @@ data/                           # SQLite file lives here (gitignored)
 - On connect: `journal_mode=WAL` (API reads don't block the scheduler's writes), `foreign_keys=ON`,
   `busy_timeout=5000`.
 - Run uvicorn with **a single worker**: the in-process scheduler would duplicate across workers.
+- **Datetimes:** every datetime column uses `UTCDateTime` (`models/base.py`). SQLite has no time-zone type, so
+  values are stored as UTC and come back timezone-aware. Naive datetimes are rejected on write; use `utcnow()`.
 
 ## Data model v0
 
@@ -175,19 +179,17 @@ which *database row* came from which prompt, though. So:
 - List endpoints are paginated (`limit`/`offset` to start) and return list-shaped schemas without article bodies.
 - The frontend gets a typed client generated from FastAPI's OpenAPI schema (decided in T-006).
 
+## Logging
+- stdlib `logging`, configured once at startup: stdout plus a rotating file at `data/logs/app.log` (a few files
+  of ~5 MB). `BLOG_AGG_LOG_LEVEL` sets the level. Implemented in T-009.
+- Logs are for debugging (tracebacks, HTTP details). Anything worth querying or showing in the UI goes in the
+  DB instead: feed fetch status/errors on `feed`, model and prompt on rating/analysis rows.
+
 ## Config & secrets
 - `pydantic-settings` reads env vars and `.env`. `.env.example` is committed, `.env` never is.
 - LLM keys arrive in M4. Nothing secret is needed before then.
 
 ## Testing
-Backend (pytest):
-- **Repos:** run against a real temporary SQLite file (no DB mocks).
-- **Adapters / content:** run against saved fixture feeds (trimmed samples from the T-003 spike, including a
-  hamel link-out stub).
-- **Services:** real repos plus fake clients.
-- **API:** FastAPI `TestClient` over a temp DB.
-
-Frontend:
-- **Vitest** (Vite-native, Jest-compatible API, so no separate Jest/Babel config) + **React Testing Library** for
-  component behaviour, and **MSW** to mock the API at the network layer.
-- Playwright e2e later, if needed (from the notes).
+See [testing.md](testing.md). Short version: real temp SQLite for repos, fixture feeds with no network for
+ingestion, services tested with real repos plus fake clients, `TestClient` for the API; Vitest + React Testing
+Library + MSW on the frontend. Tests are kept separate from LLM evals (M9).

@@ -4,6 +4,7 @@ A personal app for reading blog articles in one place and finding new high-quali
 
 - Planning and tickets: [`planning/TRACKER.md`](planning/TRACKER.md)
 - Architecture: [`docs/architecture.md`](docs/architecture.md)
+- Testing: [`docs/testing.md`](docs/testing.md)
 
 ## Development
 
