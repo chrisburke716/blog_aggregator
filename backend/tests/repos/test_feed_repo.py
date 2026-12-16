@@ -1,0 +1,69 @@
+from collections.abc import Callable
+from datetime import UTC
+
+import pytest
+from sqlalchemy import Engine
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from blog_aggregator.models import Feed, FeedStatus
+from blog_aggregator.repos.feed import FeedRepo
+
+
+def test_added_feed_round_trips(session: Session, engine: Engine) -> None:
+    feed = FeedRepo(session).add(
+        Feed(
+            feed_url="https://murat.example.com/feeds/posts/default",
+            title="Murat",
+            adapter="blogger",
+        )
+    )
+    session.commit()
+
+    with Session(engine) as fresh:
+        got = FeedRepo(fresh).get(feed.id)
+        assert got is not None
+        assert (got.feed_url, got.title, got.adapter) == (
+            "https://murat.example.com/feeds/posts/default",
+            "Murat",
+            "blogger",
+        )
+        assert got.status == FeedStatus.ACTIVE
+        assert got.backfill_state == {}
+        assert got.created_at.tzinfo is UTC
+
+
+def test_duplicate_feed_url_rejected(session: Session, make_feed: Callable[..., Feed]) -> None:
+    make_feed(feed_url="https://a.example.com/feed")
+    with pytest.raises(IntegrityError):
+        FeedRepo(session).add(Feed(feed_url="https://a.example.com/feed"))
+
+
+def test_get_by_url(session: Session, make_feed: Callable[..., Feed]) -> None:
+    feed = make_feed(feed_url="https://a.example.com/feed")
+    repo = FeedRepo(session)
+    assert repo.get_by_url("https://a.example.com/feed") is feed
+    assert repo.get_by_url("https://unknown.example.com/feed") is None
+
+
+def test_list_active_returns_only_active_feeds(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    active = make_feed()
+    for status in (FeedStatus.PAUSED, FeedStatus.CANDIDATE, FeedStatus.REMOVED):
+        make_feed(status=status)
+    assert FeedRepo(session).list_active() == [active]
+
+
+def test_in_place_backfill_state_change_is_saved(
+    session: Session, engine: Engine, make_feed: Callable[..., Feed]
+) -> None:
+    feed = make_feed()
+    session.commit()
+    feed.backfill_state["cursor"] = 2
+    session.commit()
+
+    with Session(engine) as fresh:
+        got = fresh.get(Feed, feed.id)
+        assert got is not None
+        assert got.backfill_state == {"cursor": 2}

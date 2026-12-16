@@ -77,7 +77,7 @@ Makefile                        # dev / test / lint / check / migrate
 | site_url | text | homepage |
 | title, description | text | from feed, editable later |
 | adapter | text | `generic` \| `blogger` \| … picks the ingestion adapter |
-| status | text | `active` \| `paused` \| `candidate`. Only `active` feeds are polled (see "Candidate feeds") |
+| status | text | `active` \| `paused` \| `candidate` \| `removed`. Only `active` feeds are polled (see "Candidate feeds"). `removed` is the soft delete: "remove feed" sets it, articles are kept, feeds are never hard-deleted |
 | etag, last_modified | text | HTTP caching for cheap polling |
 | last_fetched_at | datetime | drives catch-up-on-startup |
 | last_fetch_status, last_fetch_error | text | shown in UI for broken feeds |
@@ -89,7 +89,7 @@ Makefile                        # dev / test / lint / check / migrate
 | column | type | notes |
 |---|---|---|
 | id | int pk | |
-| feed_id | fk → feed, **nullable** | the feed this article belongs to, if known. For link/web documents this may point at a `candidate` feed, or be null if no feed was found |
+| feed_id | fk → feed, **nullable**, `ON DELETE RESTRICT` | the feed this article belongs to, if known. For link/web documents this may point at a `candidate` feed, or be null if no feed was found |
 | source | text | `feed` \| `link` \| `web` \| `manual`: **how we found it**, independent of `feed_id` |
 | dedupe_key | text | unique together with `feed_id` (see below) |
 | guid | text | as given by the feed, may be junk |
@@ -106,6 +106,14 @@ Makefile                        # dev / test / lint / check / migrate
 | fetched_at, created_at, updated_at | datetime | |
 
 "Deferred" columns are loaded only when asked for, so list queries never pull article bodies.
+
+Conventions (T-008):
+- Status-like columns (`feed.status`, `document.source`, `document.content_status`) are `StrEnum`s in Python,
+  stored as plain strings with no CHECK constraint, so adding a value needs no migration.
+- JSON columns use `MutableDict.as_mutable(JSON)` with default `{}`, so in-place edits
+  (`feed.backfill_state["cursor"] = 2`) are saved. Plain `JSON` silently drops them.
+- Articles of `removed` feeds stay in the DB but are hidden from the article list and feed filter (T-010).
+  Re-adding a removed feed's URL flips it back to `active` (T-012).
 
 **Candidate feeds:** when a link/web document is ingested (M7/M10), we try to discover its site's feed
 (`<link rel="alternate">`, common paths). If one is found, we create a `feed` row with `status=candidate` (not
@@ -132,6 +140,10 @@ isn't the site URL. Otherwise `sha256(feed_id, title, published_at)`. Re-ingesti
 - **prompt** (M4): `hash pk, name, template, created_at`. See "Prompt versioning" below.
 - **document_state** (library, Q-01/Q-03): one row per document with `read_at`, `saved_at`, `dismissed_at`, and
   maybe `favorited_at`. Waiting on the product questions.
+- **Dedupe for feedless documents** (M7): SQLite treats NULLs in a unique constraint as distinct, so
+  `(feed_id, dedupe_key)` doesn't dedupe documents with no feed. When M7 creates them, add a partial unique
+  index in a migration: `Index("uq_document_dedupe_key_no_feed", "dedupe_key", unique=True,
+  sqlite_where=Document.feed_id.is_(None))`. It adds an index without rebuilding the table.
 - **document_link** (M7): `from_document_id, url, anchor_text, is_article (classified), target_document_id`.
 - **Suggestions:** probably **a query, not a table**. A suggestion = a document (from a feed, link or web) that
   has no `document_state` decision yet, ranked by its ratings. Add a table only if suggestions need their own
