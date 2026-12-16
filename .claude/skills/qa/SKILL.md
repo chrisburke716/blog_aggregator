@@ -35,7 +35,7 @@ Seed data through the API with `curl` (there is no seed command yet). An empty D
   - `chromium.launch()` (headless), one page; collect `console` and `pageerror` events from the start.
     "Executable doesn't exist" means the browser isn't installed: `cd frontend && npx playwright install chromium`.
   - Find elements the way tests do: `getByRole`, `getByText`, `getByLabel`. Wait with `.waitFor()`, never
-    fixed sleeps, except to observe a timed state (a skeleton, a retry delay).
+    fixed sleeps. `isVisible()` doesn't wait: right after a click it reads the page before React re-renders.
   - Colors and visibility: read `getComputedStyle` for the text color and the background behind it and
     compute the WCAG contrast ratio (fail below 4.5:1). "Visible" means readable, not just present in the DOM.
   - Focus: `document.activeElement` and its `outlineStyle` after `keyboard.press('Tab')`.

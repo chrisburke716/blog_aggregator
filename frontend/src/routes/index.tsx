@@ -20,8 +20,9 @@ export function HomePage() {
 }
 
 function BackendStatus() {
-  const { error, isPending, isFetching, refetch } = useHealth();
+  const { error, isPending, refetch } = useHealth();
 
+  // Also covers Retry: TanStack Query v5 puts a query that never had data back into `pending` while refetching.
   if (isPending)
     return <Skeleton variant="rounded" height={48} role="status" aria-label="Checking backend" />;
   if (error)
@@ -29,8 +30,8 @@ function BackendStatus() {
       <Alert
         severity="error"
         action={
-          <Button color="inherit" size="small" disabled={isFetching} onClick={() => refetch()}>
-            {isFetching ? 'Retrying…' : 'Retry'}
+          <Button color="inherit" size="small" onClick={() => refetch()}>
+            Retry
           </Button>
         }
       >

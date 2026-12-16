@@ -1,11 +1,12 @@
 import AppBar from '@mui/material/AppBar';
 import Container from '@mui/material/Container';
+import Stack from '@mui/material/Stack';
 import Toolbar from '@mui/material/Toolbar';
 import Typography from '@mui/material/Typography';
 import { createRootRoute, Outlet } from '@tanstack/react-router';
 import { NavLink } from '../components/NavLink';
 
-export const rootRoute = createRootRoute({ component: RootLayout });
+export const rootRoute = createRootRoute({ component: RootLayout, notFoundComponent: NotFoundPage });
 
 function RootLayout() {
   return (
@@ -22,5 +23,14 @@ function RootLayout() {
         <Outlet />
       </Container>
     </>
+  );
+}
+
+function NotFoundPage() {
+  return (
+    <Stack spacing={2} sx={{ alignItems: 'flex-start' }}>
+      <Typography variant="h1">Page not found</Typography>
+      <NavLink to="/">Back to articles</NavLink>
+    </Stack>
   );
 }

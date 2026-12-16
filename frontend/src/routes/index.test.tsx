@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import type { Schemas } from '../api/client';
 import { server } from '../test/server';
 import { renderWithProviders } from '../test/render';
@@ -25,7 +25,13 @@ test('shows an error with retry when unhealthy, and recovers', async () => {
   renderWithProviders(<HomePage />);
   expect(await screen.findByText(/Backend unavailable \(503\)/)).toBeInTheDocument();
 
-  server.resetHandlers();
+  server.use(
+    http.get('/api/health', async () => {
+      await delay(50); // long enough to see the retry's loading state
+      return HttpResponse.json({ ok: true, database: true } satisfies Schemas['HealthResponse']);
+    }),
+  );
   await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(await screen.findByRole('status', { name: 'Checking backend' })).toBeInTheDocument();
   expect(await screen.findByText('Backend OK, database connected')).toBeInTheDocument();
 });

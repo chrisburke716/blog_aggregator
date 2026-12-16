@@ -69,4 +69,17 @@ Ran the T-006 checklist through the skill's approach (curl + a Playwright script
     refetches, so the page swaps back to the skeleton (`status "Checking backend"`) and the disabled
     "Retrying…" button is dead code. Seen with the health request delayed 1.5 s via `page.route`.
   - **Console warning on `/nope`**: TanStack Router warns that no `notFoundComponent` is configured.
+- Both fixed in this PR (the user chose to fix here rather than ticket them): `BackendStatus` drops the dead
+  `isFetching` / "Retrying…" branch (the test now asserts the skeleton during Retry); the root route gets a
+  `notFoundComponent` ("Page not found" + a link home, tested). Re-run: all T-006 checks pass, console clean.
 - `stack.sh down` leaves no processes (`pgrep -fl -- '--port (8100|5273)'` empty); `data/app.db` untouched.
+
+## Manual QA
+`/qa` itself is what's being tested, so these are for the user (or `/qa` on its own branch, which exercises it).
+- [ ] Run `/qa` on this PR: it starts the stack, runs the checks below and annotates them, and afterwards
+      `pgrep -fl -- '--port (8100|5273)'` prints nothing.
+- [ ] With `make dev` running on :8000, `/qa` still starts (own ports) and `data/app.db`'s modified time is unchanged.
+- [ ] http://localhost:5273 (QA stack) or :5173 (dev): stop the API, reload, click Retry with the API back:
+      the "Checking backend" skeleton shows briefly, then the green alert. No "Retrying…" label.
+- [ ] Open `/nope`: the app bar, a "Page not found" heading and a "Back to articles" link that goes to `/`.
+- [ ] Browser console on `/` and `/nope`: no errors or warnings apart from the React DevTools hint.
