@@ -45,10 +45,10 @@ Original questions:
 - Promote checks that keep finding bugs into Playwright tests in `make check`? (Probably a later ticket.)
 
 ## Acceptance
-- [ ] `/qa` on a PR runs the ticket's checklist end to end and reports each check with evidence
-- [ ] It runs on its own ports and DB, and leaves no processes running afterwards
-- [ ] It catches a deliberately broken UI change (e.g. the invisible nav link from T-006's review)
-- [ ] CLAUDE.md, merge-check and docs/testing.md describe the new step
+- [x] `/qa` on a PR runs the ticket's checklist end to end and reports each check with evidence
+- [x] It runs on its own ports and DB, and leaves no processes running afterwards
+- [x] It catches a deliberately broken UI change (e.g. the invisible nav link from T-006's review)
+- [x] CLAUDE.md, merge-check and docs/testing.md describe the new step
 
 ## Implementation notes
 - `.claude/skills/qa/SKILL.md` + `stack.sh` (`up`, `stop-api`, `start-api`, `down`). The stack runs on :8100 /
@@ -114,12 +114,13 @@ Added after review (user request): Manual QA now has a happy-path `### Walkthrou
       found" heading and a "Back to articles" link that takes you to the home page.
 
 ### /qa checks
-- [ ] After `/qa`, `pgrep -fl -- '--port (8100|5273)'` prints nothing, and `data/app.db`'s modified time is unchanged.
-- [ ] `/qa` starts while `make dev` is running on :8000 (it uses its own ports).
-- [ ] Home with the API down: skeleton, then a red "Backend unavailable" alert. Click Retry with the API back
-      (never succeeded before): the "Checking backend" skeleton shows briefly, then the green alert.
-- [ ] Home loaded OK, then the API goes down and the tab regains focus: red alert. Click Retry with the API back:
-      the button reads "Retrying…" and is disabled, then the green alert.
-- [ ] `stack.sh start-api broken-db`: the home page shows "Backend unavailable (503)".
-- [ ] `/nope`: app bar, "Page not found" h1, "Back to articles" link to `/`.
-- [ ] Browser console on `/` and `/nope`: no errors or warnings apart from the React DevTools hint.
+/qa run 2026-12-15 at 7bde744:
+- [x] After `/qa`, `pgrep -fl -- '--port (8100|5273)'` prints nothing, and `data/app.db`'s modified time is unchanged. (QA: pgrep empty after `down`; app.db mtime `Dec 12 13:41:34` before and after)
+- [x] `/qa` starts while `make dev` is running on :8000 (it uses its own ports). (QA: `up` succeeded with :8000 and :5173 held by `nc` listeners standing in for the dev servers; `/api/health` on :8100 → `200 {"ok":true,"database":true}`)
+- [x] Home with the API down: skeleton, then a red "Backend unavailable" alert. Click Retry with the API back
+      (never succeeded before): the "Checking backend" skeleton shows briefly, then the green alert. (QA: skeleton, red alert, skeleton during the delayed retry, green; $TMPDIR/blog-agg-qa/screens/3a-down.png, 3b-retry-skeleton.png)
+- [x] Home loaded OK, then the API goes down and the tab regains focus: red alert. Click Retry with the API back:
+      the button reads "Retrying…" and is disabled, then the green alert. (QA: refocus via `visibilitychange` → "Backend unavailable (502)"; Retry → disabled "RETRYING…"; then green; 4a-refocus-down.png, 4b-retrying.png)
+- [x] `stack.sh start-api broken-db`: the home page shows "Backend unavailable (503)". (QA: shown; 5-broken-db.png)
+- [x] `/nope`: app bar, "Page not found" h1, "Back to articles" link to `/`. (QA: h1 and nav present, link href `/`, clicking it shows "Articles"; 6-notfound.png)
+- [x] Browser console on `/` and `/nope`: no errors or warnings apart from the React DevTools hint. (QA: none)
