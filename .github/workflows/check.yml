@@ -5,13 +5,20 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
 concurrency:
   group: check-${{ github.ref }}
-  cancel-in-progress: true
+  # only PRs: every commit on main should get a result
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      UV_LOCKED: 1  # fail on a uv.lock that doesn't match pyproject.toml, like npm ci does
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2  # upstream has no floating major tag
