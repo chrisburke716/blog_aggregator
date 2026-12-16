@@ -3,7 +3,7 @@ id: T-009
 title: RSS → DB ingestion (single feed)
 milestone: M2
 status: todo
-blocked_by: [T-008, Q-08]
+blocked_by: [Q-08]
 ---
 
 ## Scope

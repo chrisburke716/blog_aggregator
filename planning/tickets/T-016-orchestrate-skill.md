@@ -3,7 +3,7 @@ id: T-016
 title: "Orchestrate skill: run a ticket through the workflow"
 milestone: —
 status: todo
-blocked_by: [T-008]
+blocked_by: []
 ---
 
 ## Goal
@@ -28,3 +28,9 @@ duplicating them. It stops at the points that belong to the user. The step skill
 4. **Does build or PR creation need its own skill?** Recommend: no; orchestrate inlines them, using
    `pr-description` for the body.
 5. **When to build it:** after T-008, so the design draws on one real run of the new plan step.
+
+## Carried over
+- From T-008 Lessons: keep the user gate at plan approval (the plan step surfaced the soft-delete decision
+  before any schema existed); build → PR → review → fixes ran without needing the user. Test-first trial held
+  up, but loose `==` assertions let an enum bug through: the build step should apply testing.md's "assert the
+  promised type" rule. Review the trial again after T-009 before encoding it as mandatory.

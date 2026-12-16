@@ -22,7 +22,7 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | M4 | Summaries ("why I'd care") | todo | First LLM feature — settles D-05/D-06 |
 | M5 | Scoring / rating | todo | Blocked on Q-04, Q-05 |
 | M6 | Suggestions (from feeds) | todo | Blocked on Q-01, Q-02 |
-| M7 | Suggestions from in-article links | todo | Needs link classification (is it an article?) |
+| M7 | Suggestions from in-article links | todo | Needs link classification (is it an article?). From T-008: feedless documents need the partial unique index and `feed_id=None` repo lookups in architecture.md "Sketched, not built" |
 | M8 | Accepting feedback (my ratings) | todo | Blocked on Q-06 |
 | M9 | Using feedback: prompt tuning + evals | todo | Wait for real feedback data, not synthetic |
 | M10 | Suggestions from web search | todo | Blocked on Q-10 |
@@ -40,10 +40,10 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | [T-007](tickets/T-007-claude-context.md) | Claude context: CLAUDE.md + frontend skills | M1 | done | — |
 | [T-014](tickets/T-014-ci.md) | CI: run make check on every PR | M1 | done | — |
 | [T-015](tickets/T-015-qa-skill.md) | QA skill: Claude runs the manual QA checks | M1 | done | — |
-| [T-016](tickets/T-016-orchestrate-skill.md) | Orchestrate skill: run a ticket through the workflow | — | todo | T-008 |
-| [T-008](tickets/T-008-db-setup.md) | DB setup: feed + document | M2 | in-progress | — |
-| [T-009](tickets/T-009-rss-ingestion.md) | RSS → DB ingestion (single feed) | M2 | todo | T-008, Q-08 (partial) |
-| [T-010](tickets/T-010-document-read-api.md) | Document read: repo + service + API | M2 | todo | T-008 |
+| [T-016](tickets/T-016-orchestrate-skill.md) | Orchestrate skill: run a ticket through the workflow | — | todo | — |
+| [T-008](tickets/T-008-db-setup.md) | DB setup: feed + document | M2 | done | — |
+| [T-009](tickets/T-009-rss-ingestion.md) | RSS → DB ingestion (single feed) | M2 | todo | Q-08 (partial) |
+| [T-010](tickets/T-010-document-read-api.md) | Document read: repo + service + API | M2 | todo | — |
 | [T-011](tickets/T-011-fe-feed-view.md) | FE: article list + article page | M2 | todo | T-010 |
 | [T-012](tickets/T-012-feed-api.md) | Feed service + API (add/list/remove feeds) | M3 | todo | T-009 |
 | [T-013](tickets/T-013-fe-add-feed.md) | FE: manage feeds + filter by feed | M3 | todo | T-011, T-012 |

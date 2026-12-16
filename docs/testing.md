@@ -68,7 +68,7 @@ across folders.
 - **Swapping a dependency** in API tests: `client.app.dependency_overrides[get_x_service] = ...`
   (see `test_api_health_returns_503_when_unhealthy`).
 - **Test-only ORM models** use their own `DeclarativeBase`, never the app's `Base`, so they don't pollute the
-  metadata Alembic compares against (see `tests/test_models.py`).
+  metadata Alembic compares against (see `tests/models/test_models.py`).
 - **Ingestion quirks** from [T-003](../planning/tickets/T-003-feed-content-spike.md) each become a fixture
   test: Blogger pagination, hamel's link-out posts that share a guid/link, dedupe on re-ingest, truncated
   content.

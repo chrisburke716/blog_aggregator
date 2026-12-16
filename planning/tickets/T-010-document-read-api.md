@@ -3,7 +3,7 @@ id: T-010
 title: "Document read: repo + service + API"
 milestone: M2
 status: todo
-blocked_by: [T-008]
+blocked_by: []
 ---
 
 ## Scope

@@ -2,7 +2,7 @@
 id: T-008
 title: "DB setup: feed + document"
 milestone: M2
-status: in-progress
+status: done
 blocked_by: [T-005]
 ---
 
@@ -121,12 +121,12 @@ Nothing user-visible ships in T-008 (schema, repos, tests), so there is no `/qa`
 new tables in your own DB.
 
 ### Walkthrough
-- [ ] `make migrate` → ends with `Running upgrade  -> 9ff9e03b132e, feed and document` (or no output if
+- [x] `make migrate` → ends with `Running upgrade  -> 9ff9e03b132e, feed and document` (or no output if
       already applied).
-- [ ] `sqlite3 data/app.db ".tables"` → lists `alembic_version  document  feed`.
-- [ ] `sqlite3 data/app.db ".schema document"` → shows `uq_document_feed_id_dedupe_key`, the FK to `feed` with
+- [x] `sqlite3 data/app.db ".tables"` → lists `alembic_version  document  feed`.
+- [x] `sqlite3 data/app.db ".schema document"` → shows `uq_document_feed_id_dedupe_key`, the FK to `feed` with
       `ON DELETE RESTRICT`, and the `ix_document_url` / `ix_document_feed_id_published_at` indexes.
-- [ ] `cd backend && uv run pytest tests/repos -v` → the behaviors from the plan, one test each, all pass.
+- [x] `cd backend && uv run pytest tests/repos -v` → the behaviors from the plan, one test each, all pass.
 
 ### /qa checks
 None: everything checkable is covered by the tests (constraints, round trips, drift check).
