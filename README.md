@@ -19,4 +19,6 @@ make gen-api     # regenerate frontend API types after changing backend schemas
 make check       # lint + typecheck + tests, backend and frontend
 ```
 
+Claude's `/qa` skill drives a headless browser: install it once with `cd frontend && npx playwright install chromium`.
+
 Settings come from env vars or `backend/.env` (see `backend/.env.example`). All use the `BLOG_AGG_` prefix.

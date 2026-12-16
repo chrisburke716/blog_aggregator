@@ -21,3 +21,5 @@ blocked_by: [T-008, Q-08]
   restore the `BLOG_AGG_LOG_LEVEL` setting (removed in T-005 because it was unused).
 - Decide httpx vs httpx2 for the feed client (T-005 switched the test dependency to httpx2 because Starlette
   deprecated httpx in TestClient). Record the decision in docs/architecture.md.
+- From T-015: a seed or fixture command (realistic feeds and documents in a DB) so `/qa` can check data states
+  without live feeds.

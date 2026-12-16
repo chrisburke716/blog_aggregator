@@ -51,9 +51,10 @@ test behavior through public methods, every bug fix adds a test. LLM evals are s
    and add a "Lessons" section: what you'd do differently, what the workflow should change.
 5. Manual QA: write a `## Manual QA` section in the ticket: a checklist of things to try in the running app
    (`make dev` + `make dev-fe`) or against the API (`curl`, `/docs`), each with the expected result. Cover the
-   happy path, error and empty states, and anything tests can't see (layout, colors, real data). The user runs
-   them and ticks the boxes; a failed check is a bug to fix before merge. Skip only for changes with nothing
-   to run (docs, planning), and say so in the section. (T-015 will let Claude run most of these itself.)
+   happy path, error and empty states, and anything tests can't see (layout, colors, real data). Then run
+   `/qa`: it runs the checks on an isolated stack (headless browser + `curl`) and annotates each as pass, fail
+   or needs-you. The user reviews the report and runs the needs-you checks; a failed check is a bug to fix
+   before merge. Skip only for changes with nothing to run (docs, planning), and say so in the section.
 6. `/merge-check`: brings the ticket, tracker, docs and PR description up to date and records a pass.
    A PreToolUse hook blocks merges of any PR head that hasn't passed it.
 7. The user decides when to merge.

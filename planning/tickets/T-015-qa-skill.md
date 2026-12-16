@@ -2,7 +2,7 @@
 id: T-015
 title: "QA skill: Claude runs the manual QA checks"
 milestone: M1
-status: todo
+status: in-progress
 blocked_by: []
 ---
 
@@ -29,7 +29,15 @@ workflow step 5 (see CLAUDE.md), so the user's part shrinks to reviewing the QA 
   reviews its report instead of running every check.
 - A seed or fixture command for realistic data, if T-008/T-009 haven't added one.
 
-## Open questions
+## Open questions (resolved)
+- **Resolved: Playwright as a library** (frontend dev dependency, headless Chromium), driven by short scripts
+  Claude writes per run. Works outside T3 Code, needs no MCP server or session restart, and is the same tool
+  real end-to-end tests would use.
+- **Resolved: "needs you"** marks checks that depend on taste or real external data; they stay unticked for
+  the user. Claude can judge a lot from screenshots, so this should be a short list.
+- **Later:** promoting repeat-offender checks to Playwright tests; no ticket yet, docs/testing.md says when.
+
+Original questions:
 - Browser driver: Claude in Chrome, T3 Code's preview tools, or Playwright (MCP or a script). Preference:
   whatever works headless and gives screenshots and the console; Playwright is the most portable and doubles
   as the path to real end-to-end tests (docs/testing.md).
@@ -41,3 +49,24 @@ workflow step 5 (see CLAUDE.md), so the user's part shrinks to reviewing the QA 
 - [ ] It runs on its own ports and DB, and leaves no processes running afterwards
 - [ ] It catches a deliberately broken UI change (e.g. the invisible nav link from T-006's review)
 - [ ] CLAUDE.md, merge-check and docs/testing.md describe the new step
+
+## Implementation notes
+- `.claude/skills/qa/SKILL.md` + `stack.sh` (`up`, `stop-api`, `start-api`, `down`). The stack runs on :8100 /
+  :5273 with a temp DB in `$TMPDIR/blog-agg-qa`, which also holds logs and screenshots.
+- `frontend/vite.config.ts`: the dev proxy target reads `BLOG_AGG_API_URL` (via Vite's `loadEnv`, default
+  `http://localhost:8000`) so a second dev server can point at the QA backend.
+- `stack.sh` backgrounds each server as `(cd dir && exec cmd) </dev/null >log 2>&1 &` and stops by matching
+  `--port N` on the command line, then waits until the processes are gone. An earlier version kept a parent
+  subshell attached to the caller's stdout, so `$(stack.sh up)` hung forever.
+- No seed command: there are no data tables yet. Carried over to T-009.
+
+## Verification
+Ran the T-006 checklist through the skill's approach (curl + a Playwright script):
+- With the AppBar link override removed from `theme.ts` (T-006's invisible nav link), check 1 failed:
+  `Home link rgb(31, 111, 107) on bar rgb(31, 111, 107), contrast 1.00:1`. Restored: 5.92:1, pass.
+- It also found two things the user's T-006 run had ticked:
+  - **Retry never shows "Retrying…".** TanStack Query v5 resets a query that has no data to `pending` when it
+    refetches, so the page swaps back to the skeleton (`status "Checking backend"`) and the disabled
+    "Retrying…" button is dead code. Seen with the health request delayed 1.5 s via `page.route`.
+  - **Console warning on `/nope`**: TanStack Router warns that no `notFoundComponent` is configured.
+- `stack.sh down` leaves no processes (`pgrep -fl -- '--port (8100|5273)'` empty); `data/app.db` untouched.
