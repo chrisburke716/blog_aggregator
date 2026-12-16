@@ -99,3 +99,50 @@ No architecture exceptions: this only touches `.claude/skills/` and CLAUDE.md.
     or one partly carried to another ticket; `blocked_by` ignored (T-009 has an open Q-08). Open blockers now
     become plan open points.
   - The real end-to-end trial is carried into T-009.
+
+## Review (/multi-review, PR #7)
+Reviewers: bugs, ponytail, spec (no frontend changes).
+
+**Fixed**
+- Row 7 counted QA as done only at the exact head sha, but `/qa`, `/merge-check`, orchestrate and the user's
+  ticks all commit afterwards, so re-runs looped on `/qa` and never reached the merge gate. Now QA is stale only
+  when code changed since its sha (`git diff --quiet <sha> HEAD -- . ':!planning' ':!docs'`, checked on T-008's
+  history: the merge-check commit alone exits 0). The merge-check record still has to match the exact head.
+  [all three]
+- Row 8 matched any old `QA FAIL` note, which could loop after a fix. Now only the latest `/qa run` counts.
+  [ponytail, spec]
+- The QA gate didn't tell the user that ticking walkthrough/needs-you items is how it opens. The gate report
+  now says so. [all three]
+- PR lookup went through `git branch -a`, whose `remotes/origin/` prefix `gh pr list --head` can't match, and
+  which finds nothing once the branch is deleted. Now the PR is found by ticket id in its title (checked: finds
+  T-008's merged PR #6), open preferred, closed-unmerged ignored; the branch comes from the PR or
+  `for-each-ref` without the prefix. [bugs, spec]
+- Row 3 would accept a quoted `*Go-ahead YYYY-MM-DD*` placeholder (this ticket's own plan has one). Now it must
+  be the last line of `## Plan` with a real date. [bugs]
+
+**Dropped**
+- `blocked_by` rule outside the plan's step 1: it came out of the step 4 verification, is in the Build log and
+  the PR body. [spec]
+
+## Lessons
+- **`status` checks only tested the states that existed.** All three passed, but no ticket was past QA, so the
+  row 7 loop was invisible; three reviewers found it by tracing the commit each step makes. For a state machine,
+  verify each transition (what does the next run see after this step commits?), not just today's states.
+- **A stage table built from durable state has to account for its own writes.** Every step commits; any rule
+  keyed on "the current head" breaks. Key on content (code changed since X) instead.
+- **Fresh subagents reading only the skill were a good test of the prose**: each found a real ambiguity I
+  couldn't see with the context I had. Worth reusing for skill changes (a skill's "tests").
+- **Workflow:** T-009's Lessons should note whether the early stop and the QA gate wording worked in practice.
+
+## Manual QA
+Nothing in the app changes, and `/qa` has nothing to run (no stack to start). The walkthrough shows the skill.
+
+### Walkthrough
+- [ ] `/orchestrate status T-008` → `row 1 (ticket done and its PR merged)`, Next: nothing.
+- [ ] `/orchestrate status T-009` → `row 2`, Next: create the branch and run `/plan-ticket`, up to gate: plan
+      (and raise the open Q-08 blocker as an open point).
+- [ ] `/orchestrate status T-016` → `row 9`, gate: QA, waiting on these walkthrough items. After you tick them,
+      re-running gives `row 10` (needs `/merge-check`).
+
+### /qa checks
+None: no app or API change.
