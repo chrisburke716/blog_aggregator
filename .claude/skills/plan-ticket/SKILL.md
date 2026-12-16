@@ -39,6 +39,8 @@ List only what needs the user:
 - Anything that changes an earlier decision (decision log, architecture.md, a `Q-`/`D-` lean) or makes an
   exception to an architecture rule (layers, sync, commits, datetimes, testing rules).
 - A choice that is hard to reverse later (schema, public API shape, data deletion).
+- Each open `blocked_by` item (a `Q-`/`D-` still open in `TRACKER.md`, a `T-` not done): how to proceed
+  (answer it now, take the current lean for this ticket, or wait).
 
 Each point: the question, the options in a line each, and a **Recommend:** with the reason. Technical choices
 with one clear answer are not open points: decide them in the plan and move on. If there are none, say so
@@ -52,5 +54,6 @@ explicitly ("No architecture exceptions needed").
   also goes in that ticket's `## Carried over`.
 - Phrase carried-over rules as what was decided ("hide articles of removed feeds"), not as the narrower query
   you have in mind ("only active or paused feeds"), which can silently decide more than the user did.
-- Stop when every point is settled and the user says go. Don't start building in the same turn unless the user
-  asked for that.
+- Stop when every point is settled and the user says go. Then write `*Go-ahead YYYY-MM-DD*` as the last line of
+  `## Plan`: `/orchestrate` reads it to tell an approved plan from one still waiting. Don't start building in the
+  same turn unless the user asked for that.

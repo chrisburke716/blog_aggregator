@@ -40,7 +40,7 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | [T-007](tickets/T-007-claude-context.md) | Claude context: CLAUDE.md + frontend skills | M1 | done | — |
 | [T-014](tickets/T-014-ci.md) | CI: run make check on every PR | M1 | done | — |
 | [T-015](tickets/T-015-qa-skill.md) | QA skill: Claude runs the manual QA checks | M1 | done | — |
-| [T-016](tickets/T-016-orchestrate-skill.md) | Orchestrate skill: run a ticket through the workflow | — | todo | — |
+| [T-016](tickets/T-016-orchestrate-skill.md) | Orchestrate skill: run a ticket through the workflow | — | done | — |
 | [T-008](tickets/T-008-db-setup.md) | DB setup: feed + document | M2 | done | — |
 | [T-009](tickets/T-009-rss-ingestion.md) | RSS → DB ingestion (single feed) | M2 | todo | Q-08 (partial) |
 | [T-010](tickets/T-010-document-read-api.md) | Document read: repo + service + API | M2 | todo | — |
@@ -90,6 +90,7 @@ M4+ tickets will be written once M2 is done — the POC is expected to sharpen s
 
 | Date | ID | Decision | Notes |
 |------|----|----------|-------|
+| 2026-12-16 | T-016 | `/orchestrate` runs a ticket from its detected stage to the next gate (plan, QA, merge): unattended between plan and QA with an early stop on new open points; fixes review findings rated "Fix before merge" and "Worth considering"; stage detection as a prose table plus a `status` mode; first real run is T-009 | [T-016](tickets/T-016-orchestrate-skill.md) |
 | 2026-12-16 | Workflow | Comment standard: comments only for what code can't show (why, outside constraints, guards on deliberate choices); no restating, narrating or history; docstrings only where the contract isn't obvious. Spec reviewer flags missing guard comments | CLAUDE.md "Code comments", `.claude/skills/multi-review/` |
 | 2026-12-16 | D-01, D-08 | Implemented in T-008 as leaned: SQLite with JSON columns; documents store raw HTML, sanitized HTML and plain text (bodies deferred) | [architecture.md](../docs/architecture.md#data-model-v0) |
 | 2026-12-16 | Workflow | Build test-first (trial from T-008): the plan lists tests as behaviors, each is seen failing for the right reason before the code, the red run is logged in the ticket; declarations/config exempt. Review in T-008 Lessons before T-016 encodes it | CLAUDE.md step 3, [docs/testing.md](../docs/testing.md) |

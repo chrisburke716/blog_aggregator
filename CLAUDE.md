@@ -53,6 +53,8 @@ test behavior through public methods, every bug fix adds a test. LLM evals are s
 `make check`.
 
 ## Workflow
+`/orchestrate T-NNN` runs these steps from wherever the ticket is, stopping at the plan, QA and merge gates
+(`/orchestrate status T-NNN` only reports). Each step can still be run by hand.
 1. One branch and one PR per ticket: `t-NNN-short-name`. Set the ticket to `in-progress`.
 2. Plan and refine (`/plan-ticket`), before writing code: add a `## Plan` section to the ticket (the build
    steps, files and tests) and an `### Open points` list of anything that needs the user: ambiguous
