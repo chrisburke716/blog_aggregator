@@ -71,4 +71,5 @@ backend and data, and flows across pages. For now the user runs them; T-015 plan
 run them through a browser and `curl`. A check that keeps finding bugs should become an automated test.
 
 ## Gate
-`make check` (lint + typecheck + tests) must pass before merge, locally and in CI (T-014).
+`make check` (lint + typecheck + tests) must pass before merge, locally and in CI. CI (`.github/workflows/check.yml`) runs it on every PR and push to
+`main`, with `UV_LOCKED=1` (a stale `uv.lock` fails), then fails if `make gen-api` changes `schema.d.ts`.
