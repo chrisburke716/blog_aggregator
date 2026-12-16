@@ -11,7 +11,7 @@ failed check is reported, not fixed.
 - Argument is a PR number, or nothing (current branch). Find the ticket id (`T-\d{3}`) in the branch name
   or PR title, and read `planning/tickets/<id>-*.md`.
 - No `## Manual QA` section, or one without a `### Walkthrough` and a `### /qa checks` list: write or split it
-  first from the ticket and the diff (CLAUDE.md workflow step 5). A section saying there is nothing to run:
+  first from the ticket and the diff (CLAUDE.md workflow step 6). A section saying there is nothing to run:
   stop and say so.
 - Run the `### /qa checks`. The walkthrough belongs to the user: don't tick or annotate it. If a
   walkthrough step would fail, that shows up as a failed `/qa` check covering the same behavior.
@@ -56,7 +56,7 @@ Seed data through the API with `curl` (there is no seed command yet). An empty D
 
 ## 4. Decide each check
 - **pass:** you saw the expected result, with evidence.
-- **fail:** you saw something else. Record what you saw. A fail blocks the merge (CLAUDE.md step 5).
+- **fail:** you saw something else. Record what you saw. A fail blocks the merge (CLAUDE.md step 6).
 - **needs you:** the check depends on taste ("looks right", spacing, color choice), on real external data
   (live feeds), or on something the headless browser can't do. Say why, and attach the screenshot.
 
