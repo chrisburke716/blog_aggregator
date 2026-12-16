@@ -52,5 +52,6 @@ explicitly ("No architecture exceptions needed").
   also goes in that ticket's `## Carried over`.
 - Phrase carried-over rules as what was decided ("hide articles of removed feeds"), not as the narrower query
   you have in mind ("only active or paused feeds"), which can silently decide more than the user did.
-- Stop when every point is settled and the user says go. Don't start building in the same turn unless the user
-  asked for that.
+- Stop when every point is settled and the user says go. Then write `*Go-ahead YYYY-MM-DD*` as the last line of
+  `## Plan`: `/orchestrate` reads it to tell an approved plan from one still waiting. Don't start building in the
+  same turn unless the user asked for that.

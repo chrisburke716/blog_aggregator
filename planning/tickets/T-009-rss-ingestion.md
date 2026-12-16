@@ -23,3 +23,6 @@ blocked_by: [Q-08]
   deprecated httpx in TestClient). Record the decision in docs/architecture.md.
 - From T-015: a seed or fixture command (realistic feeds and documents in a DB) so `/qa` can check data states
   without live feeds.
+- From T-016: run this ticket with `/orchestrate` (its first real run). In Lessons, note misdetected stages,
+  gates that came too early or late, and whether a stop after review would have helped. Also review the
+  test-first trial here (T-008 Lessons) before making it mandatory.
