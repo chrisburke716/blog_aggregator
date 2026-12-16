@@ -116,6 +116,21 @@ Built test-first (`docs/testing.md` "Tests first"): each step's tests are writte
   `str_enum()` in `models/base.py` (`sa.Enum`, `native_enum=False`, no constraint, `length=None`) → green, and
   the drift check still passes, so no migration.
 
+## Manual QA
+Nothing user-visible ships in T-008 (schema, repos, tests), so there is no `/qa` run. The walkthrough shows the
+new tables in your own DB.
+
+### Walkthrough
+- [ ] `make migrate` → ends with `Running upgrade  -> 9ff9e03b132e, feed and document` (or no output if
+      already applied).
+- [ ] `sqlite3 data/app.db ".tables"` → lists `alembic_version  document  feed`.
+- [ ] `sqlite3 data/app.db ".schema document"` → shows `uq_document_feed_id_dedupe_key`, the FK to `feed` with
+      `ON DELETE RESTRICT`, and the `ix_document_url` / `ix_document_feed_id_published_at` indexes.
+- [ ] `cd backend && uv run pytest tests/repos -v` → the behaviors from the plan, one test each, all pass.
+
+### /qa checks
+None: everything checkable is covered by the tests (constraints, round trips, drift check).
+
 ## Review (/multi-review, PR #6)
 Reviewers: bugs, ponytail, spec (no frontend changes).
 
