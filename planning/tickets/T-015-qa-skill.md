@@ -2,7 +2,7 @@
 id: T-015
 title: "QA skill: Claude runs the manual QA checks"
 milestone: M1
-status: in-progress
+status: done
 blocked_by: []
 ---
 
@@ -107,10 +107,10 @@ Added after review (user request): Manual QA now has a happy-path `### Walkthrou
 ## Manual QA
 
 ### Walkthrough
-- [ ] Run `/qa` on this PR. Expect: it starts the stack, runs the `/qa checks` below, writes pass/fail/needs-you
+- [x] Run `/qa` on this PR. Expect: it starts the stack, runs the `/qa checks` below, writes pass/fail/needs-you
       notes next to each with evidence, gives you a short report with screenshot paths, and stops the stack.
-- [ ] Open one of the screenshots it lists (in `$TMPDIR/blog-agg-qa/screens/`). Expect: the app as the check saw it.
-- [ ] With `make dev` + `make dev-fe` running, open http://localhost:5173/nope. Expect: the app bar, a "Page not
+- [x] Open one of the screenshots it lists (in `$TMPDIR/blog-agg-qa/screens/`). Expect: the app as the check saw it.
+- [x] With `make dev` + `make dev-fe` running, open http://localhost:5173/nope. Expect: the app bar, a "Page not
       found" heading and a "Back to articles" link that takes you to the home page.
 
 ### /qa checks
