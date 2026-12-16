@@ -3,6 +3,7 @@
 #   stack.sh up         migrate a fresh DB, start API (:8100) and frontend (:5273), wait until both answer
 #   stack.sh stop-api   stop only the API (to see the frontend's error states)
 #   stack.sh start-api  start the API again on the same DB
+#   stack.sh start-api broken-db   start the API on a DB path it can't open (health -> 503, database: false)
 #   stack.sh down       stop everything (safe to run twice)
 set -euo pipefail
 
@@ -17,13 +18,16 @@ wait_for() { # url, name
   echo "$2 did not come up; see $QA_DIR/$2.log" >&2; exit 1
 }
 
-kill_port() { # every process started with --port <port> (uv run + uvicorn, npx + vite); wait until gone
-  pkill -f -- "--port $1" 2>/dev/null || true
-  for _ in $(seq 40); do pgrep -f -- "--port $1" >/dev/null || return 0; sleep 0.25; done
-  pkill -9 -f -- "--port $1" 2>/dev/null || true
+kill_port() { # our uvicorn/vite (and their uv/npx parents) started with --port <port>; wait until gone
+  local pat="(uvicorn|vite).* --port $1( |\$)"
+  pkill -f -- "$pat" 2>/dev/null || true
+  for _ in $(seq 40); do pgrep -f -- "$pat" >/dev/null || return 0; sleep 0.25; done
+  pkill -9 -f -- "$pat" 2>/dev/null || true
 }
 
 start_api() {
+  # A directory is not an openable SQLite file, so every DB query fails.
+  [ "${1:-}" = broken-db ] && export BLOG_AGG_DATABASE_URL="sqlite:///$QA_DIR"
   (cd "$ROOT/backend" && exec uv run uvicorn blog_aggregator.main:create_app --factory --port "$API_PORT") \
     </dev/null >>"$QA_DIR/api.log" 2>&1 &
   wait_for "http://localhost:$API_PORT/api/health" api
@@ -37,15 +41,18 @@ case "${1:-}" in
       fi
     done
     rm -rf "$QA_DIR" && mkdir -p "$QA_DIR/screens"
-    (cd "$ROOT/backend" && uv run alembic upgrade head >"$QA_DIR/migrate.log" 2>&1)
+    trap 'kill_port $FE_PORT; kill_port $API_PORT' EXIT  # a failed `up` leaves nothing running
+    (cd "$ROOT/backend" && uv run alembic upgrade head >"$QA_DIR/migrate.log" 2>&1) \
+      || { echo "migration failed; see $QA_DIR/migrate.log" >&2; exit 1; }
     start_api
     (cd "$ROOT/frontend" && BLOG_AGG_API_URL="http://localhost:$API_PORT" exec npx vite --port "$FE_PORT" \
       --strictPort) </dev/null >"$QA_DIR/fe.log" 2>&1 &
     wait_for "http://localhost:$FE_PORT/" fe
+    trap - EXIT
     echo "QA_DIR=$QA_DIR API=http://localhost:$API_PORT FE=http://localhost:$FE_PORT"
     ;;
   stop-api) kill_port $API_PORT ;;
-  start-api) start_api ;;
+  start-api) start_api "${2:-}" ;;
   down) kill_port $FE_PORT; kill_port $API_PORT; echo "stopped (logs and screenshots kept in $QA_DIR)" ;;
-  *) echo "usage: $0 up|stop-api|start-api|down" >&2; exit 2 ;;
+  *) echo "usage: $0 up|stop-api|start-api [broken-db]|down" >&2; exit 2 ;;
 esac

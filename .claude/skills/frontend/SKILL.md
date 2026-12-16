@@ -65,8 +65,9 @@ Tests sit next to the code: `ArticleList.tsx` + `ArticleList.test.tsx`.
 - Every view that fetches renders all four states: **loading** (MUI `Skeleton` shaped like the content),
   **error** (an `Alert` with a retry button calling `refetch`), **empty** (a sentence saying what to do next),
   and **data**. Write them as early returns at the top of the component, and test all four.
-- A query that has never had data goes back to `isPending` (with `error` cleared) when it refetches, so
-  Retry shows the loading state again. Don't build a separate "Retrying…" UI on `isFetching`: it never shows.
+- Retry has two paths. A query that has never had data goes back to `isPending` (with `error` cleared) when
+  it refetches, so the loading state shows again. A query that had data and then failed stays in `error`
+  while it refetches, so the error view needs its own busy state (`disabled={isFetching}`). Test both.
 
 ## State and effects
 Follows react.dev's [You Might Not Need an Effect](https://react.dev/learn/you-might-not-need-an-effect)

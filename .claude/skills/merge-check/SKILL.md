@@ -41,8 +41,8 @@ user decision and ask once, at the end of this step.
 - Implementation notes say what was built and any deviation from the plan.
 - Review outcome recorded if a review ran (what was fixed, what was dropped).
 - `## Manual QA` section exists, and every check is ticked or marked as failed with what happened.
-  No `/qa` results on it: suggest running `/qa` first. Unticked checks (including "needs you" ones): ask
-  the user whether they ran them. A failed check is a blocker (not ready to merge).
+  No `/qa` results on the `### /qa checks`: suggest running `/qa` first. Unticked checks (the `### Walkthrough`
+  and any "needs you" ones): ask the user whether they ran them. A failed check is a blocker (not ready to merge).
   No section: the change must have nothing to run (docs, planning) and say so.
 - Lessons / follow-ups written down.
 

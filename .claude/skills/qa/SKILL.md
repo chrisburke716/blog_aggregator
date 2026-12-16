@@ -10,8 +10,11 @@ failed check is reported, not fixed.
 ## 1. Find the checklist
 - Argument is a PR number, or nothing (current branch). Find the ticket id (`T-\d{3}`) in the branch name
   or PR title, and read `planning/tickets/<id>-*.md`.
-- No `## Manual QA` section: write one first from the ticket and the diff (CLAUDE.md workflow step 5), then
-  run it. A section saying there is nothing to run: stop and say so.
+- No `## Manual QA` section, or one without a `### Walkthrough` and a `### /qa checks` list: write or split it
+  first from the ticket and the diff (CLAUDE.md workflow step 5). A section saying there is nothing to run:
+  stop and say so.
+- Run the `### /qa checks`. The walkthrough belongs to the user: don't tick or annotate it. If a
+  walkthrough step would fail, that shows up as a failed `/qa` check covering the same behavior.
 - Read the checklist's steps as written for the user's setup (`make dev`, :8000, :5173) and map them to
   the QA stack's ports below.
 
@@ -20,6 +23,7 @@ failed check is reported, not fixed.
 .claude/skills/qa/stack.sh up         # fresh temp DB, migrated; API :8100, frontend :5273 (proxies /api to :8100)
 .claude/skills/qa/stack.sh stop-api   # for error states: the frontend stays up, /api returns 502
 .claude/skills/qa/stack.sh start-api  # same DB
+.claude/skills/qa/stack.sh start-api broken-db  # (after stop-api) DB can't be opened: /api/health -> 503
 .claude/skills/qa/stack.sh down       # always, even when a check fails or the run is aborted
 ```
 `QA_DIR` (printed by `up`, `$TMPDIR/blog-agg-qa`) holds the DB, `api.log`, `fe.log` and `screens/`.
@@ -31,7 +35,7 @@ Seed data through the API with `curl` (there is no seed command yet). An empty D
 - **API checks:** `curl -s -i` against `http://localhost:8100` (or through the proxy at :5273 when the check is
   about the proxy). Assert the status code and the JSON shape; quote both as evidence.
 - **UI checks:** write one Playwright script per run in the scratchpad and run it from `frontend/` so
-  `playwright` resolves: `cd frontend && timeout 120 node --input-type=module < <script>.mjs`. In it:
+  `playwright` resolves: `cd frontend && node --input-type=module < <script>.mjs`. In it:
   - `chromium.launch()` (headless), one page; collect `console` and `pageerror` events from the start.
     "Executable doesn't exist" means the browser isn't installed: `cd frontend && npx playwright install chromium`.
   - Find elements the way tests do: `getByRole`, `getByText`, `getByLabel`. Wait with `.waitFor()`, never
@@ -59,7 +63,7 @@ Seed data through the API with `curl` (there is no seed command yet). An empty D
 ## 5. Write the results
 Stop the stack (`stack.sh down`) and confirm nothing is left: `pgrep -fl -- '--port (8100|5273)'` is empty.
 
-In the ticket's `## Manual QA` section, under a line `/qa run <date> at <short sha>:`, annotate every check:
+In the ticket's `### /qa checks` list, under a line `/qa run <date> at <short sha>:`, annotate every check:
 - pass: tick it and append `(QA: <evidence>)`
 - fail: leave it unticked and append `(QA FAIL: <what you saw>)`
 - needs you: leave it unticked and append `(needs you: <why>; <screenshot path>)`

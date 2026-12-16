@@ -49,12 +49,15 @@ test behavior through public methods, every bug fix adds a test. LLM evals are s
 3. Open the PR (use the `pr-description` skill for the body).
 4. `/multi-review`, then fix what's worth fixing. Record what was fixed and what was dropped in the ticket,
    and add a "Lessons" section: what you'd do differently, what the workflow should change.
-5. Manual QA: write a `## Manual QA` section in the ticket: a checklist of things to try in the running app
-   (`make dev` + `make dev-fe`) or against the API (`curl`, `/docs`), each with the expected result. Cover the
-   happy path, error and empty states, and anything tests can't see (layout, colors, real data). Then run
-   `/qa`: it runs the checks on an isolated stack (headless browser + `curl`) and annotates each as pass, fail
-   or needs-you. The user reviews the report and runs the needs-you checks; a failed check is a bug to fix
-   before merge. Skip only for changes with nothing to run (docs, planning), and say so in the section.
+5. Manual QA: write a `## Manual QA` section in the ticket with two checklists, each step with its expected
+   result, to try in the running app (`make dev` + `make dev-fe`) or against the API (`curl`, `/docs`):
+   - `### Walkthrough` (for the user): 3-6 happy-path steps that show what was built, in the order a user
+     would meet it. The user runs these to understand the change; `/qa` doesn't tick them.
+   - `### /qa checks`: everything else: error and empty states, edge cases, and what tests can't see
+     (layout, colors, console, real data).
+   Then run `/qa`: it runs the `/qa checks` on an isolated stack (headless browser + `curl`) and annotates each
+   as pass, fail or needs-you. The user runs the walkthrough and any needs-you checks; a failed check is a bug
+   to fix before merge. Skip only for changes with nothing to run (docs, planning), and say so in the section.
 6. `/merge-check`: brings the ticket, tracker, docs and PR description up to date and records a pass.
    A PreToolUse hook blocks merges of any PR head that hasn't passed it.
 7. The user decides when to merge.
