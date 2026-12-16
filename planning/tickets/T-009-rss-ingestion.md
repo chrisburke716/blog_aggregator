@@ -2,7 +2,7 @@
 id: T-009
 title: RSS → DB ingestion (single feed)
 milestone: M2
-status: todo
+status: in-progress
 blocked_by: [Q-08]
 ---
 
@@ -26,3 +26,85 @@ blocked_by: [Q-08]
 - From T-016: run this ticket with `/orchestrate` (its first real run). In Lessons, note misdetected stages,
   gates that came too early or late, and whether a stop after review would have helped. Also review the
   test-first trial here (T-008 Lessons) before making it mandatory.
+
+## Plan
+Ingest one feed (murat, Blogger Atom, full content per T-003) end to end, following architecture.md "Ingestion
+flow": `FeedClient.fetch` → `generic` adapter parse → dedupe key → upsert → content processing → feed fetch
+status → commit. Triggered by `POST /api/feeds/{id}/refresh` and, in the background, on startup for stale feeds.
+
+**User-visible:** the refresh endpoint (`/docs`, curl), the seed commands, documents appearing in the DB, log
+output in the terminal and `data/logs/app.log`. No frontend (T-011 shows the articles).
+
+**Decided in the plan (technical, one clear answer):**
+- HTTP client: **httpx2** for the feed client too (already in the tree for TestClient; one HTTP library, and
+  Starlette points to it). Moves from the dev group to main dependencies. Recorded in architecture.md.
+- New deps: `feedparser` (D-04), `nh3` (sanitize, per D-08), `httpx2`. Plain text via stdlib `html.parser`
+  (no trafilatura: murat has full content).
+- Concurrency: a startup refresh and a manual refresh of the same feed could race on insert (unique
+  `(feed_id, dedupe_key)`). A process-wide lock in `IngestionService` serializes refreshes; one user, a few feeds.
+- Startup refresh runs in a daemon thread with its own session, so the API starts at once. "Stale" = never
+  fetched or `last_fetched_at` older than 60 min (a constant now; the M3 scheduler interval replaces it).
+  Setting `BLOG_AGG_REFRESH_ON_STARTUP` (default true) so tests and `/qa` never hit the network.
+
+### Steps
+1. **Logging** (carried over). `logging_setup.py`: stdout + `RotatingFileHandler` (5 MB × 3) at
+   `<repo>/data/logs/app.log`; settings `log_level` (`BLOG_AGG_LOG_LEVEL`, default `INFO`) and `log_dir`;
+   called from the app lifespan. `.env.example` updated. Tests: configuring writes a record to the file in
+   `log_dir`; the level setting filters lower records; configuring twice doesn't duplicate handlers.
+2. **Feed client** `clients/feed.py`: `fetch(url, etag, last_modified) -> FetchResult(status_code, content,
+   etag, last_modified)`; sends conditional headers, follows redirects, timeout, generic User-Agent; raises
+   `FeedFetchError` on network errors and non-2xx/304. Tests (httpx `MockTransport`, no network): sends
+   If-None-Match/If-Modified-Since when given; a 304 comes back as not-modified with no content; 200 returns
+   body and new caching headers; a 500 and a connection error raise `FeedFetchError`.
+3. **Adapter + content (pure)** `ingestion/types.py` (`EntryData`), `ingestion/adapters/generic.py`
+   (feedparser → `FeedData` with feed title/site URL + `[EntryData]`), `ingestion/dedupe.py`,
+   `ingestion/content.py`. Fixtures: a trimmed real murat Atom feed (3–4 entries) and a small hamel-style RSS
+   with a site-URL guid/link stub. Tests: murat fixture parses to N entries with guid, url, title, author,
+   timezone-aware `published_at`/`source_updated_at`, full HTML content; feed title and site URL come through;
+   dedupe key is the guid; a guid equal to the site URL falls back to the normalized link; link also the site
+   URL falls back to `sha256(feed_id, title, published_at)`, stable across calls; content processing strips
+   `<script>`/event handlers, produces plain text and word count, marks `full`; an entry with only a summary is
+   `stub` and keeps the summary as excerpt; a malformed feed raises a parse error (feedparser `bozo` with no
+   entries).
+4. **Ingestion service** `services/ingestion.py` (`IngestionService.refresh(feed) -> RefreshResult(status,
+   new, updated)`), `DocumentRepo` gains nothing new beyond `get_by_dedupe_key`/`add` if possible. Tests (real
+   temp SQLite + fake client returning the fixture): first refresh stores all entries with `source=feed` and
+   content; **a second refresh creates no duplicates**; an entry whose `updated` changed is updated in place,
+   unchanged ones untouched; 304 stores nothing and still sets `last_fetched_at`; etag/last_modified saved
+   for next time; fetch error or parse error sets `last_fetch_status=error` + `last_fetch_error`, keeps
+   existing documents, and is committed (not rolled back with the documents); feed title/site_url filled
+   from the feed when empty; `refresh_stale` refreshes only active feeds that are stale and continues past a
+   failing feed.
+5. **API** `POST /api/feeds/{id}/refresh` → `RefreshResponse {feed_id, status, new, updated, error}`; router
+   → service only, wired in `deps.py`. Startup refresh thread in the lifespan when `refresh_on_startup`.
+   Tests (TestClient, fake client via dependency override): 200 with counts; unknown id 404; fetch failure 502
+   with the error recorded; removed feed 409 (see open point 2); app startup with `refresh_on_startup=false`
+   makes no fetch; with it true, stale active feeds get refreshed (fake client). `make gen-api`.
+6. **Seed commands** (also covers the T-015 carry-over): `python -m blog_aggregator.seed` (`make seed`):
+   adds the murat feed if missing, idempotent. `make seed-fixtures`: adds feeds from `backend/tests/fixtures`
+   and ingests them through the real service with a file-backed client, so `/qa` gets realistic documents
+   with no network. Tests: seeding twice leaves one feed; seed-fixtures produces documents for each fixture
+   feed.
+7. **Verification**: `make check`; one live run against murat (`make seed`, start the app, `curl` refresh
+   twice, count rows unchanged on the second run); check the log file. Docs: architecture.md (httpx2, startup
+   refresh, seed), testing.md (seed-fixtures for `/qa`).
+
+Resolves: Q-08 for the POC (manual refresh + refresh-on-startup, as leaned); D-10 partly (generic adapter and
+the dedupe fallback chain; Blogger pagination backfill, sitemap and stub extraction stay open).
+
+### Open points
+1. **Stub extraction and Blogger backfill scope.** Ticket scope says "extract full text if needed". Murat
+   has full content, so nothing needs it here. Options: (a) build trafilatura extraction now with no real feed
+   to exercise it; (b) mark stubs `stub`, defer extraction (hamel's real-URL stubs) and Blogger pagination
+   backfill to a new ticket T-017 "Second feed: hamel quirks + backfill". **Recommend (b):** ships the
+   single-feed POC without speculative code; T-017 gets real fixtures to test against.
+2. **Refresh endpoint on non-active feeds.** `POST /api/feeds/{id}/refresh` on a `paused` or `removed` feed:
+   (a) allow any; (b) 409 for `removed`, allow `paused`/`candidate` (a manual refresh is an explicit ask);
+   (c) only `active`. **Recommend (b):** removed is a delete in the user's eyes; paused only stops polling.
+3. **How the murat feed gets into the DB** before T-012's feeds API: (a) `make seed` command (step 6);
+   (b) a data migration; (c) a `BLOG_AGG_SEED_FEEDS` setting read at startup. **Recommend (a):** explicit,
+   idempotent, doesn't bake data into schema history; T-012 replaces it for real use.
+4. **Blocker Q-08 (partial):** take the current lean (manual refresh + refresh-on-startup, scheduling in M3)
+   and mark Q-08 resolved for the POC. **Recommend:** yes, take the lean.
+
+No architecture exceptions needed.
