@@ -32,3 +32,8 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: make install
       - run: make check
+      - name: schema.d.ts matches the backend API
+        run: |
+          make gen-api
+          git diff --exit-code frontend/src/api/schema.d.ts \
+            || { echo "::error::frontend/src/api/schema.d.ts is stale: run make gen-api and commit it"; exit 1; }
