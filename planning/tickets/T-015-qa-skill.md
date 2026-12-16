@@ -114,7 +114,7 @@ Added after review (user request): Manual QA now has a happy-path `### Walkthrou
       found" heading and a "Back to articles" link that takes you to the home page.
 
 ### /qa checks
-/qa run 2026-12-15 at 7bde744:
+/qa run 2026-12-15 at 7bde744; re-run 2026-12-16 at 57cbe97, same results:
 - [x] After `/qa`, `pgrep -fl -- '--port (8100|5273)'` prints nothing, and `data/app.db`'s modified time is unchanged. (QA: pgrep empty after `down`; app.db mtime `Dec 12 13:41:34` before and after)
 - [x] `/qa` starts while `make dev` is running on :8000 (it uses its own ports). (QA: `up` succeeded with :8000 and :5173 held by `nc` listeners standing in for the dev servers; `/api/health` on :8100 → `200 {"ok":true,"database":true}`)
 - [x] Home with the API down: skeleton, then a red "Backend unavailable" alert. Click Retry with the API back
