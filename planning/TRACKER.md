@@ -17,12 +17,12 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 |----|-----------|--------|-------|
 | M0 | Planning: tech stack, architecture, tracking | done | Stack (T-002), architecture (T-004), testing approach ([docs/testing.md](../docs/testing.md)) |
 | M1 | Project setup: scaffolding, tooling, Claude context | done | Backend (T-005) and frontend (T-006) scaffolds, Claude context (T-007), CI (T-014) and the `/qa` skill (T-015) |
-| M2 | POC: pull articles from 1 RSS feed and display | todo | Can start before most product questions are answered |
+| M2 | POC: pull articles from 1 RSS feed and display | in-progress | Can start before most product questions are answered |
 | M3 | Add feeds manually | todo | |
 | M4 | Summaries ("why I'd care") | todo | First LLM feature — settles D-05/D-06 |
 | M5 | Scoring / rating | todo | Blocked on Q-04, Q-05 |
 | M6 | Suggestions (from feeds) | todo | Blocked on Q-01, Q-02 |
-| M7 | Suggestions from in-article links | todo | Needs link classification (is it an article?) |
+| M7 | Suggestions from in-article links | todo | Needs link classification (is it an article?). From T-008: feedless documents need the partial unique index and `feed_id=None` repo lookups in architecture.md "Sketched, not built" |
 | M8 | Accepting feedback (my ratings) | todo | Blocked on Q-06 |
 | M9 | Using feedback: prompt tuning + evals | todo | Wait for real feedback data, not synthetic |
 | M10 | Suggestions from web search | todo | Blocked on Q-10 |
@@ -40,9 +40,10 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | [T-007](tickets/T-007-claude-context.md) | Claude context: CLAUDE.md + frontend skills | M1 | done | — |
 | [T-014](tickets/T-014-ci.md) | CI: run make check on every PR | M1 | done | — |
 | [T-015](tickets/T-015-qa-skill.md) | QA skill: Claude runs the manual QA checks | M1 | done | — |
-| [T-008](tickets/T-008-db-setup.md) | DB setup: feed + document | M2 | todo | — |
-| [T-009](tickets/T-009-rss-ingestion.md) | RSS → DB ingestion (single feed) | M2 | todo | T-008, Q-08 (partial) |
-| [T-010](tickets/T-010-document-read-api.md) | Document read: repo + service + API | M2 | todo | T-008 |
+| [T-016](tickets/T-016-orchestrate-skill.md) | Orchestrate skill: run a ticket through the workflow | — | todo | — |
+| [T-008](tickets/T-008-db-setup.md) | DB setup: feed + document | M2 | done | — |
+| [T-009](tickets/T-009-rss-ingestion.md) | RSS → DB ingestion (single feed) | M2 | todo | Q-08 (partial) |
+| [T-010](tickets/T-010-document-read-api.md) | Document read: repo + service + API | M2 | todo | — |
 | [T-011](tickets/T-011-fe-feed-view.md) | FE: article list + article page | M2 | todo | T-010 |
 | [T-012](tickets/T-012-feed-api.md) | Feed service + API (add/list/remove feeds) | M3 | todo | T-009 |
 | [T-013](tickets/T-013-fe-add-feed.md) | FE: manage feeds + filter by feed | M3 | todo | T-011, T-012 |
@@ -72,14 +73,14 @@ M4+ tickets will be written once M2 is done — the POC is expected to sharpen s
 
 | ID | Decision | Blocks | Current lean |
 |----|----------|--------|--------------|
-| D-01 | Database: SQLite vs MongoDB vs other | T-004, T-008 | **SQLite + JSON columns** (see T-002 for tradeoffs) — single file, no server, flexible fields via JSON, FTS5 for search. Mongo would need a running server/container. |
+| D-01 | ~~Database: SQLite vs MongoDB vs other~~ **Resolved (T-008):** implemented as leaned | T-004, T-008 | **SQLite + JSON columns** (see T-002 for tradeoffs) — single file, no server, flexible fields via JSON, FTS5 for search. Mongo would need a running server/container. |
 | D-02 | Run model: local processes vs docker-compose | T-005, Q-08 | Local processes (`uv` + Vite) to start; containerize only if needed |
 | D-03 | Python tooling: `uv`, `ruff`, `pytest`, `pyright`/`mypy` | T-005 | uv + ruff + pytest + pyright |
 | D-04 | Libraries: RSS parsing, full-text extraction, article rendering, FE routing | T-005, T-006, T-011 | feedparser; trafilatura (if feeds are truncated — T-003); sanitized HTML rendering (DOMPurify); TanStack Router |
 | D-05 | LangGraph vs plain LangChain / direct SDK for LLM features | M4 | Decide at M4; default to graph only where there's real branching |
 | D-06 | LangSmith for tracing/evals | M4 | Likely yes for tracing (sampled); evals in M9 |
 | D-07 | LLM provider + model tiers, cost budget per article | M4, M5 | Decide at M4 |
-| D-08 | Stored content format: raw HTML, cleaned HTML, markdown, or several | T-008 | Per T-003: raw HTML + sanitized display HTML + plain text (LLM/search). Max seen ~29k tokens. |
+| D-08 | ~~Stored content format: raw HTML, cleaned HTML, markdown, or several~~ **Resolved (T-008):** implemented as leaned | T-008 | Per T-003: raw HTML + sanitized display HTML + plain text (LLM/search). Max seen ~29k tokens. |
 | D-10 | Ingestion design for per-source quirks: pagination backfill (Blogger), sitemap backfill, link-out stubs with non-unique guid | T-009 | Pluggable per-feed-type adapters; dedupe key falls back to hash(feed, title, date). See T-003 findings. |
 | D-09 | Ticket / tracking tool | everything | See T-001 |
 
@@ -89,7 +90,12 @@ M4+ tickets will be written once M2 is done — the POC is expected to sharpen s
 
 | Date | ID | Decision | Notes |
 |------|----|----------|-------|
-| 2026-12-16 | Workflow | Manual QA splits into a happy-path `### Walkthrough` the user runs (to understand what was built) and `### /qa checks` Claude runs; frontend skill documents TanStack Query's two Retry paths and the root `notFoundComponent` | CLAUDE.md step 5, [docs/testing.md](../docs/testing.md) |
+| 2026-12-16 | Workflow | Comment standard: comments only for what code can't show (why, outside constraints, guards on deliberate choices); no restating, narrating or history; docstrings only where the contract isn't obvious. Spec reviewer flags missing guard comments | CLAUDE.md "Code comments", `.claude/skills/multi-review/` |
+| 2026-12-16 | D-01, D-08 | Implemented in T-008 as leaned: SQLite with JSON columns; documents store raw HTML, sanitized HTML and plain text (bodies deferred) | [architecture.md](../docs/architecture.md#data-model-v0) |
+| 2026-12-16 | Workflow | Build test-first (trial from T-008): the plan lists tests as behaviors, each is seen failing for the right reason before the code, the red run is logged in the ticket; declarations/config exempt. Review in T-008 Lessons before T-016 encodes it | CLAUDE.md step 3, [docs/testing.md](../docs/testing.md) |
+| 2026-12-16 | T-008 | Feeds are soft-deleted (`status=removed`, not polled) and their articles kept; `document.feed_id` is `ON DELETE RESTRICT`. Dedupe for feedless documents (M7) deferred: a partial unique index on `dedupe_key WHERE feed_id IS NULL` | [T-008](tickets/T-008-db-setup.md) |
+| 2026-12-16 | Workflow | New step 2, plan and refine: before building, the ticket gets a `## Plan` with `### Open points` (ambiguous user-facing behavior, changes or exceptions to earlier decisions and architecture rules), settled with the user, who gives the go-ahead | CLAUDE.md step 2, `.claude/skills/plan-ticket/` |
+| 2026-12-16 | Workflow | Manual QA splits into a happy-path `### Walkthrough` the user runs (to understand what was built) and `### /qa checks` Claude runs; frontend skill documents TanStack Query's two Retry paths and the root `notFoundComponent` | CLAUDE.md step 6, [docs/testing.md](../docs/testing.md) |
 | 2026-12-15 | T-015 | `/qa` skill runs Manual QA checks on an isolated stack (:8100/:5273, temp DB) with `curl` and Playwright as a frontend dev dependency (headless Chromium, scripts written per run), not an MCP server or T3 preview tools; checks needing taste or real data are marked "needs you" | [docs/testing.md](../docs/testing.md), `.claude/skills/qa/` |
 | 2026-12-15 | T-014 | CI (GitHub Actions) runs `make install` + `make check` on PRs and pushes to `main`, then fails if `make gen-api` changes `schema.d.ts`. `UV_LOCKED=1` so a stale `uv.lock` fails like `npm ci`. Node 22; setup-uv pinned to an exact release (no floating major tag) | [docs/testing.md](../docs/testing.md), [T-014](tickets/T-014-ci.md) |
 | 2026-12-15 | Workflow | multi-review's spec reviewer skips bookkeeping that `/merge-check` owns (status, decision log, milestone notes, doc sync) | `.claude/skills/multi-review/SKILL.md` |

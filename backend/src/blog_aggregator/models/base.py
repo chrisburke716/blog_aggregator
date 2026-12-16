@@ -1,6 +1,7 @@
 from datetime import UTC, datetime
+from enum import StrEnum
 
-from sqlalchemy import DateTime, Dialect, MetaData, TypeDecorator
+from sqlalchemy import DateTime, Dialect, Enum, MetaData, TypeDecorator
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 # Deterministic constraint names so Alembic batch migrations on SQLite work.
@@ -15,6 +16,20 @@ NAMING_CONVENTION = {
 
 def utcnow() -> datetime:
     return datetime.now(UTC)
+
+
+def str_enum(enum: type[StrEnum]) -> Enum:
+    """A StrEnum column stored as plain text, no CHECK constraint: new values need no migration.
+
+    Reads come back as enum members (a bare String column would return plain str).
+    """
+    return Enum(
+        enum,
+        native_enum=False,
+        create_constraint=False,
+        values_callable=lambda e: [m.value for m in e],
+        length=None,
+    )
 
 
 class UTCDateTime(TypeDecorator[datetime]):

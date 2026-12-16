@@ -16,6 +16,21 @@ How this project is tested and why. Architecture context: [architecture.md](arch
 - **Keep the suite fast:** a few seconds, so it gets run constantly by you and by agents.
 - **No coverage target.** Check coverage occasionally to find code with no tests at all.
 
+## Tests first
+New behavior is built test-first (decided 2026-12-16, trial starting with T-008):
+- The ticket's `## Plan` lists its tests as behaviors ("removing a feed keeps its articles"), not file names.
+  Those are reviewed at the plan gate and are the tests written first.
+- Per plan step: write its tests, run them, and check they fail **for the right reason** (the missing
+  behavior, not an import error or a typo). Then write code until they pass.
+- Note the red run in the ticket's `## Build log` (test names and the failure in a line), so the red step is
+  visible.
+- Assert the type a value promises, not just equality: a `StrEnum` equals its plain-string value, so
+  `status == FeedStatus.ACTIVE` passes even when the column returns `str`. Use `is` for enum members.
+- A test that passes before the code exists is fine when it guards against over-constraining ("two documents
+  may share a URL"); mark it as a guard in the plan so its early pass isn't surprising.
+- Pure declarations and config (an ORM model's columns, a settings field) need no test of their own: the
+  behavior tests that use them cover them.
+
 ## Backend (pytest)
 
 ### Layout
@@ -28,8 +43,9 @@ backend/tests/
   repos/  services/  api/  ingestion/  models/
 ```
 
-The suite currently has only flat files (`test_health.py`, `test_models.py`, `test_migrations.py`). Split them
-into these folders once a layer has more than one test file (starting in T-008).
+`test_health.py` stays flat as the reference slice; everything else goes in its layer's folder (started in
+T-008: `models/`, `migrations/`, `repos/`). The folders have no `__init__.py`, so test file names must be unique
+across folders.
 
 ### What each layer's tests look like
 `tests/test_health.py` has one example test per layer.
@@ -44,12 +60,15 @@ into these folders once a layer has more than one test file (starting in T-008).
 | Migrations | Upgrade a fresh DB to head; **drift check**: models and migrations must match (added in T-008) | 2 tests |
 
 ### Conventions
-- **Test data:** small builder functions in `conftest.py`, e.g. `make_feed(session, **overrides)`. No
-  factory library.
+- **Test data:** factory fixtures in `conftest.py`: `make_feed(**overrides)`, `make_document(feed=None,
+  **overrides)`. They add and flush a valid row with unique defaults; pass only what the test cares about. No
+  factory library. Tests can't import from `conftest.py`, so annotate them as `Callable[..., Feed]`.
+- **Migration drift check:** `tests/migrations/test_migrations.py::test_models_match_migrations` fails when a
+  model changed without a migration. Fix: `uv run alembic revision --autogenerate -m "..."`, then read it.
 - **Swapping a dependency** in API tests: `client.app.dependency_overrides[get_x_service] = ...`
   (see `test_api_health_returns_503_when_unhealthy`).
 - **Test-only ORM models** use their own `DeclarativeBase`, never the app's `Base`, so they don't pollute the
-  metadata Alembic compares against (see `tests/test_models.py`).
+  metadata Alembic compares against (see `tests/models/test_models.py`).
 - **Ingestion quirks** from [T-003](../planning/tickets/T-003-feed-content-spike.md) each become a fixture
   test: Blogger pagination, hamel's link-out posts that share a guid/link, dedupe on re-ingest, truncated
   content.

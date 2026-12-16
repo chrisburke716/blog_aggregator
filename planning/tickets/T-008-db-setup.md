@@ -2,7 +2,7 @@
 id: T-008
 title: "DB setup: feed + document"
 milestone: M2
-status: todo
+status: done
 blocked_by: [T-005]
 ---
 
@@ -17,3 +17,156 @@ blocked_by: [T-005]
 - Datetime columns use `UTCDateTime`
 - Data builder helpers in `conftest.py` (`make_feed`, `make_document`). Start the `tests/` subfolder layout
   per [docs/testing.md](../../docs/testing.md)
+
+## Plan
+
+Nothing user-visible ships in this ticket: it is schema, repos and tests. Columns follow
+[architecture.md "Data model v0"](../../docs/architecture.md#data-model-v0), plus the settled open points below.
+Built test-first (`docs/testing.md` "Tests first"): each step's tests are written and seen failing before its code.
+
+1. **Test layout and builders.** Move `test_models.py` → `tests/models/`, `test_migrations.py` →
+   `tests/migrations/` (`test_health.py` stays flat as the reference slice). Add `make_feed` / `make_document`
+   fixtures in `conftest.py` (factory fixtures, since pytest discourages importing from conftest).
+2. **Models** (`models/feed.py`, `models/document.py`, exported from `models/__init__.py`). Declarations, no
+   tests of their own:
+   - `Feed`, `Document` with `TimestampMixin`; every datetime `UTCDateTime`.
+   - `FeedStatus` (`active`, `paused`, `candidate`, `removed`), `DocumentSource`, `ContentStatus` as `StrEnum`s
+     stored as plain strings, no CHECK constraint (new value = no migration). `adapter` a plain string.
+   - JSON columns (`backfill_state`, `extra`) as `MutableDict.as_mutable(JSON)`, default `{}`.
+   - `content_raw_html`, `content_html`, `content_text` `deferred=True`.
+   - `feed.feed_url` unique; `document` unique on `(feed_id, dedupe_key)`; indexes on `document.url` and
+     `(feed_id, published_at)`; `document.feed_id` FK `ON DELETE RESTRICT`.
+   - Required only where always known at insert: `feed.feed_url`, `adapter`, `status`; `document.source`,
+     `dedupe_key`, `url`, `content_status`. The rest nullable (real feeds omit them, T-003).
+3. **Feed repo** (`repos/feed.py`: `add`, `get`, `get_by_url`, `list_active`; flushes, never commits).
+   Tests (`tests/repos/test_feed_repo.py`):
+   - a feed added and re-read in a fresh session keeps its fields, with UTC-aware timestamps
+   - adding a second feed with the same `feed_url` raises `IntegrityError`
+   - `get_by_url` finds a feed by URL and returns `None` for an unknown URL
+   - `list_active` returns only `active` feeds (not `paused`, `candidate` or `removed`)
+   - an in-place change to `backfill_state` (`feed.backfill_state["cursor"] = 2`) is saved
+4. **Document repo** (`repos/document.py`: `add`, `get`, `get_by_dedupe_key(feed_id, key)`,
+   `get_by_url(feed_id, url)`). Tests (`tests/repos/test_document_repo.py`):
+   - a document round-trips with its feed relation
+   - a second document with the same `(feed_id, dedupe_key)` raises `IntegrityError`; the same key under a
+     different feed is allowed
+   - two documents in one feed may share a `url` (hamel's link-out stubs)
+   - `get_by_dedupe_key` / `get_by_url` find within the given feed only
+   - `get` doesn't load the body columns (they're unloaded until accessed), and accessing one loads it
+   - hard-deleting a feed that has documents raises `IntegrityError` and the documents remain
+5. **Migration.** Autogenerate `feed` + `document`, read and fix by hand. Tests
+   (`tests/migrations/test_migrations.py`):
+   - drift check: a DB upgraded to head has no differences from `Base.metadata` (`compare_metadata`)
+   - (existing) upgrade to head succeeds on an empty DB
+6. **Docs/tracker.** Mark D-01 and D-08 resolved (implemented as leaned); in architecture.md add `removed` to
+   `feed.status`, the `RESTRICT` FK, the enum-as-string and `MutableDict` conventions, and the M7 partial-index
+   path under "Sketched, not built".
+
+### Open points
+1. **Deleting a feed: what happens to its articles?** *Settled 2026-12-16: soft delete, keep articles.*
+   - `feed.status` gains `removed`. "Remove feed" (T-012) sets it; the feed is no longer polled. Rows are never
+     hard-deleted by the app.
+   - `document.feed_id` FK uses `ON DELETE RESTRICT`, so a stray hard delete of a feed with articles fails
+     instead of losing or orphaning them.
+   - `FeedRepo.list_active` already excludes it (only `active` is polled).
+   - Two follow-on behaviors, see 4 and 5 below.
+2. **Documents with no feed (M7 link/web) aren't deduped by the unique constraint.** *Settled 2026-12-16:
+   defer, with this path.* SQLite treats each NULL `feed_id` as distinct, so `(NULL, key)` can repeat.
+   Nothing in M2–M6 creates feedless documents. When M7 adds them, one migration adds a partial unique index:
+   `Index("uq_document_dedupe_key_no_feed", "dedupe_key", unique=True, sqlite_where=feed_id.is_(None))`, i.e.
+   `CREATE UNIQUE INDEX ... ON document(dedupe_key) WHERE feed_id IS NULL`. Together with the existing
+   `(feed_id, dedupe_key)` constraint, that makes the key unique in both cases. It is non-breaking (adding an
+   index, no table rebuild) unless duplicates already exist, which they can't before M7. Recorded under
+   "Sketched, not built" in architecture.md so M7 picks it up.
+3. **No architecture exceptions needed.** Everything fits the layer rules as written; repos without a service
+   or router for one ticket is normal (T-009/T-010 add the callers).
+4. **Articles of a removed feed: shown or hidden?** *Settled 2026-12-16: hidden, kept in the DB.* Carried into
+   T-010 as "exclude documents whose feed is `removed`" (not "only `active`/`paused`", which would also hide
+   candidate-feed and feedless documents; corrected after review). Saved/rated ones from a removed feed will
+   still show in the library later.
+5. **Re-adding a removed feed's URL.** *Settled 2026-12-16: reactivate.* `feed_url` is unique, so re-adding
+   flips the existing row back to `active` and its old articles reappear (no duplicates on the next fetch, since
+   dedupe keys match). Carried into T-012.
+
+## Build log
+- **Step 1:** moved `test_models.py` / `test_migrations.py` into `tests/models/`, `tests/migrations/` (still
+  green, 8 passed). Builders are factory fixtures in `conftest.py`.
+- **First red was the wrong kind:** the tests imported `MakeFeed`/`MakeDocument` type aliases from
+  `conftest.py` → `ModuleNotFoundError: tests`. Inlined the types as `Callable[..., Feed]`; noted in testing.md.
+- **Steps 3–4 red** (models with bare columns, repo methods raising `NotImplementedError`): 9 failed, 3 passed.
+  7 failed on `NotImplementedError`, `test_in_place_backfill_state_change_is_saved` with `{} != {'cursor': 2}`,
+  `test_duplicate_dedupe_key_in_same_feed_rejected` with "DID NOT RAISE IntegrityError".
+  - Passing early, as expected: the two "allowed" tests (same key in another feed, shared URL in a feed) guard
+    against over-constraining.
+  - Passing early, a finding: `test_hard_deleting_a_feed_with_documents_is_refused`. With `foreign_keys=ON`,
+    SQLite's default `NO ACTION` already refuses the delete. Kept the explicit `ON DELETE RESTRICT` for intent;
+    the test guards against a later `CASCADE`/`SET NULL`.
+- **After implementing the repos:** 4 still red, each for its declaration: the two unique constraints, deferred
+  bodies, mutable JSON. Added them to the models → 20 passed.
+- **Step 5 red:** `test_models_match_migrations` failed with `add_table feed` / `document` diffs. Autogenerated
+  `9ff9e03b132e_feed_and_document`.
+  - Hand fix: the generated file referenced `blog_aggregator.models.base.UTCDateTime` without importing it
+    (would crash on upgrade). Added the import to `alembic/script.py.mako` so future migrations get it too.
+  - No server defaults: new tables, only the ORM inserts, Python defaults suffice.
+  - Checked upgrade → downgrade → upgrade on a temp DB, and `make migrate` on `data/app.db`.
+- **Deviation:** none from the plan's scope. Named the composite index explicitly
+  (`ix_document_feed_id_published_at`) because the naming convention only uses the first column.
+- **Review fix 1 red:** tightened the round-trip tests to `is FeedStatus.ACTIVE` / `is DocumentSource.FEED` /
+  `is ContentStatus.FULL` → 2 failed with `assert 'active' is <FeedStatus.ACTIVE: 'active'>`. Added
+  `str_enum()` in `models/base.py` (`sa.Enum`, `native_enum=False`, no constraint, `length=None`) → green, and
+  the drift check still passes, so no migration.
+
+## Manual QA
+Nothing user-visible ships in T-008 (schema, repos, tests), so there is no `/qa` run. The walkthrough shows the
+new tables in your own DB.
+
+### Walkthrough
+- [x] `make migrate` → ends with `Running upgrade  -> 9ff9e03b132e, feed and document` (or no output if
+      already applied).
+- [x] `sqlite3 data/app.db ".tables"` → lists `alembic_version  document  feed`.
+- [x] `sqlite3 data/app.db ".schema document"` → shows `uq_document_feed_id_dedupe_key`, the FK to `feed` with
+      `ON DELETE RESTRICT`, and the `ix_document_url` / `ix_document_feed_id_published_at` indexes.
+- [x] `cd backend && uv run pytest tests/repos -v` → the behaviors from the plan, one test each, all pass.
+
+### /qa checks
+None: everything checkable is covered by the tests (constraints, round trips, drift check).
+
+## Review (/multi-review, PR #6)
+Reviewers: bugs, ponytail, spec (no frontend changes).
+
+**Fixed**
+- Status-like columns read back as plain `str`, not their `StrEnum` (typed as the enum, so `.value` or
+  `isinstance` would pass pyright and break at runtime). Now `str_enum()`; stored values unchanged. [all three]
+- `script.py.mako` import would fail ruff F401 in any future migration without a `UTCDateTime` column. Added
+  `# noqa: F401`; checked against a sample migration. [bugs]
+- Rule carried into T-010 was "only `active`/`paused` feeds", which also hides candidate-feed and feedless
+  documents. Reworded to "exclude `removed`" in T-010, architecture.md and open point 4. [spec]
+- Decision-log row still said Manual QA is CLAUDE.md step 5; now step 6. [bugs, ponytail]
+- `MutableDict` tracks only top-level keys (reproduced: a nested edit is lost). Documented in architecture.md
+  (reassign or `flag_modified`); a nested-tracking type isn't needed yet. [bugs]
+- Repo lookups take `feed_id: int` and can't find feedless documents. Added to the M7 note in architecture.md,
+  with `make_document` building feedless documents. [bugs]
+- Deleted `test_migrations_upgrade_to_head`: the drift test already upgrades to head first. [ponytail]
+
+**Dropped**
+- `make_document(feed=None)` creates a feed instead of a feedless document: nothing needs one before M7 (noted
+  there). [bugs]
+- `get_by_url` compares exact URLs: normalizing is ingestion's job (T-009), not the repo's. [bugs]
+- Workflow changes are outside T-008's scope: kept on this branch by the user's choice, stated in the PR. [spec]
+
+## Lessons
+- **Test-first missed the enum bug because the assertions were too loose.** `==` holds for a `StrEnum` and a
+  plain `str` alike, so the round-trip test passed against the wrong type. Round-trip tests should assert the
+  type the column promises (`is`, or `type(x) is`), not just equality. Worth a line in testing.md.
+- **The red step paid off twice:** it caught an import-error "red" that would have looked like progress, and it
+  showed `RESTRICT` was already SQLite's effective behavior. Logging the failure text made both visible to the
+  reviewer. Keep it.
+- **Tests that pass before the code exists need a note, not a rewrite.** "Allowed" tests (not over-constrained)
+  pass by design; the plan could mark them as guards so their early pass isn't surprising.
+- **Template and tooling changes need a check against a future case.** The mako fix worked for this migration
+  but broke the next one. When changing a generator, try it on a second, different input.
+- **Carried-over rules should be phrased as what was decided** ("hide removed"), not as a narrower query I
+  had in mind ("only active/paused"). The spec reviewer caught it; `/plan-ticket` could say this.
+- **Workflow:** the plan step surfaced the soft-delete decision before any schema existed, the cheapest point to
+  change it. For T-016, the orchestrator should keep the user gate at plan approval; build-to-review ran without
+  needing anything from the user here.

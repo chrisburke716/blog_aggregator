@@ -38,6 +38,15 @@ Full detail in `docs/architecture.md`. The rules people break most:
 - `/api/health` is the reference slice: copy its shape (router → service → repo, and one test per layer in
   `tests/test_health.py`) for new features.
 
+## Code comments
+Backend and frontend. Agents over-comment by default; keep comments few and load-bearing.
+- Comment only what the code can't show: a non-obvious *why*, an outside constraint (a SQLite or library quirk,
+  a real feed's behavior), or a deliberate choice an agent might otherwise "fix" (`# not unique: ...`).
+- No comments that restate the code, narrate steps, or record history ("added for T-008", "changed from X").
+  History belongs in commits and tickets.
+- Docstrings only where the name and types don't make the contract clear, not on every function.
+- A known limit gets `# shortcut: <limit>, <when to upgrade>`. No commented-out code.
+
 ## Testing
 See `docs/testing.md`. In short: real temp SQLite (never mock the DB), no network (fixtures and fake clients),
 test behavior through public methods, every bug fix adds a test. LLM evals are separate and never run in
@@ -45,11 +54,18 @@ test behavior through public methods, every bug fix adds a test. LLM evals are s
 
 ## Workflow
 1. One branch and one PR per ticket: `t-NNN-short-name`. Set the ticket to `in-progress`.
-2. Build it, keeping `make check` green. Note deviations from the plan in the ticket as you go.
-3. Open the PR (use the `pr-description` skill for the body).
-4. `/multi-review`, then fix what's worth fixing. Record what was fixed and what was dropped in the ticket,
+2. Plan and refine (`/plan-ticket`), before writing code: add a `## Plan` section to the ticket (the build
+   steps, files and tests) and an `### Open points` list of anything that needs the user: ambiguous
+   user-facing behavior, and anything that changes or makes an exception to an earlier decision or an
+   architecture rule. Each point gets a recommendation. Settle them with the user, record each answer in the
+   plan (and in the decision log if it is a decision), and wait for the user's go-ahead before building.
+3. Build it test-first (`docs/testing.md` "Tests first"): per plan step, write the tests, see them fail for
+   the right reason, then make them pass. Log the red run and any deviations from the plan in the ticket's
+   `## Build log`. Keep `make check` green between steps.
+4. Open the PR (use the `pr-description` skill for the body).
+5. `/multi-review`, then fix what's worth fixing. Record what was fixed and what was dropped in the ticket,
    and add a "Lessons" section: what you'd do differently, what the workflow should change.
-5. Manual QA: write a `## Manual QA` section in the ticket with two checklists, each step with its expected
+6. Manual QA: write a `## Manual QA` section in the ticket with two checklists, each step with its expected
    result, to try in the running app (`make dev` + `make dev-fe`) or against the API (`curl`, `/docs`):
    - `### Walkthrough` (for the user): 3-6 happy-path steps that show what was built, in the order a user
      would meet it. The user runs these to understand the change; `/qa` doesn't tick them.
@@ -58,9 +74,9 @@ test behavior through public methods, every bug fix adds a test. LLM evals are s
    Then run `/qa`: it runs the `/qa checks` on an isolated stack (headless browser + `curl`) and annotates each
    as pass, fail or needs-you. The user runs the walkthrough and any needs-you checks; a failed check is a bug
    to fix before merge. Skip only for changes with nothing to run (docs, planning), and say so in the section.
-6. `/merge-check`: brings the ticket, tracker, docs and PR description up to date and records a pass.
+7. `/merge-check`: brings the ticket, tracker, docs and PR description up to date and records a pass.
    A PreToolUse hook blocks merges of any PR head that hasn't passed it.
-7. The user decides when to merge.
+8. The user decides when to merge.
 
 ## Keeping the tracker honest
 - Ticket status lives in the ticket's front matter and in its `TRACKER.md` row. Keep both in step.
