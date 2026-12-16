@@ -19,8 +19,8 @@ make install   # backend + frontend deps
 make migrate   # create/upgrade data/app.db
 make dev       # API on :8000 (single worker: the scheduler must not run twice)
 make dev-fe    # frontend on :5173, proxies /api to :8000
-make gen-api   # regenerate frontend/src/api/schema.d.ts after changing API schemas; commit it
-make check     # lint + typecheck + tests (backend + frontend); must pass before merge
+make gen-api   # regenerate frontend/src/api/schema.d.ts after changing API schemas; commit it (CI fails if stale)
+make check     # lint + typecheck + tests (backend + frontend); must pass before merge; CI runs it on every PR
 make format    # ruff + prettier/eslint fixes
 ```
 Run one test: `cd backend && uv run pytest tests/test_health.py -k name`.

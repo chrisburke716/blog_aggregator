@@ -61,6 +61,9 @@ path, and the **Reviewer contract** below verbatim.
 >   decision a finding breaks.
 > - Open questions (Q-xx) the ticket names: does the change answer, ignore or
 >   contradict them?
+> - Skip bookkeeping that `/merge-check` owns and runs after this review:
+>   ticket/tracker status, decision-log rows, milestone notes, doc sync. Flag a
+>   recorded decision only if the code contradicts it.
 
 ### Frontend reviewer brief
 
