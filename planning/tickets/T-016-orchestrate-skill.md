@@ -89,3 +89,13 @@ No architecture exceptions: this only touches `.claude/skills/` and CLAUDE.md.
   "QA FAIL → back to fixing" and "unticked → gate"), run-to-gate rules, early stop, gate report. Build log
   entries must start `**Step N**` so row 4 can tell which plan steps are built.
 - **Step 3** CLAUDE.md: one line above the workflow list.
+- **Step 4** `/orchestrate status` run by three fresh subagents (each read only the skill):
+  - T-008 → row 1, done (ticket `done`, PR #6 merged). Row 1 is what keeps pre-orchestrate tickets (no go-ahead
+    line, loose Build log) from reading as stuck at the plan gate.
+  - T-016 → row 4, plan step 4 unbuilt (go-ahead present, Build log has Steps 1–3, no PR).
+  - T-009 → row 2, `/plan-ticket` → gate: plan (no branch, no Plan).
+  - Gaps they reported, fixed in the skill: no `status` output format (each invented one); no way to find the
+    branch from the id once the local branch is deleted; unclear when a verification step counts as built,
+    or one partly carried to another ticket; `blocked_by` ignored (T-009 has an open Q-08). Open blockers now
+    become plan open points.
+  - The real end-to-end trial is carried into T-009.

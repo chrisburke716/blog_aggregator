@@ -14,11 +14,13 @@ This skill owns only **sequencing, stage detection and gates**. What each step d
 
 ## 1. Target
 - `/orchestrate T-NNN`, `/orchestrate` (ticket from the current branch name), or `/orchestrate status [T-NNN]`.
-- Read the ticket, its `TRACKER.md` row, and `gh pr list --head <branch> --state all --json number,state,headRefOid`.
+- Read the ticket and its `TRACKER.md` row. Branch: `git branch -a --list '*t-NNN-*'` (local or remote; the local
+  one is deleted after merge). PR: `gh pr list --head <branch> --state all --json number,state,headRefOid`.
 
 ## 2. Detect the stage
 First row that matches wins. "Plan step N is built" means the ticket's `## Build log` has an entry starting
-`**Step N**`.
+`**Step N**`. Every plan step gets one, verification steps included; a part carried to another ticket is noted
+in the entry and doesn't hold the step open.
 
 | # | State | Next |
 |---|---|---|
@@ -36,7 +38,15 @@ First row that matches wins. "Plan step N is built" means the ticket's `## Build
 
 A section that says there is nothing to run (Manual QA for a docs-only change) satisfies its row.
 
-`status` mode: print the matched row, the evidence for it, and what would run next. Change nothing.
+Open `blocked_by` items (a `Q-`/`D-` still open in `TRACKER.md`, a `T-` not done): `/plan-ticket` raises each as
+an open point, so the plan gate settles it. Never build past one.
+
+`status` mode changes nothing and prints:
+```
+## <id>: row <n> (<state>)
+Evidence: <one line per signal checked>
+Next: <what a run would do, up to which gate>
+```
 
 ## 3. Run to the next gate
 Work through the rows from the detected one, in one go:
