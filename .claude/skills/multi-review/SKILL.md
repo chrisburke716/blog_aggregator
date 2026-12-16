@@ -61,6 +61,10 @@ path, and the **Reviewer contract** below verbatim.
 >   decision a finding breaks.
 > - Open questions (Q-xx) the ticket names: does the change answer, ignore or
 >   contradict them?
+> - Guard comments: a deliberate choice that looks like a mistake (a column
+>   that is intentionally not unique, a missing delete method, a quirk worked
+>   around) needs a one-line comment saying why, or the next agent will
+>   "fix" it. Flag a missing one as `gap` (CLAUDE.md "Code comments").
 > - Skip bookkeeping that `/merge-check` owns and runs after this review:
 >   ticket/tracker status, decision-log rows, milestone notes, doc sync. Flag a
 >   recorded decision only if the code contradicts it.

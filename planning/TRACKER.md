@@ -90,6 +90,7 @@ M4+ tickets will be written once M2 is done — the POC is expected to sharpen s
 
 | Date | ID | Decision | Notes |
 |------|----|----------|-------|
+| 2026-12-16 | Workflow | Comment standard: comments only for what code can't show (why, outside constraints, guards on deliberate choices); no restating, narrating or history; docstrings only where the contract isn't obvious. Spec reviewer flags missing guard comments | CLAUDE.md "Code comments", `.claude/skills/multi-review/` |
 | 2026-12-16 | D-01, D-08 | Implemented in T-008 as leaned: SQLite with JSON columns; documents store raw HTML, sanitized HTML and plain text (bodies deferred) | [architecture.md](../docs/architecture.md#data-model-v0) |
 | 2026-12-16 | Workflow | Build test-first (trial from T-008): the plan lists tests as behaviors, each is seen failing for the right reason before the code, the red run is logged in the ticket; declarations/config exempt. Review in T-008 Lessons before T-016 encodes it | CLAUDE.md step 3, [docs/testing.md](../docs/testing.md) |
 | 2026-12-16 | T-008 | Feeds are soft-deleted (`status=removed`, not polled) and their articles kept; `document.feed_id` is `ON DELETE RESTRICT`. Dedupe for feedless documents (M7) deferred: a partial unique index on `dedupe_key WHERE feed_id IS NULL` | [T-008](tickets/T-008-db-setup.md) |

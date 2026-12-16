@@ -38,6 +38,15 @@ Full detail in `docs/architecture.md`. The rules people break most:
 - `/api/health` is the reference slice: copy its shape (router → service → repo, and one test per layer in
   `tests/test_health.py`) for new features.
 
+## Code comments
+Backend and frontend. Agents over-comment by default; keep comments few and load-bearing.
+- Comment only what the code can't show: a non-obvious *why*, an outside constraint (a SQLite or library quirk,
+  a real feed's behavior), or a deliberate choice an agent might otherwise "fix" (`# not unique: ...`).
+- No comments that restate the code, narrate steps, or record history ("added for T-008", "changed from X").
+  History belongs in commits and tickets.
+- Docstrings only where the name and types don't make the contract clear, not on every function.
+- A known limit gets `# shortcut: <limit>, <when to upgrade>`. No commented-out code.
+
 ## Testing
 See `docs/testing.md`. In short: real temp SQLite (never mock the DB), no network (fixtures and fake clients),
 test behavior through public methods, every bug fix adds a test. LLM evals are separate and never run in
