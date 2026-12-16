@@ -2,7 +2,7 @@
 id: T-016
 title: "Orchestrate skill: run a ticket through the workflow"
 milestone: —
-status: in-progress
+status: done
 blocked_by: []
 ---
 
@@ -138,10 +138,10 @@ Reviewers: bugs, ponytail, spec (no frontend changes).
 Nothing in the app changes, and `/qa` has nothing to run (no stack to start). The walkthrough shows the skill.
 
 ### Walkthrough
-- [ ] `/orchestrate status T-008` → `row 1 (ticket done and its PR merged)`, Next: nothing.
-- [ ] `/orchestrate status T-009` → `row 2`, Next: create the branch and run `/plan-ticket`, up to gate: plan
+- [x] `/orchestrate status T-008` → `row 1 (ticket done and its PR merged)`, Next: nothing.
+- [x] `/orchestrate status T-009` → `row 2`, Next: create the branch and run `/plan-ticket`, up to gate: plan
       (and raise the open Q-08 blocker as an open point).
-- [ ] `/orchestrate status T-016` → `row 9`, gate: QA, waiting on these walkthrough items. After you tick them,
+- [x] `/orchestrate status T-016` → `row 9`, gate: QA, waiting on these walkthrough items. After you tick them,
       re-running gives `row 10` (needs `/merge-check`).
 
 ### /qa checks
