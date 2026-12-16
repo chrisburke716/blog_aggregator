@@ -2,11 +2,11 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
-from sqlalchemy import JSON, ForeignKey, Index, String, UniqueConstraint
+from sqlalchemy import JSON, ForeignKey, Index, UniqueConstraint
 from sqlalchemy.ext.mutable import MutableDict
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from blog_aggregator.models.base import Base, TimestampMixin, UTCDateTime
+from blog_aggregator.models.base import Base, TimestampMixin, UTCDateTime, str_enum
 from blog_aggregator.models.feed import Feed
 
 
@@ -33,7 +33,7 @@ class Document(TimestampMixin, Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     feed_id: Mapped[int | None] = mapped_column(ForeignKey("feed.id", ondelete="RESTRICT"))
-    source: Mapped[DocumentSource] = mapped_column(String)
+    source: Mapped[DocumentSource] = mapped_column(str_enum(DocumentSource))
     dedupe_key: Mapped[str]
     guid: Mapped[str | None]
     url: Mapped[str] = mapped_column(index=True)  # not unique: site-URL stubs share one
@@ -45,7 +45,7 @@ class Document(TimestampMixin, Base):
     content_raw_html: Mapped[str | None] = mapped_column(deferred=True)
     content_html: Mapped[str | None] = mapped_column(deferred=True)
     content_text: Mapped[str | None] = mapped_column(deferred=True)
-    content_status: Mapped[ContentStatus] = mapped_column(String)
+    content_status: Mapped[ContentStatus] = mapped_column(str_enum(ContentStatus))
     word_count: Mapped[int | None]
     extra: Mapped[dict[str, Any]] = mapped_column(MutableDict.as_mutable(JSON), default=dict)
     fetched_at: Mapped[datetime | None] = mapped_column(UTCDateTime)

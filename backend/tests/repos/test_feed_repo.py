@@ -28,7 +28,7 @@ def test_added_feed_round_trips(session: Session, engine: Engine) -> None:
             "Murat",
             "blogger",
         )
-        assert got.status == FeedStatus.ACTIVE
+        assert got.status is FeedStatus.ACTIVE  # an enum member, not a plain str
         assert got.backfill_state == {}
         assert got.created_at.tzinfo is UTC
 

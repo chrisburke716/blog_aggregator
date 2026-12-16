@@ -12,5 +12,6 @@ blocked_by: [T-008]
 - Response schemas designed for list vs detail (list excludes full content)
 
 ## Carried over
-- From T-008: list only documents whose feed is `active` or `paused`; articles of `removed` feeds stay in the
-  DB but are hidden from the list and the feed filter. (Saved/rated ones will show in the library later.)
+- From T-008: exclude documents whose feed is `removed` (they stay in the DB but are hidden from the list and
+  the feed filter). Documents of `candidate` feeds and documents with no feed are not excluded by this rule.
+  (Saved/rated ones from removed feeds will show in the library later.)

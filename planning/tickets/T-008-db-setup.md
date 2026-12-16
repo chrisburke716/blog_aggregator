@@ -80,13 +80,13 @@ Built test-first (`docs/testing.md` "Tests first"): each step's tests are writte
    "Sketched, not built" in architecture.md so M7 picks it up.
 3. **No architecture exceptions needed.** Everything fits the layer rules as written; repos without a service
    or router for one ticket is normal (T-009/T-010 add the callers).
-4. **Articles of a removed feed: shown or hidden?** *Settled 2026-12-16: as recommended.* (Queries live in
-   T-010, but the answer shapes it.) hidden from the article list and feed filter, kept in the DB. Later, saved/rated articles
-   from a removed feed still show in the library (M-library). I'd carry this into T-010 as a query rule:
-   list documents whose feed is `active` or `paused`.
-5. **Re-adding a removed feed's URL.** *Settled 2026-12-16: as recommended.* `feed_url` is unique, so it
-   can't create a second row. re-adding flips the existing row back to `active`, and its old articles reappear (no
-   duplicates on the next fetch, since dedupe keys match). Carried into T-012.
+4. **Articles of a removed feed: shown or hidden?** *Settled 2026-12-16: hidden, kept in the DB.* Carried into
+   T-010 as "exclude documents whose feed is `removed`" (not "only `active`/`paused`", which would also hide
+   candidate-feed and feedless documents; corrected after review). Saved/rated ones from a removed feed will
+   still show in the library later.
+5. **Re-adding a removed feed's URL.** *Settled 2026-12-16: reactivate.* `feed_url` is unique, so re-adding
+   flips the existing row back to `active` and its old articles reappear (no duplicates on the next fetch, since
+   dedupe keys match). Carried into T-012.
 
 ## Build log
 - **Step 1:** moved `test_models.py` / `test_migrations.py` into `tests/models/`, `tests/migrations/` (still
@@ -111,3 +111,47 @@ Built test-first (`docs/testing.md` "Tests first"): each step's tests are writte
   - Checked upgrade → downgrade → upgrade on a temp DB, and `make migrate` on `data/app.db`.
 - **Deviation:** none from the plan's scope. Named the composite index explicitly
   (`ix_document_feed_id_published_at`) because the naming convention only uses the first column.
+- **Review fix 1 red:** tightened the round-trip tests to `is FeedStatus.ACTIVE` / `is DocumentSource.FEED` /
+  `is ContentStatus.FULL` → 2 failed with `assert 'active' is <FeedStatus.ACTIVE: 'active'>`. Added
+  `str_enum()` in `models/base.py` (`sa.Enum`, `native_enum=False`, no constraint, `length=None`) → green, and
+  the drift check still passes, so no migration.
+
+## Review (/multi-review, PR #6)
+Reviewers: bugs, ponytail, spec (no frontend changes).
+
+**Fixed**
+- Status-like columns read back as plain `str`, not their `StrEnum` (typed as the enum, so `.value` or
+  `isinstance` would pass pyright and break at runtime). Now `str_enum()`; stored values unchanged. [all three]
+- `script.py.mako` import would fail ruff F401 in any future migration without a `UTCDateTime` column. Added
+  `# noqa: F401`; checked against a sample migration. [bugs]
+- Rule carried into T-010 was "only `active`/`paused` feeds", which also hides candidate-feed and feedless
+  documents. Reworded to "exclude `removed`" in T-010, architecture.md and open point 4. [spec]
+- Decision-log row still said Manual QA is CLAUDE.md step 5; now step 6. [bugs, ponytail]
+- `MutableDict` tracks only top-level keys (reproduced: a nested edit is lost). Documented in architecture.md
+  (reassign or `flag_modified`); a nested-tracking type isn't needed yet. [bugs]
+- Repo lookups take `feed_id: int` and can't find feedless documents. Added to the M7 note in architecture.md,
+  with `make_document` building feedless documents. [bugs]
+- Deleted `test_migrations_upgrade_to_head`: the drift test already upgrades to head first. [ponytail]
+
+**Dropped**
+- `make_document(feed=None)` creates a feed instead of a feedless document: nothing needs one before M7 (noted
+  there). [bugs]
+- `get_by_url` compares exact URLs: normalizing is ingestion's job (T-009), not the repo's. [bugs]
+- Workflow changes are outside T-008's scope: kept on this branch by the user's choice, stated in the PR. [spec]
+
+## Lessons
+- **Test-first missed the enum bug because the assertions were too loose.** `==` holds for a `StrEnum` and a
+  plain `str` alike, so the round-trip test passed against the wrong type. Round-trip tests should assert the
+  type the column promises (`is`, or `type(x) is`), not just equality. Worth a line in testing.md.
+- **The red step paid off twice:** it caught an import-error "red" that would have looked like progress, and it
+  showed `RESTRICT` was already SQLite's effective behavior. Logging the failure text made both visible to the
+  reviewer. Keep it.
+- **Tests that pass before the code exists need a note, not a rewrite.** "Allowed" tests (not over-constrained)
+  pass by design; the plan could mark them as guards so their early pass isn't surprising.
+- **Template and tooling changes need a check against a future case.** The mako fix worked for this migration
+  but broke the next one. When changing a generator, try it on a second, different input.
+- **Carried-over rules should be phrased as what was decided** ("hide removed"), not as a narrower query I
+  had in mind ("only active/paused"). The spec reviewer caught it; `/plan-ticket` could say this.
+- **Workflow:** the plan step surfaced the soft-delete decision before any schema existed, the cheapest point to
+  change it. For T-016, the orchestrator should keep the user gate at plan approval; build-to-review ran without
+  needing anything from the user here.

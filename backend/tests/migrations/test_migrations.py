@@ -17,12 +17,11 @@ def _upgrade_to_head(db_url: str) -> None:
     command.upgrade(cfg, "head")
 
 
-def test_migrations_upgrade_to_head(tmp_path: Path) -> None:
-    _upgrade_to_head(f"sqlite:///{tmp_path / 'm.db'}")
-
-
 def test_models_match_migrations(tmp_path: Path) -> None:
-    """Fails when a model changed without a migration: run `alembic revision --autogenerate`."""
+    """Upgrades an empty DB to head, then fails if a model changed without a migration.
+
+    Fix: `uv run alembic revision --autogenerate -m "..."`, then read it.
+    """
     db_url = f"sqlite:///{tmp_path / 'm.db'}"
     _upgrade_to_head(db_url)
     engine = create_db_engine(db_url)

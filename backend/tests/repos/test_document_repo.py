@@ -31,6 +31,8 @@ def test_added_document_round_trips_with_its_feed(
         got = DocumentRepo(fresh).get(doc.id)
         assert got is not None
         assert got.title == "A post"
+        assert got.source is DocumentSource.FEED
+        assert got.content_status is ContentStatus.FULL
         assert got.feed is not None
         assert got.feed.title == "Murat"
 

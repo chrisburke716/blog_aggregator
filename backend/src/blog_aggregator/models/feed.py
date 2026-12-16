@@ -2,14 +2,13 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
-from sqlalchemy import JSON, String
+from sqlalchemy import JSON
 from sqlalchemy.ext.mutable import MutableDict
 from sqlalchemy.orm import Mapped, mapped_column
 
-from blog_aggregator.models.base import Base, TimestampMixin, UTCDateTime
+from blog_aggregator.models.base import Base, TimestampMixin, UTCDateTime, str_enum
 
 
-# Stored as plain strings with no CHECK constraint, so adding a value needs no migration.
 class FeedStatus(StrEnum):
     ACTIVE = "active"
     PAUSED = "paused"
@@ -26,7 +25,7 @@ class Feed(TimestampMixin, Base):
     title: Mapped[str | None]
     description: Mapped[str | None]
     adapter: Mapped[str] = mapped_column(default="generic")
-    status: Mapped[FeedStatus] = mapped_column(String, default=FeedStatus.ACTIVE)
+    status: Mapped[FeedStatus] = mapped_column(str_enum(FeedStatus), default=FeedStatus.ACTIVE)
     etag: Mapped[str | None]
     last_modified: Mapped[str | None]
     last_fetched_at: Mapped[datetime | None] = mapped_column(UTCDateTime)

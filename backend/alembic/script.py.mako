@@ -9,7 +9,7 @@ from typing import Sequence, Union
 
 from alembic import op
 import sqlalchemy as sa
-import blog_aggregator.models.base  # custom column types (UTCDateTime) render with this prefix
+import blog_aggregator.models.base  # noqa: F401  (UTCDateTime renders with this prefix)
 ${imports if imports else ""}
 
 # revision identifiers, used by Alembic.

@@ -50,5 +50,7 @@ explicitly ("No architecture exceptions needed").
   follow-on points; add them as new numbered points and ask again.
 - A settled decision gets a dated decision-log row in `TRACKER.md`. Behavior that a later ticket implements
   also goes in that ticket's `## Carried over`.
+- Phrase carried-over rules as what was decided ("hide articles of removed feeds"), not as the narrower query
+  you have in mind ("only active or paused feeds"), which can silently decide more than the user did.
 - Stop when every point is settled and the user says go. Don't start building in the same turn unless the user
   asked for that.

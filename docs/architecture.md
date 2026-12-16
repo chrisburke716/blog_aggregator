@@ -108,11 +108,13 @@ Makefile                        # dev / test / lint / check / migrate
 "Deferred" columns are loaded only when asked for, so list queries never pull article bodies.
 
 Conventions (T-008):
-- Status-like columns (`feed.status`, `document.source`, `document.content_status`) are `StrEnum`s in Python,
-  stored as plain strings with no CHECK constraint, so adding a value needs no migration.
+- Status-like columns (`feed.status`, `document.source`, `document.content_status`) are `StrEnum`s declared
+  with `str_enum(...)` (`models/base.py`): stored as plain strings with no CHECK constraint, so adding a value
+  needs no migration, and read back as enum members (a bare `String` column would return plain `str`).
 - JSON columns use `MutableDict.as_mutable(JSON)` with default `{}`, so in-place edits
-  (`feed.backfill_state["cursor"] = 2`) are saved. Plain `JSON` silently drops them.
-- Articles of `removed` feeds stay in the DB but are hidden from the article list and feed filter (T-010).
+  (`feed.backfill_state["cursor"] = 2`) are saved. Plain `JSON` silently drops them. Only top-level keys are
+  tracked: for a nested change, reassign the top-level value or call `flag_modified(obj, "backfill_state")`.
+- Articles of `removed` feeds stay in the DB but are excluded from the article list and feed filter (T-010).
   Re-adding a removed feed's URL flips it back to `active` (T-012).
 
 **Candidate feeds:** when a link/web document is ingested (M7/M10), we try to discover its site's feed
@@ -143,7 +145,9 @@ isn't the site URL. Otherwise `sha256(feed_id, title, published_at)`. Re-ingesti
 - **Dedupe for feedless documents** (M7): SQLite treats NULLs in a unique constraint as distinct, so
   `(feed_id, dedupe_key)` doesn't dedupe documents with no feed. When M7 creates them, add a partial unique
   index in a migration: `Index("uq_document_dedupe_key_no_feed", "dedupe_key", unique=True,
-  sqlite_where=Document.feed_id.is_(None))`. It adds an index without rebuilding the table.
+  sqlite_where=Document.feed_id.is_(None))`. It adds an index without rebuilding the table. Also widen
+  `DocumentRepo.get_by_dedupe_key` / `get_by_url` to accept `feed_id=None` (`.is_(None)`, since `= NULL` never
+  matches), and let `make_document` build a feedless document.
 - **document_link** (M7): `from_document_id, url, anchor_text, is_article (classified), target_document_id`.
 - **Suggestions:** probably **a query, not a table**. A suggestion = a document (from a feed, link or web) that
   has no `document_state` decision yet, ranked by its ratings. Add a table only if suggestions need their own

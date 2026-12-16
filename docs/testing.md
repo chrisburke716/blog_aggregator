@@ -24,6 +24,10 @@ New behavior is built test-first (decided 2026-12-16, trial starting with T-008)
   behavior, not an import error or a typo). Then write code until they pass.
 - Note the red run in the ticket's `## Build log` (test names and the failure in a line), so the red step is
   visible.
+- Assert the type a value promises, not just equality: a `StrEnum` equals its plain-string value, so
+  `status == FeedStatus.ACTIVE` passes even when the column returns `str`. Use `is` for enum members.
+- A test that passes before the code exists is fine when it guards against over-constraining ("two documents
+  may share a URL"); mark it as a guard in the plan so its early pass isn't surprising.
 - Pure declarations and config (an ORM model's columns, a settings field) need no test of their own: the
   behavior tests that use them cover them.
 
