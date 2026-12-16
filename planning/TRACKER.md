@@ -16,7 +16,7 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | #  | Milestone | Status | Notes |
 |----|-----------|--------|-------|
 | M0 | Planning: tech stack, architecture, tracking | done | Stack (T-002), architecture (T-004), testing approach ([docs/testing.md](../docs/testing.md)) |
-| M1 | Project setup: scaffolding, tooling, Claude context | in-progress | Backend scaffold (T-005), Claude context (T-007) and frontend scaffold (T-006) and CI (T-014) done. Next: T-015 (QA skill) |
+| M1 | Project setup: scaffolding, tooling, Claude context | done | Backend (T-005) and frontend (T-006) scaffolds, Claude context (T-007), CI (T-014) and the `/qa` skill (T-015) |
 | M2 | POC: pull articles from 1 RSS feed and display | todo | Can start before most product questions are answered |
 | M3 | Add feeds manually | todo | |
 | M4 | Summaries ("why I'd care") | todo | First LLM feature — settles D-05/D-06 |
@@ -39,7 +39,7 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | [T-006](tickets/T-006-frontend-scaffold.md) | Frontend scaffold (React, MUI, TanStack Query) | M1 | done | — |
 | [T-007](tickets/T-007-claude-context.md) | Claude context: CLAUDE.md + frontend skills | M1 | done | — |
 | [T-014](tickets/T-014-ci.md) | CI: run make check on every PR | M1 | done | — |
-| [T-015](tickets/T-015-qa-skill.md) | QA skill: Claude runs the manual QA checks | M1 | todo | — |
+| [T-015](tickets/T-015-qa-skill.md) | QA skill: Claude runs the manual QA checks | M1 | done | — |
 | [T-008](tickets/T-008-db-setup.md) | DB setup: feed + document | M2 | todo | — |
 | [T-009](tickets/T-009-rss-ingestion.md) | RSS → DB ingestion (single feed) | M2 | todo | T-008, Q-08 (partial) |
 | [T-010](tickets/T-010-document-read-api.md) | Document read: repo + service + API | M2 | todo | T-008 |
@@ -89,6 +89,8 @@ M4+ tickets will be written once M2 is done — the POC is expected to sharpen s
 
 | Date | ID | Decision | Notes |
 |------|----|----------|-------|
+| 2026-12-16 | Workflow | Manual QA splits into a happy-path `### Walkthrough` the user runs (to understand what was built) and `### /qa checks` Claude runs; frontend skill documents TanStack Query's two Retry paths and the root `notFoundComponent` | CLAUDE.md step 5, [docs/testing.md](../docs/testing.md) |
+| 2026-12-15 | T-015 | `/qa` skill runs Manual QA checks on an isolated stack (:8100/:5273, temp DB) with `curl` and Playwright as a frontend dev dependency (headless Chromium, scripts written per run), not an MCP server or T3 preview tools; checks needing taste or real data are marked "needs you" | [docs/testing.md](../docs/testing.md), `.claude/skills/qa/` |
 | 2026-12-15 | T-014 | CI (GitHub Actions) runs `make install` + `make check` on PRs and pushes to `main`, then fails if `make gen-api` changes `schema.d.ts`. `UV_LOCKED=1` so a stale `uv.lock` fails like `npm ci`. Node 22; setup-uv pinned to an exact release (no floating major tag) | [docs/testing.md](../docs/testing.md), [T-014](tickets/T-014-ci.md) |
 | 2026-12-15 | Workflow | multi-review's spec reviewer skips bookkeeping that `/merge-check` owns (status, decision log, milestone notes, doc sync) | `.claude/skills/multi-review/SKILL.md` |
 | 2026-12-15 | Workflow | Manual QA step after review: each ticket gets a `## Manual QA` checklist the user runs in the app; merge-check requires it. T-015 plans a `/qa` skill so Claude runs it | CLAUDE.md, [docs/testing.md](../docs/testing.md), [T-015](tickets/T-015-qa-skill.md) |

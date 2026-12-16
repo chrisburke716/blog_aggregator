@@ -65,6 +65,9 @@ Tests sit next to the code: `ArticleList.tsx` + `ArticleList.test.tsx`.
 - Every view that fetches renders all four states: **loading** (MUI `Skeleton` shaped like the content),
   **error** (an `Alert` with a retry button calling `refetch`), **empty** (a sentence saying what to do next),
   and **data**. Write them as early returns at the top of the component, and test all four.
+- Retry has two paths. A query that has never had data goes back to `isPending` (with `error` cleared) when
+  it refetches, so the loading state shows again. A query that had data and then failed stays in `error`
+  while it refetches, so the error view needs its own busy state (`disabled={isFetching}`). Test both.
 
 ## State and effects
 Follows react.dev's [You Might Not Need an Effect](https://react.dev/learn/you-might-not-need-an-effect)
@@ -119,6 +122,7 @@ Feed content is untrusted. The backend sanitizes it with nh3, and the frontend s
 - Route search params (validated with a schema in the route definition) hold filter and pagination state,
   so the back button and shared links work.
 - Navigate with the router's `Link` and `useNavigate`, never `window.location`.
+- Unknown paths render the root route's `notFoundComponent` (`routes/__root.tsx`) inside the shell.
 
 ## Testing
 Rules are in `docs/testing.md` (colocated tests, test what the user sees, typed MSW handlers, all view

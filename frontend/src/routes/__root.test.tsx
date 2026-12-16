@@ -12,3 +12,12 @@ test('the app shell renders the nav and the home page at /', async () => {
   expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/');
   expect(screen.getByRole('heading', { level: 1, name: 'Articles' })).toBeInTheDocument();
 });
+
+test('unknown paths show a not-found page inside the shell', async () => {
+  const router = createRouter({ routeTree, history: createMemoryHistory({ initialEntries: ['/nope'] }) });
+  renderWithProviders(<RouterProvider router={router} />);
+
+  expect(await screen.findByRole('heading', { level: 1, name: 'Page not found' })).toBeInTheDocument();
+  expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Back to articles' })).toHaveAttribute('href', '/');
+});
