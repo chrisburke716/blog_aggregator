@@ -47,9 +47,9 @@ I have less FE experience → T-007's frontend skills should land first so the s
   `/api/health` through the Vite proxy. `react/no-danger` confirmed to fire.
 
 ## Manual QA
-All passed (user, 2026-12-15). Corrected by T-015's `/qa` run: the "Retrying…" check could never pass (TanStack
-Query shows the loading state during a retry; the dead code was removed), and `/nope` logged a router warning
-(now a real not-found page).
+All passed (user, 2026-12-15). Corrected by T-015's `/qa` run: the "Retrying…" check could never pass as written
+(with the backend down from the start, TanStack Query shows the loading state during a retry; "Retrying…" only
+appears when a refetch fails after a success), and `/nope` logged a router warning (now a real not-found page).
 
 Run `make migrate`, then `make dev` and `make dev-fe` in two terminals, and open http://localhost:5173.
 - [x] The page shows a teal app bar with "Blog Aggregator" and a visible white "Home" link, the "Articles"
