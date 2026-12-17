@@ -1,7 +1,15 @@
-from sqlalchemy import select
+from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session
 
-from blog_aggregator.models import Document
+from blog_aggregator.models import Document, Feed, FeedStatus
+
+
+def _visible[*Ts](query: Select[*Ts], feed_id: int | None) -> Select[*Ts]:
+    # Outer join: feedless documents (M7) have no feed and stay visible.
+    query = query.outerjoin(Feed, Document.feed_id == Feed.id).where(
+        Feed.status.is_distinct_from(FeedStatus.REMOVED)
+    )
+    return query if feed_id is None else query.where(Document.feed_id == feed_id)
 
 
 class DocumentRepo:
@@ -29,3 +37,13 @@ class DocumentRepo:
             .order_by(Document.id)
             .limit(1)
         )
+
+    def list_visible(self, feed_id: int | None, limit: int, offset: int) -> list[Document]:
+        """Newest first, hiding documents of removed feeds."""
+        query = _visible(select(Document), feed_id).order_by(
+            func.coalesce(Document.published_at, Document.created_at).desc(), Document.id.desc()
+        )
+        return list(self._session.scalars(query.limit(limit).offset(offset)))
+
+    def count_visible(self, feed_id: int | None) -> int:
+        return self._session.scalar(_visible(select(func.count(Document.id)), feed_id)) or 0

@@ -63,3 +63,6 @@ Resolves nothing in `Q-`/`D-`; Q-07 lean ("single aggregated list with feed filt
 No architecture exceptions needed.
 
 *Go-ahead 2026-12-17*
+
+## Build log
+**Step 1** (repo). Red: the 5 new tests in `tests/repos/test_document_repo.py` failed with `AttributeError: 'DocumentRepo' has no attribute 'list_visible'`. Added `list_visible`/`count_visible` sharing one filter (outer join to feed, `status IS NOT 'removed'`, so feedless documents stay). The "body columns unloaded" test guards the existing `deferred` columns and passes with any list query.
