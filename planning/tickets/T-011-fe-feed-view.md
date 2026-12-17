@@ -170,3 +170,38 @@ Dropped:
   queries. The frontend skill's four states cover reads, not writes.
 - Adding `feed_title` mid-build was a public API change the plan hadn't listed. It was small, but the plan
   step for a UI that names things should check the API actually returns those names.
+
+## Manual QA
+Setup: `make dev` and `make dev-fe` on your own `data/app.db` (the murat feed seeded with `make seed`), then
+open http://localhost:5173.
+
+### Walkthrough
+- [ ] Open http://localhost:5173: "Articles" heading with a Refresh button, then the murat posts newest
+  first, each with title, "Metadata · <date>" and a short excerpt.
+- [ ] Click Refresh: the button reads "Refreshing…" and is disabled, then a message at the bottom left says
+  "No new articles" (or "N new articles") and disappears after a few seconds.
+- [ ] Click an article title: its page shows the title, "Metadata · Murat · <date>", "Open original" and the
+  full post with images and headings. Nothing spills sideways.
+- [ ] Click "Open original": the post opens on the blog in a new tab. A link inside the post also opens in a
+  new tab.
+- [ ] Click "Back to articles": you're back on the list.
+
+### /qa checks
+- [ ] Empty DB: the home page says "No articles yet. Press Refresh to fetch your feeds."; no console errors.
+- [ ] Empty DB, Refresh: the message says "No active feeds to refresh" (info, not success).
+- [ ] `curl -X POST :8100/api/feeds/refresh` with only paused fixture feeds: 200 and `[]`.
+- [ ] Seeded fixtures (paused feeds): the list shows the fixture articles with feed titles and dates; a stub
+  article's page shows its excerpt and "Read the full article on the site".
+- [ ] A full article page: content renders, `pre` blocks scroll inside the column, images fit the column, no
+  horizontal page scroll at 1280px; content links have `target="_blank"` and `rel="noopener noreferrer"`.
+- [ ] Paging: with more than 25 articles (fixtures plus inserted rows), page numbers show; clicking 2 changes
+  the URL to `?page=2` and shows the next articles; browser back returns to page 1. `?page=abc` shows page 1;
+  `?page=99` shows "past the end" with a link to the first page.
+- [ ] `/articles/99999` and `/articles/abc` show "Article not found" with "Back to articles".
+- [ ] API stopped: the home page shows "Couldn't load articles" with Retry; after the API is back, Retry shows
+  the list. Same on an article page.
+- [ ] Refresh with the API stopped: an error message "Refresh failed (…)"; the list stays and the button is
+  enabled again.
+- [ ] Keyboard: Tab reaches Refresh, the article links and the page numbers with a visible focus outline.
+- [ ] Real feed refresh reporting new articles and a failed feed by name (needs a live feed; the QA stack has
+  only paused fixtures).
