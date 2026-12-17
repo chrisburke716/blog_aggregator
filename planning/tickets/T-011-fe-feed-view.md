@@ -106,3 +106,7 @@ then started both servers, and `down` left the other Vite running.
 `refresh_stale` now share `_refresh_each`: an unexpected exception is rolled back, logged, and reported as that
 feed's `error` result ("unexpected error") so the others still run. `POST /api/feeds/refresh` added;
 `schema.d.ts` regenerated.
+
+**Step 3** Red: `format.test.ts` failed to import `./format`. Added `formatDate`, `api/documents.ts`
+(`useDocuments` keeps the previous page while the next loads), `api/feeds.ts` (`useRefreshFeeds`) and default
+MSW handlers with typed fixtures.
