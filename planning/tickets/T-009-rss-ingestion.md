@@ -141,3 +141,10 @@ on the missing `startup_refresh` thread. The unknown-feed 404 and "disabled make
 early by design (guards). Green after one fix: the `client` fixture now depends on `engine`, so every API
 test has a schema. `create_app` takes an optional `FeedClient` (tests inject a mock transport); one client per
 app, closed on shutdown. Setting `BLOG_AGG_REFRESH_ON_STARTUP` (default true, false in tests). `make gen-api`.
+**Step 6** (seed commands). Red: with `NotImplementedError` stubs, both tests failed on it. Green. Seeding
+lives in `services/seed.py` (`SeedService`, owns its commits) behind a thin `python -m blog_aggregator.seed
+[--fixtures]` entry point; `make seed` and `make seed-fixtures`. Fixture feeds get `fixture://<file>` URLs and
+are ingested through the real `IngestionService` with an httpx `MockTransport` that reads
+`backend/tests/fixtures/feeds`; the app's real client fails on those URLs, so a later refresh of a fixture feed
+records an error instead of fetching. Tried by hand on a scratch DB: 2 fixture feeds `ok`, 6 documents (1 full
++ 2 stubs, 3 full); `make seed` then added the murat feed once.
