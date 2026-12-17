@@ -87,3 +87,21 @@ Dropped:
 ### Lessons
 - The "no business rules in repos" rule only came up after step 3 and needed a refactor. Next time, when planning a repo method, ask where the filtering rule lives.
 - The bugs reviewer's naming-clash and missing-assert findings were cheap catches. The plan's test list could include "detail returns the same summary fields as the list".
+
+## Manual QA
+API only; no UI changes.
+
+### Walkthrough
+- [ ] With `make dev` running and the murat feed seeded and refreshed (`curl -X POST localhost:8000/api/feeds/1/refresh`), open `http://localhost:8000/docs` and run `GET /api/documents`. Expected: `{items, total}` with the newest post first, each item showing `feed_title`, `title`, `published_at`, `excerpt` and no content fields.
+- [ ] Copy an `id` and run `GET /api/documents/{id}`. Expected: the same fields plus `content_html`, the post's readable HTML.
+- [ ] Run `GET /api/documents?limit=2&offset=2`. Expected: the 3rd and 4th items of the full list, and the same `total`.
+
+### /qa checks
+- [ ] `GET /api/documents` on the fixture DB returns 200 with `total` equal to the number of fixture documents and items ordered by `published_at` descending. Expected: no `content_html`, `content_raw_html` or `content_text` keys.
+- [ ] `GET /api/documents?feed_id=<each fixture feed>` returns only that feed's documents, and `total` matches. Expected: the totals add up to the unfiltered total.
+- [ ] `GET /api/documents?feed_id=9999` returns 200 with `{items: [], total: 0}`.
+- [ ] `limit=0`, `limit=201`, `offset=-1` and `limit=abc` each return 422.
+- [ ] `GET /api/documents/9999` returns 404 with `{"detail": "Document not found"}`.
+- [ ] Detail of a fixture document returns `content_html` with no `<script>` tags or `on*=` attributes.
+- [ ] After setting a fixture feed to `removed` in the QA DB (`sqlite3 ... "update feed set status='removed' where id=1"`), its documents leave the list and `total` drops; `feed_id=1` gives an empty list; detail of one of its documents still returns 200.
+- [ ] `/docs` and `/openapi.json` show both endpoints with the `DocumentPage` and `DocumentDetail` schemas.
