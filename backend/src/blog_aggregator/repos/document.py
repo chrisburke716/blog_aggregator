@@ -1,7 +1,17 @@
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import Select, func, select
+from sqlalchemy.orm import Session, contains_eager
 
-from blog_aggregator.models import Document
+from blog_aggregator.models import Document, Feed, FeedStatus
+
+
+def _filtered[*Ts](
+    query: Select[*Ts], feed_id: int | None, exclude_feed_status: FeedStatus
+) -> Select[*Ts]:
+    # Outer join: feedless documents (M7) have no feed and are never excluded.
+    query = query.outerjoin(Feed, Document.feed_id == Feed.id).where(
+        Feed.status.is_distinct_from(exclude_feed_status)
+    )
+    return query if feed_id is None else query.where(Document.feed_id == feed_id)
 
 
 class DocumentRepo:
@@ -29,3 +39,21 @@ class DocumentRepo:
             .order_by(Document.id)
             .limit(1)
         )
+
+    def list_newest(
+        self, feed_id: int | None, limit: int, offset: int, *, exclude_feed_status: FeedStatus
+    ) -> list[Document]:
+        query = (
+            _filtered(select(Document), feed_id, exclude_feed_status)
+            .options(contains_eager(Document.feed))
+            .order_by(
+                func.coalesce(Document.published_at, Document.created_at).desc(), Document.id.desc()
+            )
+        )
+        # shortcut: offset pages shift when new documents arrive between loads; use a keyset cursor
+        # on (sort key, id) if the UI pages while ingestion runs.
+        return list(self._session.scalars(query.limit(limit).offset(offset)))
+
+    def count(self, feed_id: int | None, *, exclude_feed_status: FeedStatus) -> int:
+        query = _filtered(select(func.count(Document.id)), feed_id, exclude_feed_status)
+        return self._session.scalar(query) or 0

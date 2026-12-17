@@ -38,10 +38,102 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/documents': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Documents */
+    get: operations['list_documents_api_documents_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/documents/{document_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Document */
+    get: operations['get_document_api_documents__document_id__get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /**
+     * ContentStatus
+     * @enum {string}
+     */
+    ContentStatus: 'full' | 'stub' | 'extracted' | 'failed';
+    /** DocumentDetail */
+    DocumentDetail: {
+      /** Id */
+      id: number;
+      /** Feed Id */
+      feed_id: number | null;
+      /** Feed Title */
+      feed_title?: string | null;
+      /** Title */
+      title: string | null;
+      /** Url */
+      url: string;
+      /** Author */
+      author: string | null;
+      /** Published At */
+      published_at: string | null;
+      /** Excerpt */
+      excerpt: string | null;
+      /** Word Count */
+      word_count: number | null;
+      content_status: components['schemas']['ContentStatus'];
+      /** Content Html */
+      content_html: string | null;
+    };
+    /** DocumentPage */
+    DocumentPage: {
+      /** Items */
+      items: components['schemas']['DocumentSummary'][];
+      /** Total */
+      total: number;
+    };
+    /** DocumentSummary */
+    DocumentSummary: {
+      /** Id */
+      id: number;
+      /** Feed Id */
+      feed_id: number | null;
+      /** Feed Title */
+      feed_title?: string | null;
+      /** Title */
+      title: string | null;
+      /** Url */
+      url: string;
+      /** Author */
+      author: string | null;
+      /** Published At */
+      published_at: string | null;
+      /** Excerpt */
+      excerpt: string | null;
+      /** Word Count */
+      word_count: number | null;
+      content_status: components['schemas']['ContentStatus'];
+    };
     /** HTTPValidationError */
     HTTPValidationError: {
       /** Detail */
@@ -172,6 +264,77 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['RefreshResponse'];
+        };
+      };
+    };
+  };
+  list_documents_api_documents_get: {
+    parameters: {
+      query?: {
+        feed_id?: number | null;
+        limit?: number;
+        offset?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DocumentPage'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  get_document_api_documents__document_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        document_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DocumentDetail'];
+        };
+      };
+      /** @description No such document */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
         };
       };
     };

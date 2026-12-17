@@ -77,6 +77,9 @@ test behavior through public methods, every bug fix adds a test. LLM evals are s
    Then run `/qa`: it runs the `/qa checks` on an isolated stack (headless browser + `curl`) and annotates each
    as pass, fail or needs-you. The user runs the walkthrough and any needs-you checks; a failed check is a bug
    to fix before merge. Skip only for changes with nothing to run (docs, planning), and say so in the section.
+   After `/qa` passes, and before the user's walkthrough, make an explainer with the `explain-diff-html` skill
+   (PR diff against `main`), saved as `~/explainers/YYYY-MM-DD-<ticket>-<slug>.html`, and record it in the ticket
+   as `Explainer: <path> at <short sha>` at the end of `## Manual QA`. Remake it if code changes after that sha.
 7. `/merge-check`: brings the ticket, tracker, docs and PR description up to date and records a pass.
    A PreToolUse hook blocks merges of any PR head that hasn't passed it.
 8. The user decides when to merge.

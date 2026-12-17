@@ -19,3 +19,6 @@ This is the POC — use it to pressure-test Q-01 and Q-07 before building more U
 - From T-009 (`/qa` run): `stack.sh up` can't start the QA frontend while the user's `make dev-fe` runs: Vite's
   per-project lock (`vite:command-lock`) refuses a second dev server. Fix `stack.sh` (e.g. `--bypass-lock`) before
   this ticket's UI checks.
+- From T-010: `GET /api/documents` pages by `limit`/`offset`; pages shift if a refresh adds documents between
+  loads (shortcut noted in `DocumentRepo.list_newest`). Reset to the first page after a refresh, or move to a
+  keyset cursor if that isn't enough.

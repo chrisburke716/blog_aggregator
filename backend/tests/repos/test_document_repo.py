@@ -1,11 +1,12 @@
 from collections.abc import Callable
+from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import Engine, delete, inspect
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from blog_aggregator.models import ContentStatus, Document, DocumentSource, Feed
+from blog_aggregator.models import ContentStatus, Document, DocumentSource, Feed, FeedStatus
 from blog_aggregator.repos.document import DocumentRepo
 
 BODY_COLUMNS = ("content_raw_html", "content_html", "content_text")
@@ -97,3 +98,122 @@ def test_hard_deleting_a_feed_with_documents_is_refused(
         session.execute(delete(Feed).where(Feed.id == feed_id))
     session.rollback()
     assert session.get(Document, doc.id) is not None
+
+
+def _feedless(session: Session, **overrides: object) -> Document:
+    doc = Document(
+        source=DocumentSource.LINK,
+        dedupe_key="link-1",
+        url="https://elsewhere.example.com/post",
+        content_status=ContentStatus.FULL,
+        **overrides,
+    )
+    session.add(doc)
+    session.flush()
+    return doc
+
+
+def test_list_is_newest_first_with_undated_documents_placed_by_created_at(
+    session: Session, make_document: Callable[..., Document]
+) -> None:
+    old = make_document(published_at=datetime(2026, 1, 1, tzinfo=UTC))
+    undated = make_document(published_at=None, created_at=datetime(2026, 6, 1, tzinfo=UTC))
+    new = make_document(published_at=datetime(2026, 12, 1, tzinfo=UTC))
+    tie_a = make_document(published_at=datetime(2026, 3, 1, tzinfo=UTC))
+    tie_b = make_document(published_at=datetime(2026, 3, 1, tzinfo=UTC))
+
+    got = DocumentRepo(session).list_newest(
+        feed_id=None, limit=10, offset=0, exclude_feed_status=FeedStatus.REMOVED
+    )
+
+    assert [d.id for d in got] == [new.id, undated.id, tie_b.id, tie_a.id, old.id]
+
+
+def test_list_and_count_exclude_only_the_given_feed_status(
+    session: Session, make_feed: Callable[..., Feed], make_document: Callable[..., Document]
+) -> None:
+    removed = make_document(feed=make_feed(status=FeedStatus.REMOVED))
+    shown = {
+        make_document(feed=make_feed(status=FeedStatus.ACTIVE)).id,
+        make_document(feed=make_feed(status=FeedStatus.PAUSED)).id,
+        make_document(feed=make_feed(status=FeedStatus.CANDIDATE)).id,
+        _feedless(session).id,
+    }
+    repo = DocumentRepo(session)
+
+    ids = {
+        d.id
+        for d in repo.list_newest(
+            feed_id=None, limit=10, offset=0, exclude_feed_status=FeedStatus.REMOVED
+        )
+    }
+
+    assert ids == shown
+    assert removed.id not in ids
+    assert repo.count(feed_id=None, exclude_feed_status=FeedStatus.REMOVED) == 4
+
+
+def test_feed_filter_keeps_that_feeds_documents_and_hides_a_removed_feed(
+    session: Session, make_feed: Callable[..., Feed], make_document: Callable[..., Document]
+) -> None:
+    feed = make_feed()
+    mine = make_document(feed=feed)
+    make_document()
+    gone = make_feed(status=FeedStatus.REMOVED)
+    make_document(feed=gone)
+    repo = DocumentRepo(session)
+
+    assert [
+        d.id
+        for d in repo.list_newest(
+            feed_id=feed.id, limit=10, offset=0, exclude_feed_status=FeedStatus.REMOVED
+        )
+    ] == [mine.id]
+    assert repo.count(feed_id=feed.id, exclude_feed_status=FeedStatus.REMOVED) == 1
+    assert (
+        repo.list_newest(
+            feed_id=gone.id, limit=10, offset=0, exclude_feed_status=FeedStatus.REMOVED
+        )
+        == []
+    )
+    assert repo.count(feed_id=gone.id, exclude_feed_status=FeedStatus.REMOVED) == 0
+
+
+def test_pages_cover_the_list_without_gaps_or_repeats(
+    session: Session, make_document: Callable[..., Document]
+) -> None:
+    for _ in range(5):
+        make_document(published_at=datetime(2026, 3, 1, tzinfo=UTC))
+    repo = DocumentRepo(session)
+    everything = [
+        d.id
+        for d in repo.list_newest(
+            feed_id=None, limit=10, offset=0, exclude_feed_status=FeedStatus.REMOVED
+        )
+    ]
+
+    pages = [
+        [
+            d.id
+            for d in repo.list_newest(
+                feed_id=None, limit=2, offset=off, exclude_feed_status=FeedStatus.REMOVED
+            )
+        ]
+        for off in (0, 2, 4)
+    ]
+
+    assert [i for page in pages for i in page] == everything
+    assert len(everything) == 5
+
+
+def test_list_leaves_body_columns_unloaded(
+    session: Session, engine: Engine, make_document: Callable[..., Document]
+) -> None:
+    make_document(content_html="<p>hi</p>")
+    session.commit()
+
+    with Session(engine) as fresh:
+        (got,) = DocumentRepo(fresh).list_newest(
+            feed_id=None, limit=10, offset=0, exclude_feed_status=FeedStatus.REMOVED
+        )
+        assert set(BODY_COLUMNS) <= inspect(got).unloaded

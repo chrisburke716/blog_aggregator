@@ -1,0 +1,31 @@
+from datetime import datetime
+
+from pydantic import AliasPath, BaseModel, ConfigDict, Field
+
+from blog_aggregator.models import ContentStatus
+
+
+class DocumentSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    feed_id: int | None
+    feed_title: str | None = Field(validation_alias=AliasPath("feed", "title"), default=None)
+    title: str | None
+    url: str
+    author: str | None
+    published_at: datetime | None
+    excerpt: str | None
+    word_count: int | None
+    content_status: ContentStatus
+
+
+class DocumentDetail(DocumentSummary):
+    content_html: str | None
+
+
+class DocumentPage(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    items: list[DocumentSummary]
+    total: int
