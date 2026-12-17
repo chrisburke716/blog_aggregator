@@ -238,3 +238,8 @@ Vite's per-project lock; T-009 has no UI checks):
   502, 422; schema fields error, feed_id, new, status, updated)
 - [ ] Live murat refresh against the real feed: needs you (network; the walkthrough covers it). (needs you: live
   external feed; covered by walkthrough steps 1-2; no screenshot, API only)
+
+**QA fix** (after /qa 44a5d2a). feedparser sanitizes HTML by default, so `content_raw_html` lost the source's
+`<script>`/`onclick`, which made it no different from `content_html`. Red: a new service test expecting
+`<script>` in the raw column failed. Fix: `feedparser.parse(..., sanitize_html=False)`; nh3 in `content.py` stays
+the only sanitizer. Green.

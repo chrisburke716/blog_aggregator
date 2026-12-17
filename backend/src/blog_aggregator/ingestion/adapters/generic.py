@@ -8,7 +8,8 @@ from blog_aggregator.ingestion.types import EntryData, FeedData, FeedParseError
 
 
 def parse(content: bytes) -> FeedData:
-    parsed = feedparser.parse(content)
+    # Sanitizing is content.py's job (nh3); the raw column keeps the HTML as received.
+    parsed = feedparser.parse(content, sanitize_html=False)
     # bozo alone isn't fatal: real feeds often have small XML errors and still parse fine.
     if not parsed.entries and (parsed.bozo or not parsed.version):
         raise FeedParseError(str(parsed.get("bozo_exception") or "not a feed"))

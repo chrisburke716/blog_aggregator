@@ -218,3 +218,13 @@ def test_refresh_uses_the_feeds_current_caching_headers(
 
     service(session, handler).refresh(feed)
     assert seen["etag"] == '"v2"'
+
+
+def test_raw_html_is_stored_as_received_and_display_html_sanitized(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    service(session, serve(HAMEL)).refresh(make_feed())
+    full = select(Document).where(Document.content_status == ContentStatus.FULL)
+    doc = session.scalars(full).one()
+    assert doc.content_raw_html is not None and "<script>" in doc.content_raw_html
+    assert doc.content_html is not None and "<script" not in doc.content_html
