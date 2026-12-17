@@ -2,7 +2,7 @@
 id: T-011
 title: "FE: article list + article page"
 milestone: M2
-status: todo
+status: in-progress
 blocked_by: [T-010]
 ---
 
@@ -22,3 +22,70 @@ This is the POC — use it to pressure-test Q-01 and Q-07 before building more U
 - From T-010: `GET /api/documents` pages by `limit`/`offset`; pages shift if a refresh adds documents between
   loads (shortcut noted in `DocumentRepo.list_newest`). Reset to the first page after a refresh, or move to a
   keyset cursor if that isn't enough.
+
+## Plan
+User-visible: the home page becomes the article list (with Refresh), and each article opens an in-app article
+page. Backend: one new endpoint for "refresh all" (open point 1). Doesn't resolve Q-01/Q-07; it's the POC that
+informs them (the feed filter from Q-07's lean is T-013).
+
+1. **QA stack can run beside `make dev-fe`** (carried over from T-009). `.claude/skills/qa/stack.sh`: start the
+   QA Vite with `--bypass-lock` (or the Vite 8 equivalent; check the flag exists first).
+   Check: `stack.sh up` succeeds while a `make dev-fe` is running; `stack.sh down` leaves the user's one alone.
+2. **Refresh-all endpoint** (open point 1). `services/ingestion.py` `refresh_all()` refreshes every `active`
+   feed and returns their results; `api/routers/feed.py` `POST /api/feeds/refresh` returns
+   `list[RefreshResponse]`, always 200 (per-feed errors are in the items). `make gen-api`.
+   Tests: refreshing all ingests new entries from each active feed; paused and removed feeds are not fetched;
+   one feed failing still refreshes the others and reports that feed as `error`; no feeds returns `[]`;
+   the endpoint returns 200 with a per-feed list including an errored feed.
+3. **API hooks** `frontend/src/api/documents.ts` (`documentKeys`, `useDocuments({limit, offset})`,
+   `useDocument(id)`) and `frontend/src/api/feeds.ts` (`useRefreshFeeds` mutation, invalidates
+   `documentKeys.all` on success). `src/test/handlers.ts`: default handlers for the three endpoints with a small
+   typed fixture set. `formatDate` helper in `src/format.ts`.
+   Tests: `formatDate` renders an ISO date with zone as a readable local date, and `null` as nothing.
+4. **Article list** `features/articles/ArticleList.tsx` (presentational: title linking to the article page,
+   feed title, date, excerpt) and the home route `routes/index.tsx` with `?page=` search param (validated,
+   default 1), 25 per page, MUI `Pagination` when `total` > 25. The backend-status block leaves the home page
+   (open point 4).
+   Tests: loading shows skeleton rows; error shows an alert whose Retry refetches (both retry paths); an empty
+   DB says to run Refresh; data shows each article's title (linked to `/articles/<id>`), feed, date and excerpt;
+   an untitled article shows "Untitled"; page 2 requests `offset=25`; no pagination when everything fits.
+5. **Refresh button** on the list page header (open point 3 for feedback).
+   Tests: clicking Refresh disables it ("Refreshing…") while the request runs; afterwards the list reloads and
+   shows the new article and the page is back to 1; a snackbar reports "N new articles"; a feed with
+   `status: error` is reported by name; a failed request (5xx) shows an error snackbar and the list is kept.
+6. **Article page** `routes/article.tsx` at `/articles/$documentId` with `features/articles/ArticleContent.tsx`
+   (the one `dangerouslySetInnerHTML`, DOMPurify + `afterSanitizeAttributes` hook, `react/no-danger` disabled for
+   that file only) and article typography in the component's `sx` (headings, `pre`/`code` scrolling, images
+   `max-width: 100%`, blockquotes). Header: `h1` title, feed · author · date, "Open original" external link, and a
+   back link to the list.
+   Tests: loading, error with retry, 404 shows "Article not found" with a link back; content renders as HTML;
+   `<script>` and `onerror` from the content are gone; links get `target="_blank" rel="noopener noreferrer"`;
+   images get `loading="lazy"`; with no `content_html` (stub/failed) it shows the excerpt and a "Read the full
+   article on the site" link; a non-number id shows not-found.
+7. **Verify in the browser**: `make dev` + `make dev-fe` against the seeded murat feed: list, paging, refresh,
+   a long article with code blocks and images. Tweak typography in the theme or `ArticleContent` only.
+
+### Open points
+1. **Refresh button needs a backend endpoint.** The only refresh API is per feed (`POST /api/feeds/{id}/refresh`)
+   and there's no `GET /feeds` until T-012, so the frontend can't know which feeds exist.
+   Options: (a) add `POST /api/feeds/refresh` (all feeds) in this ticket; (b) frontend refreshes the feed ids it
+   sees in loaded documents (misses feeds with no articles yet, so a fresh DB can never refresh); (c) leave
+   the button to T-013. **Recommend (a):** a few lines over the existing `IngestionService.refresh`, and it's
+   the endpoint a "refresh everything" button wants even after T-012.
+2. **Which feeds "refresh all" covers.** (a) `active` only; (b) everything but `removed`, like the per-feed
+   endpoint. **Recommend (a):** paused means "stop polling this"; refreshing one paused feed stays possible
+   per feed. Consequence: the `/qa` stack's fixture feeds are paused, so Refresh there reports 0 feeds and
+   the refresh UI is checked by tests plus a needs-you step on the real feed.
+3. **Paging and refresh feedback.** (a) Numbered pages (`?page=N`, 25 per page) and after Refresh go back
+   to page 1 with a snackbar ("3 new articles", plus "Failed: <feed title>" per failed feed); (b) infinite
+   scroll / "Load more", which shifts on refresh (the T-010 carry-over). **Recommend (a):** URL-backed state per
+   the frontend skill, back button works, and resetting to page 1 settles the shifting-pages carry-over without
+   a keyset cursor.
+4. **Backend status on the home page.** The T-006 health block is a placeholder. (a) remove it (the list's
+   error state already says when the backend is down); (b) keep it as a small status line. **Recommend (a).**
+   `/api/health` and `useHealth` stay (no other caller; I'd delete the hook too, re-add when needed).
+5. **What a click on an article does.** (a) Opens the in-app article page; the page links to the original;
+   (b) goes straight to the original site. **Recommend (a):** that's the ticket's article page, and stubs
+   (no content) show their excerpt with a link out.
+
+No architecture exceptions needed (point 1 follows router → service → repo).
