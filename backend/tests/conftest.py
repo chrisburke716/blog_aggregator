@@ -16,7 +16,7 @@ from blog_aggregator.models import Base, ContentStatus, Document, DocumentSource
 
 @pytest.fixture
 def settings(tmp_path: Path) -> Settings:
-    return Settings(database_url=f"sqlite:///{tmp_path / 'test.db'}")
+    return Settings(database_url=f"sqlite:///{tmp_path / 'test.db'}", log_dir=tmp_path / "logs")
 
 
 @pytest.fixture

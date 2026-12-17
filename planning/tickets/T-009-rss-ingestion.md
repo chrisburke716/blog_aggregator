@@ -113,3 +113,10 @@ the dedupe fallback chain; Blogger pagination backfill, sitemap and stub extract
 No architecture exceptions needed.
 
 *Go-ahead 2026-12-17*
+
+## Build log
+**Step 1** (logging). Red: with a stub `configure_logging`, all 3 tests failed with `FileNotFoundError: .../app.log`
+(an import-error red was replaced by a stub first). Green. Deviation: `configure_logging` swaps only its own
+handlers instead of `basicConfig(force=True)`, which would also remove pytest's capture handler and uvicorn's.
+Test settings point `log_dir` at `tmp_path` so tests never write to `data/logs`. Deps: `httpx2` moved to main
+dependencies, `feedparser` and `nh3` added.
