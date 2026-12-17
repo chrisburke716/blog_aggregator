@@ -6,11 +6,12 @@ import type { Schemas } from '../../api/client';
 import { NavLink } from '../../components/NavLink';
 import { formatDate } from '../../format';
 
-type Props = { items: Schemas['DocumentSummary'][] };
+// `loading`: the next page is on its way and these items are the previous page's.
+type Props = { items: Schemas['DocumentSummary'][]; loading?: boolean };
 
-export function ArticleList({ items }: Props) {
+export function ArticleList({ items, loading = false }: Props) {
   return (
-    <List disablePadding>
+    <List disablePadding aria-busy={loading} sx={{ opacity: loading ? 0.5 : 1, transition: 'opacity 0.2s' }}>
       {items.map((doc) => (
         <ListItem key={doc.id} divider disableGutters sx={{ py: 2 }}>
           <Stack spacing={0.5}>

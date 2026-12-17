@@ -138,3 +138,16 @@ test('a refetch failing after a success keeps the error and shows Retrying… wh
   expect(await screen.findByRole('article')).toBeInTheDocument();
   focusManager.setFocused(undefined);
 });
+
+test('in-page links stay in the tab', async () => {
+  serve({ content_html: '<a href="#fn1">1</a>' });
+  renderRoute('/articles/1');
+  const link = within(await screen.findByRole('article')).getByRole('link', { name: '1' });
+  expect(link).not.toHaveAttribute('target');
+});
+
+test('an id that only looks like a number (1e2) is not found', async () => {
+  server.use(http.get('/api/documents/:id', () => HttpResponse.error()));
+  renderRoute('/articles/1e2');
+  expect(await screen.findByRole('heading', { level: 1, name: 'Article not found' })).toBeInTheDocument();
+});

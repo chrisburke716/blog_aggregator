@@ -4,7 +4,8 @@ import DOMPurify from 'dompurify';
 
 // DOMPurify strips `target`, so links get it back here, along with `rel` (overwriting the feed's) and lazy images.
 DOMPurify.addHook('afterSanitizeAttributes', (node) => {
-  if (node.tagName === 'A') {
+  // In-page links (footnotes) stay in the tab.
+  if (node.tagName === 'A' && !node.getAttribute('href')?.startsWith('#')) {
     node.setAttribute('target', '_blank');
     node.setAttribute('rel', 'noopener noreferrer');
   }

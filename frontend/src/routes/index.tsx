@@ -44,7 +44,7 @@ function HomePage() {
 type ViewProps = { page: number; onPageChange: (page: number) => void };
 
 function ArticlesView({ page, onPageChange }: ViewProps) {
-  const { data, error, isPending, isFetching, refetch } = useDocuments({
+  const { data, error, isPending, isFetching, isPlaceholderData, refetch } = useDocuments({
     limit: PAGE_SIZE,
     offset: (page - 1) * PAGE_SIZE,
   });
@@ -86,7 +86,7 @@ function ArticlesView({ page, onPageChange }: ViewProps) {
   const pageCount = Math.ceil(data.total / PAGE_SIZE);
   return (
     <Stack spacing={2}>
-      <ArticleList items={data.items} />
+      <ArticleList items={data.items} loading={isPlaceholderData} />
       {pageCount > 1 && (
         <Pagination
           count={pageCount}

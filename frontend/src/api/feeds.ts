@@ -6,6 +6,7 @@ export function useRefreshFeeds() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async () => ensureOk(await client.POST('/api/feeds/refresh')),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: documentKeys.all }),
+    // Not awaited: the caller may move to another page, so waiting for this one's refetch would only delay it.
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: documentKeys.all }),
   });
 }

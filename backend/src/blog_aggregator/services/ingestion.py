@@ -69,6 +69,8 @@ class IngestionService:
         return self.refresh(feed)
 
     def refresh_all(self) -> list[RefreshResult]:
+        # shortcut: one feed after another inside the request (30s timeout each), so dead
+        # feeds make Refresh slow; use the thread pool (architecture.md) once feeds grow.
         return self._refresh_each(self._feeds.list_active())
 
     def refresh_stale(self, max_age: timedelta) -> None:

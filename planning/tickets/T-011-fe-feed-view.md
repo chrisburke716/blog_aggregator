@@ -136,3 +136,37 @@ covered by tests and the `/qa` checks). List, Refresh ("No new articles", feed n
 with images, a table and headings: no console errors, no horizontal overflow at 1280px. Seen, not fixed:
 murat's posts use MathJax, so `$...$` LaTeX shows as raw text (the site renders it client-side); and Blogger's
 `<br>` runs leave large gaps in the "Best of" post. Neither changed here.
+
+## Review
+`/multi-review` of PR #10 (bugs, ponytail, spec, frontend). Verdict: ready after fixes; no high-risk findings.
+
+Fixed (each with a test that failed first):
+- Snackbar flashed an empty blue alert while closing (notice cleared on close). Now `open` is separate from
+  the notice. _[bugs, ponytail, frontend]_
+- In-article `#` links (footnotes) opened a new tab. The DOMPurify hook skips them. _[bugs, frontend]_
+- `/articles/1e2` loaded article 100 (`Number()` accepts exponents). The id must match `^\d+$`. _[bugs]_
+- Refresh with no active feeds said "No new articles" as a success; now an info "No active feeds to refresh".
+  _[ponytail]_
+- The list gave no sign while the next page loaded (`keepPreviousData`). It dims and sets `aria-busy`.
+  _[frontend]_
+- Refresh waited for the current page's refetch before going to page 1; invalidation is no longer awaited.
+  No test (timing only). _[bugs]_
+- `refresh_all` fetches feeds one after another in the request: `# shortcut:` comment naming the limit and
+  the thread-pool upgrade. _[ponytail, spec]_
+
+Dropped:
+- Keep paging visible under a page-load error: Retry and browser back already cover it. _[frontend]_
+- "Back to articles" returns to page 1, not the page you came from: acceptable for the POC; the browser's back
+  keeps the page. _[frontend]_
+- A feed's `h1` styled smaller than its `h2`: nit. _[frontend]_
+- A feed paused mid-`refresh_all` still gets fetched: single user, harmless. _[bugs]_
+- `formatDate` test fails on machines at UTC+12 or later: the comment states the range. _[bugs]_
+
+### Lessons
+- jsdom tests missed the Snackbar exit flash and the `Number()` parsing; both were caught only by reading.
+  Asserting what an element shows *during* a transition (right after closing) is a cheap test to add for
+  every MUI Snackbar/Dialog.
+- Planning should name the empty case of every mutation result (here: no feeds to refresh), not only of
+  queries. The frontend skill's four states cover reads, not writes.
+- Adding `feed_title` mid-build was a public API change the plan hadn't listed. It was small, but the plan
+  step for a UI that names things should check the API actually returns those names.

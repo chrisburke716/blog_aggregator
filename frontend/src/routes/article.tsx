@@ -18,7 +18,9 @@ export const articleRoute = createRoute({
 });
 
 function ArticlePage() {
-  const id = Number(articleRoute.useParams().documentId);
+  const { documentId } = articleRoute.useParams();
+  // Number() alone would accept '1e2' or '0x10'.
+  const id = /^\d+$/.test(documentId) ? Number(documentId) : NaN;
   return (
     <Stack spacing={3}>
       <NavLink to="/" sx={{ alignSelf: 'flex-start' }}>

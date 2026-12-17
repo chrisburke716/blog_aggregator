@@ -191,3 +191,34 @@ test('a failed Refresh request shows an error and keeps the list', async () => {
   expect(screen.getAllByRole('listitem')).toHaveLength(2);
   expect(screen.getByRole('button', { name: 'Refresh' })).toBeEnabled();
 });
+
+test('Refresh with no active feeds says there was nothing to refresh', async () => {
+  renderRoute('/');
+  await screen.findAllByRole('listitem');
+  await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('No active feeds to refresh');
+});
+
+test('the refresh message keeps its text while it closes', async () => {
+  server.use(http.post('/api/feeds/refresh', () => HttpResponse.json([result({})])));
+  renderRoute('/');
+  await screen.findAllByRole('listitem');
+  await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  const alert = await screen.findByRole('alert');
+  await userEvent.click(within(alert).getByRole('button', { name: 'Close' }));
+  expect(alert).toHaveTextContent('No new articles');
+});
+
+test('the list is marked busy while the next page loads', async () => {
+  server.use(
+    http.get('/api/documents', async ({ request }) => {
+      if (new URL(request.url).searchParams.get('offset') === '25') await delay(100);
+      return page(summaries, 30);
+    }),
+  );
+  renderRoute('/');
+  await screen.findAllByRole('listitem');
+  await userEvent.click(screen.getByRole('button', { name: 'Go to page 2' }));
+  expect(screen.getAllByRole('list')[0]).toHaveAttribute('aria-busy', 'true');
+  await waitFor(() => expect(screen.getAllByRole('list')[0]).toHaveAttribute('aria-busy', 'false'));
+});
