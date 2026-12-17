@@ -106,3 +106,5 @@ API only; no UI changes.
 - [x] Detail of a fixture document returns `content_html` with no `<script>` tags or `on*=` attributes. (QA: docs 1 and 4: `content_html` 117 / 8321 chars, no `<script>`, no `on*=` attributes; keys are the summary fields + `content_html` only)
 - [x] After setting a fixture feed to `removed` in the QA DB (`sqlite3 ... "update feed set status='removed' where id=1"`), its documents leave the list and `total` drops; `feed_id=1` gives an empty list; detail of one of its documents still returns 200. (QA: after `status='removed'` on feed 1: total 3, items all feed 2; `feed_id=1` → `{"items":[],"total":0}`; `GET /documents/1` → 200)
 - [x] `/docs` and `/openapi.json` show both endpoints with the `DocumentPage` and `DocumentDetail` schemas. (QA: `/docs` 200; openapi has `/api/documents`, `/api/documents/{document_id}` and `DocumentPage`, `DocumentSummary`, `DocumentDetail`)
+
+Explainer: ~/explainers/2026-12-17-T-010-document-read-api.html at 0ecf276

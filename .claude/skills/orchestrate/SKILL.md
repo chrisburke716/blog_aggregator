@@ -36,11 +36,12 @@ in the entry and doesn't hold the step open.
 | 6 | no `## Review` section | step 5: `/multi-review`, fix, record, Lessons |
 | 7 | no `## Manual QA`, or no `/qa run ... at <sha>` line, or code changed since the latest one's sha | step 6: write it, run `/qa` |
 | 8 | the latest `/qa run` marked an item `QA FAIL` | back to fixing (step 5 rules), then row 7 again |
-| 9 | an unticked walkthrough or needs-you item | **gate: QA** |
-| 10 | no merge-check record for the PR head (`$(git rev-parse --git-common-dir)/merge-check/<sha>`) | step 7: `/merge-check` → **gate: merge** |
-| 11 | merge-check recorded for the head | **gate: merge** |
+| 9 | no `Explainer: <path> at <sha>` line in `## Manual QA`, or code changed since its sha | step 6: `explain-diff-html` on the PR diff, record the line |
+| 10 | an unticked walkthrough or needs-you item | **gate: QA** |
+| 11 | no merge-check record for the PR head (`$(git rev-parse --git-common-dir)/merge-check/<sha>`) | step 7: `/merge-check` → **gate: merge** |
+| 12 | merge-check recorded for the head | **gate: merge** |
 
-A section that says there is nothing to run (Manual QA for a docs-only change) satisfies its row.
+A section that says there is nothing to run (Manual QA for a docs-only change) satisfies its row and the explainer row.
 
 "Code changed since <sha>": `git diff --quiet <sha> HEAD -- . ':!planning' ':!docs'` fails. `/qa`, `/merge-check`
 and the user's ticks all commit paper only, so they don't make QA stale; comparing to the head sha would loop
@@ -78,5 +79,5 @@ Ran: <step>: <outcome> (<short sha>), one line each since the last gate (or "not
 You: <exactly what to answer, run or decide>
 Next: /orchestrate <id> after that
 ```
-At the QA gate, `You:` lists the walkthrough and needs-you items and says: run them, tick each one (or note what
+At the QA gate, `You:` gives the explainer path first (read it before the walkthrough), then lists the walkthrough and needs-you items and says: run them, tick each one (or note what
 failed), then re-run. Ticking is how the gate opens; `/qa` never ticks those.
