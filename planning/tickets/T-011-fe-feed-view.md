@@ -206,3 +206,5 @@ open http://localhost:5173.
 - [ ] Keyboard: Tab reaches Refresh, the article links and the page numbers with a visible focus outline. (needs you: all reachable by Tab; article links get a 1px focus outline, but Refresh and the page numbers use MUI's focus fill instead of an outline, and a focused page number looks much like the selected one. Judge whether that is visible enough; /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T//blog-agg-qa/screens/10-focus-refresh.png, /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T//blog-agg-qa/screens/10-focus-page.png)
 - [ ] Real feed refresh reporting new articles and a failed feed by name (needs a live feed; the QA stack has
   only paused fixtures). (needs you: the QA stack has only paused fixture feeds, so nothing is fetched. Tests cover the "N new articles" and "Failed: <feed>" messages)
+
+Explainer: ~/explainers/2026-12-17-T-011-article-list-and-page.html at a604d1e
