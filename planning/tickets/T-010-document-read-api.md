@@ -66,3 +66,4 @@ No architecture exceptions needed.
 
 ## Build log
 **Step 1** (repo). Red: the 5 new tests in `tests/repos/test_document_repo.py` failed with `AttributeError: 'DocumentRepo' has no attribute 'list_visible'`. Added `list_visible`/`count_visible` sharing one filter (outer join to feed, `status IS NOT 'removed'`, so feedless documents stay). The "body columns unloaded" test guards the existing `deferred` columns and passes with any list query.
+**Step 2** (service). Red: with an empty `DocumentService` skeleton (methods raising `NotImplementedError`), the 3 tests in `tests/services/test_document_service.py` failed. `DocumentService` takes the repo (like `HealthService`) and returns a `DocumentPage(items, total)`; read-only, no commit.
