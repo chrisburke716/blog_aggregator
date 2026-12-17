@@ -72,20 +72,27 @@ informs them (the feed filter from Q-07's lean is T-013).
    sees in loaded documents (misses feeds with no articles yet, so a fresh DB can never refresh); (c) leave
    the button to T-013. **Recommend (a):** a few lines over the existing `IngestionService.refresh`, and it's
    the endpoint a "refresh everything" button wants even after T-012.
+   *Settled 2026-12-17: (a), `POST /api/feeds/refresh`.*
 2. **Which feeds "refresh all" covers.** (a) `active` only; (b) everything but `removed`, like the per-feed
    endpoint. **Recommend (a):** paused means "stop polling this"; refreshing one paused feed stays possible
    per feed. Consequence: the `/qa` stack's fixture feeds are paused, so Refresh there reports 0 feeds and
    the refresh UI is checked by tests plus a needs-you step on the real feed.
+   *Settled 2026-12-17: (a), active feeds only.*
 3. **Paging and refresh feedback.** (a) Numbered pages (`?page=N`, 25 per page) and after Refresh go back
    to page 1 with a snackbar ("3 new articles", plus "Failed: <feed title>" per failed feed); (b) infinite
    scroll / "Load more", which shifts on refresh (the T-010 carry-over). **Recommend (a):** URL-backed state per
    the frontend skill, back button works, and resetting to page 1 settles the shifting-pages carry-over without
    a keyset cursor.
+   *Settled 2026-12-17: (a), numbered pages in `?page=`, 25 per page; refresh resets to page 1 with a snackbar.*
 4. **Backend status on the home page.** The T-006 health block is a placeholder. (a) remove it (the list's
    error state already says when the backend is down); (b) keep it as a small status line. **Recommend (a).**
    `/api/health` and `useHealth` stay (no other caller; I'd delete the hook too, re-add when needed).
+   *Settled 2026-12-17: (a), remove the block and the unused `useHealth` hook; `/api/health` stays.*
 5. **What a click on an article does.** (a) Opens the in-app article page; the page links to the original;
    (b) goes straight to the original site. **Recommend (a):** that's the ticket's article page, and stubs
    (no content) show their excerpt with a link out.
+   *Settled 2026-12-17: (a), in-app article page.*
 
 No architecture exceptions needed (point 1 follows router → service → repo).
+
+*Go-ahead 2026-12-17*
