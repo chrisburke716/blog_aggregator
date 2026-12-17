@@ -130,3 +130,9 @@ is skipped; `bozo` only fails the parse when there are no entries (real feeds ca
 is the summary as plain text, capped at 300 chars, falling back to the start of the body (feedparser copies
 Atom content into `summary`). `source_updated_at` reads `updated_parsed` without feedparser's deprecated alias
 to `published_parsed`.
+**Step 4** (ingestion service). Red: with `NotImplementedError` stubs, 15 tests failed on it (12 existing
+repo tests passed). Green after one fix: the stale-refresh test only flushed its feeds, and a rollback on the
+failing feed discarded them; the rollback was removed (fetch and parse errors happen before any write) and the
+test commits its feeds like real use. `FeedRepo.list_stale` added. The service builds its repos from the
+session it is given. A module-level lock serializes refreshes. An entry is updated in place only when its
+`updated` date changes; RSS stubs without one are never rewritten.

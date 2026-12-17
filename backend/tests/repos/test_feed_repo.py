@@ -1,5 +1,5 @@
 from collections.abc import Callable
-from datetime import UTC
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import Engine
@@ -67,3 +67,16 @@ def test_in_place_backfill_state_change_is_saved(
         got = fresh.get(Feed, feed.id)
         assert got is not None
         assert got.backfill_state == {"cursor": 2}
+
+
+def test_list_stale_returns_active_feeds_never_fetched_or_fetched_before_cutoff(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    cutoff = datetime(2026, 12, 17, 12, tzinfo=UTC)
+    never = make_feed()
+    old = make_feed(last_fetched_at=cutoff - timedelta(minutes=1))
+    make_feed(last_fetched_at=cutoff + timedelta(minutes=1))
+    make_feed(status=FeedStatus.PAUSED)
+    make_feed(status=FeedStatus.REMOVED)
+
+    assert FeedRepo(session).list_stale(cutoff) == [never, old]

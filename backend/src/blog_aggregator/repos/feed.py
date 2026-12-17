@@ -1,4 +1,6 @@
-from sqlalchemy import select
+from datetime import datetime
+
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from blog_aggregator.models import Feed, FeedStatus
@@ -21,4 +23,15 @@ class FeedRepo:
 
     def list_active(self) -> list[Feed]:
         stmt = select(Feed).where(Feed.status == FeedStatus.ACTIVE).order_by(Feed.id)
+        return list(self._session.scalars(stmt))
+
+    def list_stale(self, fetched_before: datetime) -> list[Feed]:
+        stmt = (
+            select(Feed)
+            .where(
+                Feed.status == FeedStatus.ACTIVE,
+                or_(Feed.last_fetched_at.is_(None), Feed.last_fetched_at < fetched_before),
+            )
+            .order_by(Feed.id)
+        )
         return list(self._session.scalars(stmt))
