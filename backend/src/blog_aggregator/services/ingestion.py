@@ -59,6 +59,7 @@ class IngestionService:
         feed = self._feeds.get(feed_id)
         if feed is None:
             raise FeedNotFoundError(feed_id)
+        # Only removed is refused: refreshing a paused or candidate feed is an explicit ask.
         if feed.status is FeedStatus.REMOVED:
             raise FeedRemovedError(feed_id)
         return self.refresh(feed)
@@ -73,6 +74,8 @@ class IngestionService:
 
     def refresh(self, feed: Feed) -> RefreshResult:
         with _refresh_lock:
+            # Another session may have refreshed it meanwhile (new etag): reload first.
+            self._session.refresh(feed)
             try:
                 result = self._refresh(feed)
             # Both are raised before any write, so there is nothing to roll back.
@@ -92,8 +95,10 @@ class IngestionService:
 
     def _refresh(self, feed: Feed) -> RefreshResult:
         fetched = self._client.fetch(feed.feed_url, feed.etag, feed.last_modified)
-        if fetched.content is None:
+        if fetched.not_modified:
             return RefreshResult(feed.id, RefreshStatus.NOT_MODIFIED)
+        assert fetched.content is not None
+        # shortcut: always the generic adapter, dispatch on feed.adapter when blogger lands (T-017).
         data = parse(fetched.content)
         feed.etag, feed.last_modified = fetched.etag, fetched.last_modified
         feed.title = feed.title or data.title
@@ -107,6 +112,7 @@ class IngestionService:
                 _fill(document, entry)
                 self._documents.add(document)
                 new += 1
+            # Rewrite only on a changed `updated` date; RSS entries without one stay as first seen.
             elif entry.source_updated_at and entry.source_updated_at != existing.source_updated_at:
                 _fill(existing, entry)
                 updated += 1

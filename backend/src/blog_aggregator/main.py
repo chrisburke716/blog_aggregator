@@ -32,7 +32,10 @@ def create_app(settings: Settings | None = None, feed_client: FeedClient | None 
             )
             app.state.startup_refresh.start()
         yield
-        app.state.feed_client.close()
+        startup = getattr(app.state, "startup_refresh", None)
+        # Closing under a running startup refresh fails every remaining feed; exit reclaims it.
+        if startup is None or not startup.is_alive():
+            app.state.feed_client.close()
         engine.dispose()
 
     app = FastAPI(title="Blog Aggregator", lifespan=lifespan)

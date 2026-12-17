@@ -15,15 +15,19 @@ def parse(content: bytes) -> FeedData:
     return FeedData(
         title=parsed.feed.get("title"),
         site_url=parsed.feed.get("link"),
-        entries=[_entry(e) for e in parsed.entries if e.get("link") or e.get("id")],
+        entries=[entry for e in parsed.entries if (entry := _entry(e))],
     )
 
 
-def _entry(e: Any) -> EntryData:
+def _entry(e: Any) -> EntryData | None:
+    # feedparser copies a missing link from the id (guidislink), and Atom ids are often tag: URIs.
+    url = e.get("link")
+    if not url or not url.startswith(("http://", "https://")):
+        return None
     content = e.get("content")
     return EntryData(
         guid=e.get("id"),
-        url=e.get("link") or e.get("id"),
+        url=url,
         title=e.get("title"),
         author=e.get("author"),
         published_at=_utc(e.get("published_parsed")),

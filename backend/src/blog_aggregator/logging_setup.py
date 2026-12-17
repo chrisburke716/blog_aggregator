@@ -23,4 +23,4 @@ def configure_logging(level: str, log_dir: Path) -> None:
     for handler in _handlers:
         handler.setFormatter(formatter)
         root.addHandler(handler)
-    root.setLevel(level.upper())
+    root.setLevel(level)

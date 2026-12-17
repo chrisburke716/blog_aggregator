@@ -198,3 +198,23 @@ def test_refresh_stale_skips_fresh_feeds_and_continues_past_failures(
     assert good.last_fetch_status == "ok"
     assert fresh.last_fetch_status is None
     assert doc_count(session) == 3
+
+
+def test_refresh_uses_the_feeds_current_caching_headers(
+    session: Session, engine: Engine, make_feed: Callable[..., Feed]
+) -> None:
+    feed = make_feed(etag='"v1"')
+    session.commit()
+    with Session(engine) as other:  # e.g. a manual refresh while the startup thread holds `feed`
+        stored = other.get(Feed, feed.id)
+        assert stored is not None
+        stored.etag = '"v2"'
+        other.commit()
+    seen: dict[str, str | None] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["etag"] = request.headers.get("If-None-Match")
+        return httpx.Response(304)
+
+    service(session, handler).refresh(feed)
+    assert seen["etag"] == '"v2"'

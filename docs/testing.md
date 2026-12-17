@@ -91,7 +91,7 @@ backend and data, and flows across pages. `/qa` (`.claude/skills/qa/`) runs the 
 with a temp DB, `curl` for the API, a headless Playwright browser (a frontend dev dependency) for the UI, with
 screenshots and the console as evidence. Checks that need taste or real external data are marked "needs you"
 for the user. A check that keeps finding bugs should become an automated test. `make seed-fixtures` fills a DB
-offline from `tests/fixtures/feeds` (feeds with `fixture://` URLs, ingested through the real service) so QA
+offline from `tests/fixtures/feeds` (`paused` feeds with `fixture://` URLs, ingested through the real service) so QA
 has realistic data without network.
 
 ## Gate

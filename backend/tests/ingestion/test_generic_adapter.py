@@ -39,3 +39,11 @@ def test_rss_entry_without_content_has_summary_only() -> None:
 def test_garbage_raises_parse_error() -> None:
     with pytest.raises(FeedParseError):
         parse(b"<html><body>not a feed</body></html>")
+
+
+def test_entry_without_link_uses_id_only_when_it_is_a_url() -> None:
+    atom = b"""<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>t</title>
+    <entry><id>https://x.example.com/p1</id><title>has url id</title></entry>
+    <entry><id>tag:blogger.com,1999:post-2</id><title>tag id</title></entry></feed>"""
+    feed = parse(atom)
+    assert [e.url for e in feed.entries] == ["https://x.example.com/p1"]

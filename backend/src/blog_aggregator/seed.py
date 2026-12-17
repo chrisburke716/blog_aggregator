@@ -19,7 +19,10 @@ def main() -> None:
     engine = create_db_engine(settings.database_url)
     with create_session_factory(engine)() as session:
         service = SeedService(session)
-        service.seed_fixtures() if args.fixtures else service.seed()
+        if args.fixtures:
+            service.seed_fixtures()
+        else:
+            service.seed()
     engine.dispose()
 
 

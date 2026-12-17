@@ -1,7 +1,7 @@
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from blog_aggregator.models import Document, Feed
+from blog_aggregator.models import Document, Feed, FeedStatus
 from blog_aggregator.services.seed import MURAT_FEED_URL, SeedService
 
 
@@ -23,5 +23,7 @@ def test_seed_fixtures_ingests_every_fixture_feed_without_network(session: Sessi
         "fixture://murat_atom.xml",
     ]
     assert all(f.last_fetch_status == "ok" for f in feeds)
+    # paused: startup refresh would otherwise try fixture:// URLs in whatever DB this ran against
+    assert {f.status for f in feeds} == {FeedStatus.PAUSED}
     rows = session.execute(select(Document.feed_id, func.count()).group_by(Document.feed_id))
     assert {feed_id: n for feed_id, n in rows} == {feeds[0].id: 3, feeds[1].id: 3}

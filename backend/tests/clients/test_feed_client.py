@@ -61,3 +61,11 @@ def test_connection_error_raises_fetch_error() -> None:
 
     with pytest.raises(FeedFetchError, match="refused"):
         _client(httpx.MockTransport(handle)).fetch(URL)
+
+
+@pytest.mark.parametrize(
+    "url", ["http://exa\x00mple.com/feed", f"http://{'a' * 70}.com/feed"], ids=["nul", "long-label"]
+)
+def test_malformed_url_raises_fetch_error(url: str) -> None:
+    with pytest.raises(FeedFetchError):
+        FeedClient(httpx.Client()).fetch(url)

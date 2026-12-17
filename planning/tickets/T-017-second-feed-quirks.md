@@ -14,3 +14,10 @@ blocked_by: [T-009]
 
 ## Carried over
 - From T-009: stubs are stored with `content_status=stub` and the summary as excerpt; nothing extracts them yet.
+- From T-009 review: RSS feeds that put the whole post in `<description>` (feedparser `summary`) are stored as
+  `stub` because only `content`/`content:encoded` counts as full. Decide how to tell a full description from a
+  teaser before ingesting a second RSS feed.
+- From T-009 review: the dedupe fallback relies on the feed's site URL. With no channel `<link>`, link-out stubs
+  that share one guid/link would collapse into one document.
+- From T-009: the service always uses the generic adapter (`# shortcut:` in `services/ingestion.py`); dispatch
+  on `feed.adapter` when the blogger adapter lands.

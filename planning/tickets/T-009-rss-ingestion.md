@@ -156,3 +156,47 @@ documents still, so dedupe and "unchanged entries untouched" hold on real data. 
 and in `app.log` under `BLOG_AGG_LOG_DIR`. Docs: architecture.md (httpx2, refresh endpoint and startup
 catch-up, logging), testing.md and the `/qa` skill (seed-fixtures; the QA stack turns startup refresh off and
 logs to `QA_DIR`), README and CLAUDE.md commands.
+
+## Review
+`/multi-review` on PR #8 (bugs, ponytail, spec; frontend skipped because the only `frontend/` change is the
+generated `schema.d.ts`). Each fix below has a test unless noted.
+
+**Fixed**
+- Malformed feed URL (`InvalidURL`, `UnicodeError` from an over-long host label) escaped `FeedFetchError`, so
+  the endpoint returned 500 and recorded nothing. Confirmed by running it. Now caught. _[bugs]_
+- `make seed-fixtures` against the default DB left `active` `fixture://` feeds that failed on every startup.
+  They're created `paused` now. _[ponytail]_
+- Entries with no http(s) link were stored with a `tag:` URI as their URL. feedparser copies the id into
+  `link` itself (`guidislink`), so the fix checks the link's scheme; such entries are skipped. _[bugs]_
+- The startup thread could refresh from a stale `Feed` (old etag) after a manual refresh: `refresh` reloads the
+  feed inside the lock. _[bugs]_
+- A typo in `BLOG_AGG_LOG_LEVEL` crashed startup; the setting is now a `Literal`, rejected at load. _[bugs]_
+- Shutdown closed the feed client under a running startup refresh (a traceback per remaining feed); the client
+  is left open for process exit in that case. No test: only log noise at shutdown. _[bugs]_
+- The seed's httpx client is now closed; the service uses `not_modified`; a plain `if` in the seed CLI. No tests
+  (no behavior change). _[bugs, ponytail]_
+- Guard comments: only `removed` is refused; rewrites only on a changed `updated` date; `shortcut:` for the
+  generic-only adapter. _[spec]_
+- Carried to T-017: full posts that only sit in RSS `<description>` become stubs; stubs collapse with no site
+  URL; adapter dispatch. _[ponytail, bugs, spec]_
+
+**Dropped**
+- A duplicate key within one fetch counts as `updated` (low confidence, counts only). _[bugs]_
+- Rotation races when the API and seed CLI share `app.log` (local dev tool, rare). _[bugs]_
+- Exceptions other than fetch/parse errors skip the feed bookkeeping: belongs with the M3 scheduler's error
+  handling. _[ponytail]_
+- Candidate-feed URL matching: already recorded in architecture.md for M7; nothing creates candidate documents
+  yet. _[spec]_
+
+## Lessons
+- **Stub reds kept the "red" honest again.** Replacing import errors with `NotImplementedError` stubs made every
+  red fail on behavior. The plan could name the stub signatures so this costs nothing.
+- **Test fixtures that only flush hid a real choice.** The stale-refresh test failed because a rollback
+  discarded uncommitted feeds; the rollback turned out to be needless. Fixtures that mirror real state
+  (committed rows) catch this earlier.
+- **Check library "helpfulness" before trusting a reviewer's fix.** The suggested id fallback would have been
+  dead code: feedparser already copies the id into `link`. Running the parser on a two-line feed settled it.
+- **A live run belongs in the plan as its own step.** It proved dedupe on real data (a full 200 refetch, 0 new,
+  0 updated) where fixtures only proved it on our assumptions.
+- **Dev commands that write data need a safe default.** `seed-fixtures` was built for `/qa`'s temp DB but
+  defaults to the real one; `/plan-ticket` could ask "what happens if this runs against the default DB?".

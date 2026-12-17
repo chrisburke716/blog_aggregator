@@ -41,7 +41,8 @@ class FeedClient:
             headers["If-Modified-Since"] = last_modified
         try:
             response = self._http.get(url, headers=headers)
-        except httpx.HTTPError as exc:
+        # InvalidURL and UnicodeError (an over-long host label) aren't HTTPError subclasses.
+        except (httpx.HTTPError, httpx.InvalidURL, UnicodeError) as exc:
             raise FeedFetchError(f"{type(exc).__name__}: {exc}") from exc
         if response.status_code == 304:
             return FetchResult(content=None, etag=etag, last_modified=last_modified)

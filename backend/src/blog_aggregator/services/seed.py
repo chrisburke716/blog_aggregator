@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 
 from blog_aggregator.clients.feed import FeedClient
 from blog_aggregator.config import BACKEND_DIR
-from blog_aggregator.models import Feed
+from blog_aggregator.models import Feed, FeedStatus
 from blog_aggregator.repos.feed import FeedRepo
 from blog_aggregator.services.ingestion import IngestionService
 
@@ -24,11 +24,18 @@ class SeedService:
             self._session.commit()
 
     def seed_fixtures(self) -> None:
-        ingestion = IngestionService(self._session, FeedClient(httpx.Client(transport=_fixtures)))
-        for path in sorted(FIXTURE_FEEDS.glob("*.xml")):
-            url = f"fixture://{path.name}"
-            feed = self._feeds.get_by_url(url) or self._feeds.add(Feed(feed_url=url))
-            ingestion.refresh(feed)
+        client = FeedClient(httpx.Client(transport=_fixtures))
+        ingestion = IngestionService(self._session, client)
+        try:
+            for path in sorted(FIXTURE_FEEDS.glob("*.xml")):
+                url = f"fixture://{path.name}"
+                # paused: never polled at startup, but a manual refresh still works.
+                feed = self._feeds.get_by_url(url) or self._feeds.add(
+                    Feed(feed_url=url, status=FeedStatus.PAUSED)
+                )
+                ingestion.refresh(feed)
+        finally:
+            client.close()
 
 
 # fixture:// URLs make the app's real client fail on these feeds instead of fetching anything.
