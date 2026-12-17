@@ -91,6 +91,7 @@ M4+ tickets will be written once M2 is done — the POC is expected to sharpen s
 
 | Date | ID | Decision | Notes |
 |------|----|----------|-------|
+| 2026-12-17 | T-010 | `GET /api/documents` returns `{items, total}`, newest first by `published_at` (falling back to `created_at`), then `id`; documents of `removed` feeds are hidden from the list and `feed_id` filter but still open by id. Detail exposes only the sanitized `content_html` | [T-010](tickets/T-010-document-read-api.md) |
 | 2026-12-17 | T-009 | httpx2 for the feed client (one HTTP library with TestClient). feedparser runs with `sanitize_html=False`: nh3 in `content.py` is the only sanitizer, so `content_raw_html` is as received. `make seed-fixtures` loads `tests/fixtures/feeds` offline as `paused` `fixture://` feeds for `/qa`; the QA stack runs with startup refresh off | [architecture.md](../docs/architecture.md#ingestion-flow), [testing.md](../docs/testing.md) |
 | 2026-12-17 | Q-08 | POC ingestion runs on manual refresh (`POST /api/feeds/{id}/refresh`) and on startup for stale feeds; scheduling in M3 | [T-009](tickets/T-009-rss-ingestion.md) |
 | 2026-12-17 | T-009 | Refresh refuses `removed` feeds (409), allows `active`/`paused`/`candidate`. Feeds are seeded with `make seed` until T-012. Stub extraction and Blogger backfill deferred to T-017 | [T-009](tickets/T-009-rss-ingestion.md) |

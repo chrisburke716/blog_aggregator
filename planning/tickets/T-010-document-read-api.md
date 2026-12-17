@@ -50,11 +50,16 @@ Resolves nothing in `Q-`/`D-`; Q-07 lean ("single aggregated list with feed filt
 1. **Order of documents with no `published_at`.** Some feeds omit dates. Options: (a) sort them by when we
    first stored them (`created_at`) mixed in with the rest; (b) put them all last; (c) all first.
    **Recommend (a):** a dateless post shows up where it arrived, which is roughly when it was published.
+   *Settled 2026-12-17: (a), order by `coalesce(published_at, created_at)` desc, then `id` desc.*
 2. **List response shape** (public API, T-011 builds on it). Options: (a) envelope `{items, total}`;
    (b) bare array. **Recommend (a):** the FE can show "N articles" and know when to stop paging, and adding
    fields later (cursor) doesn't break clients.
+   *Settled 2026-12-17: (a) `{items, total}`.*
 3. **Detail of a document whose feed is `removed`.** Options: (a) still return it by id; (b) 404 like the list
    hides it. **Recommend (a):** the T-008 rule hides them from the list and filter only, and saved/rated ones
    must open from the library later; an old link keeps working.
+   *Settled 2026-12-17: (a) detail returns it; only the list and filter hide removed feeds.*
 
 No architecture exceptions needed.
+
+*Go-ahead 2026-12-17*
