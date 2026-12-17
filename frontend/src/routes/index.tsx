@@ -8,6 +8,7 @@ import { createRoute } from '@tanstack/react-router';
 import { useDocuments } from '../api/documents';
 import { NavLink } from '../components/NavLink';
 import { ArticleList } from '../features/articles/ArticleList';
+import { RefreshButton } from '../features/articles/RefreshButton';
 import { rootRoute } from './__root';
 
 const PAGE_SIZE = 25;
@@ -26,11 +27,16 @@ export const indexRoute = createRoute({
 function HomePage() {
   const { page = 1 } = indexRoute.useSearch();
   const navigate = indexRoute.useNavigate();
+  const goToPage = (p: number) => navigate({ search: { page: p > 1 ? p : undefined } });
 
   return (
     <Stack spacing={3}>
-      <Typography variant="h1">Articles</Typography>
-      <ArticlesView page={page} onPageChange={(p) => navigate({ search: p > 1 ? { page: p } : {} })} />
+      <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
+        <Typography variant="h1">Articles</Typography>
+        {/* Back to page 1: new articles shift every later page. */}
+        <RefreshButton onRefreshed={() => goToPage(1)} />
+      </Stack>
+      <ArticlesView page={page} onPageChange={goToPage} />
     </Stack>
   );
 }

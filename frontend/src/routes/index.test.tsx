@@ -123,3 +123,71 @@ test('a refetch failing after a success keeps the error and shows Retrying… wh
   expect(await screen.findAllByRole('listitem')).toHaveLength(2);
   focusManager.setFocused(undefined);
 });
+
+const result = (r: Partial<Schemas['RefreshResponse']>): Schemas['RefreshResponse'] => ({
+  feed_id: 1,
+  feed_title: 'Metadata',
+  status: 'ok',
+  new: 0,
+  updated: 0,
+  error: null,
+  ...r,
+});
+
+test('Refresh is disabled while it runs, then reloads the list on page 1 and reports new articles', async () => {
+  let refreshed = false;
+  server.use(
+    http.post('/api/feeds/refresh', async () => {
+      await delay(50);
+      refreshed = true;
+      return HttpResponse.json([result({ new: 2 }), result({ feed_id: 2, new: 1 })]);
+    }),
+    http.get('/api/documents', () =>
+      refreshed ? page([{ ...summaries[0]!, id: 9, title: 'Fresh post' }], 30) : page(summaries, 30),
+    ),
+  );
+  const { router } = renderRoute('/?page=2');
+  await screen.findAllByRole('listitem');
+
+  await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  expect(screen.getByRole('button', { name: 'Refreshing…' })).toBeDisabled();
+
+  expect(await screen.findByRole('link', { name: 'Fresh post' })).toBeInTheDocument();
+  expect(router.state.location.search).toEqual({});
+  expect(screen.getByRole('alert')).toHaveTextContent('3 new articles');
+});
+
+test('Refresh names each feed that failed', async () => {
+  server.use(
+    http.post('/api/feeds/refresh', () =>
+      HttpResponse.json([
+        result({ new: 1 }),
+        result({ feed_id: 2, feed_title: 'Hamel', status: 'error', error: 'HTTP 503' }),
+      ]),
+    ),
+  );
+  renderRoute('/');
+  await screen.findAllByRole('listitem');
+  await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent('1 new article');
+  expect(alert).toHaveTextContent('Failed: Hamel');
+});
+
+test('Refresh with nothing new says so', async () => {
+  server.use(http.post('/api/feeds/refresh', () => HttpResponse.json([result({})])));
+  renderRoute('/');
+  await screen.findAllByRole('listitem');
+  await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('No new articles');
+});
+
+test('a failed Refresh request shows an error and keeps the list', async () => {
+  server.use(http.post('/api/feeds/refresh', () => new HttpResponse(null, { status: 500 })));
+  renderRoute('/');
+  await screen.findAllByRole('listitem');
+  await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Refresh failed (500)');
+  expect(screen.getAllByRole('listitem')).toHaveLength(2);
+  expect(screen.getByRole('button', { name: 'Refresh' })).toBeEnabled();
+});

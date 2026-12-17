@@ -120,3 +120,7 @@ route with `?page=` (invalid or 1 → bare `/`). Tests go through the real route
 helper, since the page uses router hooks. Added a "past the end" state (page beyond the total) with a link to
 page 1. Removed the health block and `api/health.ts`. Deviation: `validateSearch` must return `page: undefined`,
 not omit it, or TanStack Router keeps the raw `?page=abc` (the red run showed `offset=NaN`).
+
+**Step 5** Red: the 4 Refresh tests failed (no button). Added `RefreshButton`: disabled "Refreshing…" while
+the request runs, then a snackbar ("3 new articles", "No new articles", "Failed: <feed>" as a warning, or
+"Refresh failed (500)" as an error) and the page goes back to 1.
