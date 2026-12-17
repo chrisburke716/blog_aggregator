@@ -187,21 +187,22 @@ open http://localhost:5173.
 - [ ] Click "Back to articles": you're back on the list.
 
 ### /qa checks
-- [ ] Empty DB: the home page says "No articles yet. Press Refresh to fetch your feeds."; no console errors.
-- [ ] Empty DB, Refresh: the message says "No active feeds to refresh" (info, not success).
-- [ ] `curl -X POST :8100/api/feeds/refresh` with only paused fixture feeds: 200 and `[]`.
-- [ ] Seeded fixtures (paused feeds): the list shows the fixture articles with feed titles and dates; a stub
-  article's page shows its excerpt and "Read the full article on the site".
-- [ ] A full article page: content renders, `pre` blocks scroll inside the column, images fit the column, no
-  horizontal page scroll at 1280px; content links have `target="_blank"` and `rel="noopener noreferrer"`.
-- [ ] Paging: with more than 25 articles (fixtures plus inserted rows), page numbers show; clicking 2 changes
+/qa run 2026-12-17 at 9bb8172:
+- [x] Empty DB: the home page says "No articles yet. Press Refresh to fetch your feeds."; no console errors. (QA: "No articles yet. Press Refresh to fetch your feeds."; console only Vite debug and the React DevTools hint)
+- [x] Empty DB, Refresh: the message says "No active feeds to refresh" (info, not success). (QA: alert "No active feeds to refresh", class MuiAlert-…Info)
+- [x] `curl -X POST :8100/api/feeds/refresh` with only paused fixture feeds: 200 and `[]`. (QA: `HTTP/1.1 200 OK`, body `[]`)
+- [x] Seeded fixtures (paused feeds): the list shows the fixture articles with feed titles and dates; a stub
+  article's page shows its excerpt and "Read the full article on the site". (QA: rows like "Metadata · Dec 9, 2026", "Hamel's Blog · Jun 2, 2024"; stub "A talk I gave elsewhere" shows its excerpt and "Read the full article on the site" → https://hamel.example.com/)
+- [x] A full article page: content renders, `pre` blocks scroll inside the column, images fit the column, no
+  horizontal page scroll at 1280px; content links have `target="_blank"` and `rel="noopener noreferrer"`. (QA: `pre` overflow-x auto, 852px = column width; image 400px in an 852px column, `loading=lazy`; all 26 content links `_blank noopener noreferrer`; no page overflow at 1280px)
+- [x] Paging: with more than 25 articles (fixtures plus inserted rows), page numbers show; clicking 2 changes
   the URL to `?page=2` and shows the next articles; browser back returns to page 1. `?page=abc` shows page 1;
-  `?page=99` shows "past the end" with a link to the first page.
-- [ ] `/articles/99999` and `/articles/abc` show "Article not found" with "Back to articles".
-- [ ] API stopped: the home page shows "Couldn't load articles" with Retry; after the API is back, Retry shows
-  the list. Same on an article page.
-- [ ] Refresh with the API stopped: an error message "Refresh failed (…)"; the list stays and the button is
-  enabled again.
-- [ ] Keyboard: Tab reaches Refresh, the article links and the page numbers with a visible focus outline.
+  `?page=99` shows "past the end" with a link to the first page. (QA: 31 docs (6 fixtures + 25 inserted); page 2 → `?page=2` with the 6 remaining; back → `/`; `?page=abc` → page 1 at `/`; `?page=99` → "This page is past the end of the list. Go to the first page" → `/`)
+- [x] `/articles/99999` and `/articles/abc` show "Article not found" with "Back to articles". (QA: both h1 "Article not found", "Back to articles" → `/`)
+- [x] API stopped: the home page shows "Couldn't load articles" with Retry; after the API is back, Retry shows
+  the list. Same on an article page. (QA: "Couldn't load articles (502)" and "Couldn't load the article (502)"; Retry after start-api loaded both. Console shows the expected browser "Failed to load resource" 502/404 lines from these checks only)
+- [x] Refresh with the API stopped: an error message "Refresh failed (…)"; the list stays and the button is
+  enabled again. (QA: "Refresh failed (502)", list kept, Refresh enabled)
+- [ ] Keyboard: Tab reaches Refresh, the article links and the page numbers with a visible focus outline. (needs you: all reachable by Tab; article links get a 1px focus outline, but Refresh and the page numbers use MUI's focus fill instead of an outline, and a focused page number looks much like the selected one. Judge whether that is visible enough; /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T//blog-agg-qa/screens/10-focus-refresh.png, /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T//blog-agg-qa/screens/10-focus-page.png)
 - [ ] Real feed refresh reporting new articles and a failed feed by name (needs a live feed; the QA stack has
-  only paused fixtures).
+  only paused fixtures). (needs you: the QA stack has only paused fixture feeds, so nothing is fetched. Tests cover the "N new articles" and "Failed: <feed>" messages)
