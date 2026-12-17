@@ -130,3 +130,9 @@ the request runs, then a snackbar ("3 new articles", "No new articles", "Failed:
 not-found without a request. Added the retry-after-success test too. Found that `react/no-danger` only checks
 DOM elements (`<Box dangerouslySetInnerHTML>` passed lint), so the HTML sits on a plain `div` inside the
 styled `Box`; noted in the frontend skill.
+
+**Step 7** Checked with `make dev` + `make dev-fe` on the real murat feed (25 articles, so one page; paging is
+covered by tests and the `/qa` checks). List, Refresh ("No new articles", feed not modified), article pages
+with images, a table and headings: no console errors, no horizontal overflow at 1280px. Seen, not fixed:
+murat's posts use MathJax, so `$...$` LaTeX shows as raw text (the site renders it client-side); and Blogger's
+`<br>` runs leave large gaps in the "Best of" post. Neither changed here.
