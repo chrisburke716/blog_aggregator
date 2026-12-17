@@ -47,7 +47,8 @@ case "${1:-}" in
     (cd "$ROOT/backend" && uv run alembic upgrade head >"$QA_DIR/migrate.log" 2>&1) \
       || { echo "migration failed; see $QA_DIR/migrate.log" >&2; exit 1; }
     start_api
-    (cd "$ROOT/frontend" && BLOG_AGG_API_URL="http://localhost:$API_PORT" exec npx vite --port "$FE_PORT" \
+    # --bypass-lock: Vite refuses a second dev server per project, and the user's `make dev-fe` may be running.
+    (cd "$ROOT/frontend" && BLOG_AGG_API_URL="http://localhost:$API_PORT" exec npx vite --port "$FE_PORT" --bypass-lock \
       --strictPort) </dev/null >"$QA_DIR/fe.log" 2>&1 &
     wait_for "http://localhost:$FE_PORT/" fe
     trap - EXIT

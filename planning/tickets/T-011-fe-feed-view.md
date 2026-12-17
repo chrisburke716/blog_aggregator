@@ -96,3 +96,8 @@ informs them (the feed filter from Q-07's lean is T-013).
 No architecture exceptions needed (point 1 follows router → service → repo).
 
 *Go-ahead 2026-12-17*
+
+## Build log
+**Step 1** Red: with a second Vite dev server running for the project, `stack.sh up` failed ("fe did not come
+up", `fe.log`: `vite:command-lock` ... "Pass --bypass-lock"). Added `--bypass-lock` (Vite 8 has it); `up`
+then started both servers, and `down` left the other Vite running.
