@@ -41,11 +41,15 @@ class RefreshStatus(StrEnum):
 
 @dataclass(frozen=True)
 class RefreshResult:
-    feed_id: int
+    feed: Feed
     status: RefreshStatus
     new: int = 0
     updated: int = 0
     error: str | None = None
+
+    @property
+    def feed_id(self) -> int:
+        return self.feed.id
 
 
 class IngestionService:
@@ -79,9 +83,7 @@ class IngestionService:
             except Exception:
                 self._session.rollback()
                 log.exception("refresh of feed %s failed", feed_id)
-                results.append(
-                    RefreshResult(feed_id, RefreshStatus.ERROR, error="unexpected error")
-                )
+                results.append(RefreshResult(feed, RefreshStatus.ERROR, error="unexpected error"))
         return results
 
     def refresh(self, feed: Feed) -> RefreshResult:
@@ -93,7 +95,7 @@ class IngestionService:
             # Both are raised before any write, so there is nothing to roll back.
             except (FeedFetchError, FeedParseError) as exc:
                 result = RefreshResult(
-                    feed.id, RefreshStatus.ERROR, error=str(exc) or type(exc).__name__
+                    feed, RefreshStatus.ERROR, error=str(exc) or type(exc).__name__
                 )
                 log.warning("feed %s (%s): %s", feed.id, feed.feed_url, result.error)
             feed.last_fetched_at = utcnow()
@@ -108,7 +110,7 @@ class IngestionService:
     def _refresh(self, feed: Feed) -> RefreshResult:
         fetched = self._client.fetch(feed.feed_url, feed.etag, feed.last_modified)
         if fetched.not_modified:
-            return RefreshResult(feed.id, RefreshStatus.NOT_MODIFIED)
+            return RefreshResult(feed, RefreshStatus.NOT_MODIFIED)
         assert fetched.content is not None
         # shortcut: always the generic adapter, dispatch on feed.adapter when blogger lands (T-017).
         data = parse(fetched.content)
@@ -128,7 +130,7 @@ class IngestionService:
             elif entry.source_updated_at and entry.source_updated_at != existing.source_updated_at:
                 _fill(existing, entry)
                 updated += 1
-        return RefreshResult(feed.id, RefreshStatus.OK, new=new, updated=updated)
+        return RefreshResult(feed, RefreshStatus.OK, new=new, updated=updated)
 
 
 def _fill(document: Document, entry: EntryData) -> None:

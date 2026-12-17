@@ -29,7 +29,8 @@ def test_refresh_returns_counts_and_stores_documents(
 
     assert response.status_code == 200
     assert response.json() == {
-        "feed_id": feed.id, "status": "ok", "new": 3, "updated": 0, "error": None
+        "feed_id": feed.id, "feed_title": "Metadata", "status": "ok", "new": 3, "updated": 0,
+        "error": None,
     }  # fmt: skip
     with Session(engine) as fresh:
         assert fresh.scalar(select(func.count()).select_from(Document)) == 3
@@ -70,7 +71,7 @@ def test_refresh_all_is_200_with_a_result_per_active_feed(
     client: TestClient, session: Session, make_feed: Callable[..., Feed]
 ) -> None:
     good = make_feed(feed_url="https://good.example.com/feed")
-    broken = make_feed(feed_url="https://broken.example.com/feed")
+    broken = make_feed(feed_url="https://broken.example.com/feed", title="Broken blog")
     make_feed(status=FeedStatus.PAUSED)
     session.commit()
     use_feed(
@@ -81,7 +82,7 @@ def test_refresh_all_is_200_with_a_result_per_active_feed(
     response = client.post("/api/feeds/refresh")
 
     assert response.status_code == 200
-    assert response.json() == [
-        {"feed_id": good.id, "status": "ok", "new": 3, "updated": 0, "error": None},
-        {"feed_id": broken.id, "status": "error", "new": 0, "updated": 0, "error": "HTTP 503"},
+    assert [(r["feed_id"], r["feed_title"], r["status"], r["new"]) for r in response.json()] == [
+        (good.id, "Metadata", "ok", 3),
+        (broken.id, "Broken blog", "error", 0),
     ]

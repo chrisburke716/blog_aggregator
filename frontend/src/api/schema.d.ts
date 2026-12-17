@@ -170,6 +170,8 @@ export interface components {
     RefreshResponse: {
       /** Feed Id */
       feed_id: number;
+      /** Feed Title */
+      feed_title?: string | null;
       status: components['schemas']['RefreshStatus'];
       /** New */
       new: number;

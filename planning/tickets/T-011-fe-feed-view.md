@@ -110,3 +110,7 @@ feed's `error` result ("unexpected error") so the others still run. `POST /api/f
 **Step 3** Red: `format.test.ts` failed to import `./format`. Added `formatDate`, `api/documents.ts`
 (`useDocuments` keeps the previous page while the next loads), `api/feeds.ts` (`useRefreshFeeds`) and default
 MSW handlers with typed fixtures.
+Follow-up while starting step 5: the refresh snackbar names failed feeds, but results only carried `feed_id`
+and the frontend has no feed list until T-012. `RefreshResult` now holds the `Feed` (with a `feed_id` property)
+and `RefreshResponse` gains `feed_title` (same `AliasPath` pattern as `DocumentSummary`). Red: both API tests
+failed on the missing `feed_title`.
