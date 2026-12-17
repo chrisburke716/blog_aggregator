@@ -39,11 +39,12 @@ One `tests/` folder (outside the package) mirroring `src/blog_aggregator/`:
 ```
 backend/tests/
   conftest.py          # shared fixtures: settings, engine, session, client, data helpers
-  fixtures/            # saved sample feeds and pages (from real sources, trimmed)
-  repos/  services/  api/  ingestion/  models/
+  fixtures/feeds/      # saved sample feeds (real ones trimmed, or hand-made to a real feed's shape)
+  repos/  services/  api/  clients/  ingestion/  models/
 ```
 
-`test_health.py` stays flat as the reference slice; everything else goes in its layer's folder (started in
+`test_health.py` stays flat as the reference slice, and modules at the package root (`config.py`,
+`logging_setup.py`, `main.py`) get flat tests too; everything else goes in its layer's folder (started in
 T-008: `models/`, `migrations/`, `repos/`). The folders have no `__init__.py`, so test file names must be unique
 across folders.
 

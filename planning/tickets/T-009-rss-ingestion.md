@@ -2,7 +2,7 @@
 id: T-009
 title: RSS → DB ingestion (single feed)
 milestone: M2
-status: in-progress
+status: done
 blocked_by: [Q-08]
 ---
 
@@ -13,8 +13,8 @@ blocked_by: [Q-08]
 - Backfill: whatever the feed exposes; deeper backfill (archive crawling) is a separate later ticket
 
 ## Acceptance
-- [ ] Running ingestion twice creates no duplicates
-- [ ] Tests with a fixture feed (no network in unit tests)
+- [x] Running ingestion twice creates no duplicates
+- [x] Tests with a fixture feed (no network in unit tests)
 
 ## Carried over
 - Logging setup per docs/architecture.md#logging: stdlib logging to stdout + rotating `data/logs/app.log`,

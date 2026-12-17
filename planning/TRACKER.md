@@ -42,12 +42,12 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | [T-015](tickets/T-015-qa-skill.md) | QA skill: Claude runs the manual QA checks | M1 | done | — |
 | [T-016](tickets/T-016-orchestrate-skill.md) | Orchestrate skill: run a ticket through the workflow | — | done | — |
 | [T-008](tickets/T-008-db-setup.md) | DB setup: feed + document | M2 | done | — |
-| [T-009](tickets/T-009-rss-ingestion.md) | RSS → DB ingestion (single feed) | M2 | in-progress | Q-08 (partial) |
+| [T-009](tickets/T-009-rss-ingestion.md) | RSS → DB ingestion (single feed) | M2 | done | — |
 | [T-010](tickets/T-010-document-read-api.md) | Document read: repo + service + API | M2 | todo | — |
 | [T-011](tickets/T-011-fe-feed-view.md) | FE: article list + article page | M2 | todo | T-010 |
-| [T-012](tickets/T-012-feed-api.md) | Feed service + API (add/list/remove feeds) | M3 | todo | T-009 |
+| [T-012](tickets/T-012-feed-api.md) | Feed service + API (add/list/remove feeds) | M3 | todo | — |
 | [T-013](tickets/T-013-fe-add-feed.md) | FE: manage feeds + filter by feed | M3 | todo | T-011, T-012 |
-| [T-017](tickets/T-017-second-feed-quirks.md) | Second feed: hamel stubs extraction + Blogger backfill | M3 | todo | T-009 |
+| [T-017](tickets/T-017-second-feed-quirks.md) | Second feed: hamel stubs extraction + Blogger backfill | M3 | todo | — |
 
 M4+ tickets will be written once M2 is done — the POC is expected to sharpen several product questions.
 
@@ -82,7 +82,7 @@ M4+ tickets will be written once M2 is done — the POC is expected to sharpen s
 | D-06 | LangSmith for tracing/evals | M4 | Likely yes for tracing (sampled); evals in M9 |
 | D-07 | LLM provider + model tiers, cost budget per article | M4, M5 | Decide at M4 |
 | D-08 | ~~Stored content format: raw HTML, cleaned HTML, markdown, or several~~ **Resolved (T-008):** implemented as leaned | T-008 | Per T-003: raw HTML + sanitized display HTML + plain text (LLM/search). Max seen ~29k tokens. |
-| D-10 | Ingestion design for per-source quirks: pagination backfill (Blogger), sitemap backfill, link-out stubs with non-unique guid | T-009 | Pluggable per-feed-type adapters; dedupe key falls back to hash(feed, title, date). See T-003 findings. |
+| D-10 | Ingestion design for per-source quirks: pagination backfill (Blogger), sitemap backfill, link-out stubs with non-unique guid. **Partly done (T-009):** generic adapter and the dedupe fallback chain; backfill and stub extraction in T-017 | T-009, T-017 | Pluggable per-feed-type adapters; dedupe key falls back to hash(feed, title, date). See T-003 findings. |
 | D-09 | Ticket / tracking tool | everything | See T-001 |
 
 ---
@@ -91,6 +91,7 @@ M4+ tickets will be written once M2 is done — the POC is expected to sharpen s
 
 | Date | ID | Decision | Notes |
 |------|----|----------|-------|
+| 2026-12-17 | T-009 | httpx2 for the feed client (one HTTP library with TestClient). feedparser runs with `sanitize_html=False`: nh3 in `content.py` is the only sanitizer, so `content_raw_html` is as received. `make seed-fixtures` loads `tests/fixtures/feeds` offline as `paused` `fixture://` feeds for `/qa`; the QA stack runs with startup refresh off | [architecture.md](../docs/architecture.md#ingestion-flow), [testing.md](../docs/testing.md) |
 | 2026-12-17 | Q-08 | POC ingestion runs on manual refresh (`POST /api/feeds/{id}/refresh`) and on startup for stale feeds; scheduling in M3 | [T-009](tickets/T-009-rss-ingestion.md) |
 | 2026-12-17 | T-009 | Refresh refuses `removed` feeds (409), allows `active`/`paused`/`candidate`. Feeds are seeded with `make seed` until T-012. Stub extraction and Blogger backfill deferred to T-017 | [T-009](tickets/T-009-rss-ingestion.md) |
 | 2026-12-16 | T-016 | `/orchestrate` runs a ticket from its detected stage to the next gate (plan, QA, merge): unattended between plan and QA with an early stop on new open points; fixes review findings rated "Fix before merge" and "Worth considering"; stage detection as a prose table plus a `status` mode; first real run is T-009 | [T-016](tickets/T-016-orchestrate-skill.md) |

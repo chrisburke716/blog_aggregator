@@ -34,22 +34,26 @@ backend/
   pyproject.toml
   alembic/                      # migrations
   src/blog_aggregator/
-    main.py                     # app factory, router registration, scheduler start
+    main.py                     # app factory, router registration, startup refresh (scheduler in M3)
     config.py                   # pydantic-settings
+    logging_setup.py            # stdout + rotating data/logs/app.log
+    seed.py                     # python -m blog_aggregator.seed [--fixtures] (make seed)
     db.py                       # engine, session factory, SQLite pragmas
     models/                     # SQLAlchemy ORM models
     repos/
     services/
-    clients/
+    clients/                    # feed.py: FeedClient over httpx2
     ingestion/
-      adapters/                 # generic_feed.py, blogger.py, (sitemap.py later)
-      content.py                # sanitize (nh3), text extraction, trafilatura fallback
+      adapters/                 # generic.py (feedparser); blogger.py, sitemap.py later (T-017)
+      types.py                  # EntryData, FeedData: what adapters return
+      dedupe.py                 # dedupe key: guid -> normalized link -> hash
+      content.py                # sanitize (nh3), plain text, stub detection; trafilatura fallback in T-017
     api/
       deps.py                   # dependency wiring: session -> repos -> services
       routers/
       schemas/
   tests/                        # mirrors src/ (see testing.md)
-    fixtures/                   # saved sample feeds: no network in unit tests
+    fixtures/feeds/             # saved sample feeds: no network in unit tests (also make seed-fixtures)
 frontend/                       # Vite + React + TS (layout and conventions: `.claude/skills/frontend/SKILL.md`)
 docs/
 planning/
