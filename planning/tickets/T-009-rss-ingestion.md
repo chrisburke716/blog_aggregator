@@ -120,3 +120,6 @@ No architecture exceptions needed.
 handlers instead of `basicConfig(force=True)`, which would also remove pytest's capture handler and uvicorn's.
 Test settings point `log_dir` at `tmp_path` so tests never write to `data/logs`. Deps: `httpx2` moved to main
 dependencies, `feedparser` and `nh3` added.
+**Step 2** (feed client). Red: with `fetch` raising `NotImplementedError`, all 6 tests failed on it. Green.
+`FetchResult.not_modified` is `content is None`; a 304 keeps the caching headers sent. `default_http_client()`
+sets timeout, redirects and a generic User-Agent; one `FeedClient` lives for the app's lifetime (step 5).
