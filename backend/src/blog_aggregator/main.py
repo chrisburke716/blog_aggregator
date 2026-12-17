@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from blog_aggregator.api.routers import feeds, health
+from blog_aggregator.api.routers import documents, feeds, health
 from blog_aggregator.clients.feed import FeedClient, default_http_client
 from blog_aggregator.config import Settings, get_settings
 from blog_aggregator.db import create_db_engine, create_session_factory
@@ -41,4 +41,5 @@ def create_app(settings: Settings | None = None, feed_client: FeedClient | None 
     app = FastAPI(title="Blog Aggregator", lifespan=lifespan)
     app.include_router(health.router, prefix="/api")
     app.include_router(feeds.router, prefix="/api")
+    app.include_router(documents.router, prefix="/api")
     return app

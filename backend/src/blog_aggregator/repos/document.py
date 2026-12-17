@@ -1,5 +1,5 @@
 from sqlalchemy import Select, func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, contains_eager
 
 from blog_aggregator.models import Document, Feed, FeedStatus
 
@@ -40,8 +40,12 @@ class DocumentRepo:
 
     def list_visible(self, feed_id: int | None, limit: int, offset: int) -> list[Document]:
         """Newest first, hiding documents of removed feeds."""
-        query = _visible(select(Document), feed_id).order_by(
-            func.coalesce(Document.published_at, Document.created_at).desc(), Document.id.desc()
+        query = (
+            _visible(select(Document), feed_id)
+            .options(contains_eager(Document.feed))
+            .order_by(
+                func.coalesce(Document.published_at, Document.created_at).desc(), Document.id.desc()
+            )
         )
         return list(self._session.scalars(query.limit(limit).offset(offset)))
 
