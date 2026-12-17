@@ -200,3 +200,32 @@ generated `schema.d.ts`). Each fix below has a test unless noted.
   0 updated) where fixtures only proved it on our assumptions.
 - **Dev commands that write data need a safe default.** `seed-fixtures` was built for `/qa`'s temp DB but
   defaults to the real one; `/plan-ticket` could ask "what happens if this runs against the default DB?".
+
+## Manual QA
+Backend only: no UI yet (T-011 shows the articles). Checks run against the API and the DB.
+
+### Walkthrough
+- [ ] `make migrate && make seed`, then `make dev`. Expected: within a few seconds the terminal logs
+  `feed 1: ok, N new, 0 updated` (the startup refresh of the murat feed; N is about 25).
+- [ ] `curl -s -XPOST localhost:8000/api/feeds/1/refresh`. Expected: `{"feed_id":1,"status":"not_modified",...}`
+  (or `ok` with `new: 0`): nothing is duplicated.
+- [ ] `sqlite3 data/app.db "select title, word_count, content_status from document order by published_at desc limit 5"`.
+  Expected: recent murat posts, `full`, word counts in the hundreds or thousands.
+- [ ] `tail data/logs/app.log`. Expected: the same lines as the terminal.
+- [ ] Open `http://localhost:8000/docs`. Expected: `POST /api/feeds/{feed_id}/refresh` with 200, 404, 409 and
+  502 responses documented.
+
+### /qa checks
+- [ ] QA stack starts with startup refresh off: `api.log` shows no `HTTP Request` lines after `up`.
+- [ ] `make seed-fixtures` into the QA DB: 2 feeds, both `paused`, `last_fetch_status=ok`; 6 documents (3 full
+  murat, 1 full + 2 stub hamel-style); running it again adds nothing.
+- [ ] Fixture documents: hamel full post has no `<script>`/`onclick` in `content_html`, raw HTML kept in
+  `content_raw_html`, stubs have an excerpt and no body.
+- [ ] `POST /api/feeds/<fixture id>/refresh`: 502 with `status: error` and an `UnsupportedProtocol` error; the
+  feed row shows `last_fetch_status=error` and the same error; its documents are still there.
+- [ ] `POST /api/feeds/9999/refresh`: 404 `{"detail":"Feed not found"}`.
+- [ ] A feed set to `removed` in the DB: refresh returns 409 `{"detail":"Feed was removed"}`.
+- [ ] A feed with a malformed URL (`http://exa%00mple.com/` stored raw with a NUL, or a 70-char host label):
+  refresh returns 502, not 500.
+- [ ] `/openapi.json` lists the refresh endpoint with the `RefreshResponse` schema.
+- [ ] Live murat refresh against the real feed: needs you (network; the walkthrough covers it).
