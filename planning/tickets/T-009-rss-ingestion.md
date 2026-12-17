@@ -205,14 +205,14 @@ generated `schema.d.ts`). Each fix below has a test unless noted.
 Backend only: no UI yet (T-011 shows the articles). Checks run against the API and the DB.
 
 ### Walkthrough
-- [ ] `make migrate && make seed`, then `make dev`. Expected: within a few seconds the terminal logs
+- [x] `make migrate && make seed`, then `make dev`. Expected: within a few seconds the terminal logs
   `feed 1: ok, N new, 0 updated` (the startup refresh of the murat feed; N is about 25).
-- [ ] `curl -s -XPOST localhost:8000/api/feeds/1/refresh`. Expected: `{"feed_id":1,"status":"not_modified",...}`
+- [x] `curl -s -XPOST localhost:8000/api/feeds/1/refresh`. Expected: `{"feed_id":1,"status":"not_modified",...}`
   (or `ok` with `new: 0`): nothing is duplicated.
-- [ ] `sqlite3 data/app.db "select title, word_count, content_status from document order by published_at desc limit 5"`.
+- [x] `sqlite3 data/app.db "select title, word_count, content_status from document order by published_at desc limit 5"`.
   Expected: recent murat posts, `full`, word counts in the hundreds or thousands.
-- [ ] `tail data/logs/app.log`. Expected: the same lines as the terminal.
-- [ ] Open `http://localhost:8000/docs`. Expected: `POST /api/feeds/{feed_id}/refresh` with 200, 404, 409 and
+- [x] `tail data/logs/app.log`. Expected: the same lines as the terminal.
+- [x] Open `http://localhost:8000/docs`. Expected: `POST /api/feeds/{feed_id}/refresh` with 200, 404, 409 and
   502 responses documented.
 
 ### /qa checks
@@ -239,7 +239,7 @@ Vite's per-project lock; T-009 has no UI checks):
   (QA: both `502 Bad Gateway`)
 - [x] `/openapi.json` lists the refresh endpoint with the `RefreshResponse` schema. (QA: responses 200, 404, 409,
   502, 422; fields error, feed_id, new, status, updated)
-- [ ] Live murat refresh against the real feed. (needs you: live external feed; covered by walkthrough steps 1-2;
+- [x] Live murat refresh against the real feed. (user confirmed 2026-12-17 via the walkthrough; needs you: live external feed; covered by walkthrough steps 1-2;
   API only, no screenshot)
 
 **QA fix** (after /qa 44a5d2a). feedparser sanitizes HTML by default, so `content_raw_html` lost the source's
