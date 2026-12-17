@@ -114,3 +114,9 @@ Follow-up while starting step 5: the refresh snackbar names failed feeds, but re
 and the frontend has no feed list until T-012. `RefreshResult` now holds the `Feed` (with a `feed_id` property)
 and `RefreshResponse` gains `feed_title` (same `AliasPath` pattern as `DocumentSummary`). Red: both API tests
 failed on the missing `feed_title`.
+
+**Step 4** Red: 11 of the new home-page tests failed (no list, no paging). Built `ArticleList` and the home
+route with `?page=` (invalid or 1 → bare `/`). Tests go through the real route tree with a new `renderRoute`
+helper, since the page uses router hooks. Added a "past the end" state (page beyond the total) with a link to
+page 1. Removed the health block and `api/health.ts`. Deviation: `validateSearch` must return `page: undefined`,
+not omit it, or TanStack Router keeps the raw `?page=abc` (the red run showed `offset=NaN`).

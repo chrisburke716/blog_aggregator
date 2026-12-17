@@ -37,9 +37,6 @@ export const detail: Schemas['DocumentDetail'] = {
 
 // Default happy-path handlers. Tests override with server.use(...) for error and empty cases.
 export const handlers = [
-  http.get('/api/health', () =>
-    HttpResponse.json({ ok: true, database: true } satisfies Schemas['HealthResponse']),
-  ),
   http.get('/api/documents', () =>
     HttpResponse.json({ items: summaries, total: summaries.length } satisfies Schemas['DocumentPage']),
   ),
