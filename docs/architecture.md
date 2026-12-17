@@ -204,6 +204,9 @@ which *database row* came from which prompt, though. So:
 ## API conventions
 - All routes under `/api`. Plural resources: `/api/feeds`, `/api/documents`.
 - List endpoints are paginated (`limit`/`offset` to start) and return list-shaped schemas without article bodies.
+  A page is `{items, total}` (`GET /api/documents`: newest first by `published_at`, falling back to `created_at`,
+  then `id`). Documents of `removed` feeds are hidden from the list and the `feed_id` filter but still open by id.
+- Document detail exposes only the sanitized `content_html`; raw HTML and plain text stay internal.
 - The frontend gets a typed client generated from FastAPI's OpenAPI schema (`openapi-typescript` + `openapi-fetch`; see the frontend skill). `make gen-api` regenerates
   `frontend/src/api/schema.d.ts` from `create_app().openapi()` without a running server; the file is committed.
   In dev, Vite on :5173 proxies `/api` to the backend on :8000.

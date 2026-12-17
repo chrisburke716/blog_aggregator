@@ -122,12 +122,14 @@ def test_list_is_newest_first_with_undated_documents_placed_by_created_at(
     tie_a = make_document(published_at=datetime(2026, 3, 1, tzinfo=UTC))
     tie_b = make_document(published_at=datetime(2026, 3, 1, tzinfo=UTC))
 
-    got = DocumentRepo(session).list_visible(feed_id=None, limit=10, offset=0)
+    got = DocumentRepo(session).list_newest(
+        feed_id=None, limit=10, offset=0, exclude_feed_status=FeedStatus.REMOVED
+    )
 
     assert [d.id for d in got] == [new.id, undated.id, tie_b.id, tie_a.id, old.id]
 
 
-def test_list_and_count_hide_documents_of_removed_feeds_only(
+def test_list_and_count_exclude_only_the_given_feed_status(
     session: Session, make_feed: Callable[..., Feed], make_document: Callable[..., Document]
 ) -> None:
     removed = make_document(feed=make_feed(status=FeedStatus.REMOVED))
@@ -139,11 +141,16 @@ def test_list_and_count_hide_documents_of_removed_feeds_only(
     }
     repo = DocumentRepo(session)
 
-    ids = {d.id for d in repo.list_visible(feed_id=None, limit=10, offset=0)}
+    ids = {
+        d.id
+        for d in repo.list_newest(
+            feed_id=None, limit=10, offset=0, exclude_feed_status=FeedStatus.REMOVED
+        )
+    }
 
     assert ids == shown
     assert removed.id not in ids
-    assert repo.count_visible(feed_id=None) == 4
+    assert repo.count(feed_id=None, exclude_feed_status=FeedStatus.REMOVED) == 4
 
 
 def test_feed_filter_keeps_that_feeds_documents_and_hides_a_removed_feed(
@@ -156,10 +163,20 @@ def test_feed_filter_keeps_that_feeds_documents_and_hides_a_removed_feed(
     make_document(feed=gone)
     repo = DocumentRepo(session)
 
-    assert [d.id for d in repo.list_visible(feed_id=feed.id, limit=10, offset=0)] == [mine.id]
-    assert repo.count_visible(feed_id=feed.id) == 1
-    assert repo.list_visible(feed_id=gone.id, limit=10, offset=0) == []
-    assert repo.count_visible(feed_id=gone.id) == 0
+    assert [
+        d.id
+        for d in repo.list_newest(
+            feed_id=feed.id, limit=10, offset=0, exclude_feed_status=FeedStatus.REMOVED
+        )
+    ] == [mine.id]
+    assert repo.count(feed_id=feed.id, exclude_feed_status=FeedStatus.REMOVED) == 1
+    assert (
+        repo.list_newest(
+            feed_id=gone.id, limit=10, offset=0, exclude_feed_status=FeedStatus.REMOVED
+        )
+        == []
+    )
+    assert repo.count(feed_id=gone.id, exclude_feed_status=FeedStatus.REMOVED) == 0
 
 
 def test_pages_cover_the_list_without_gaps_or_repeats(
@@ -168,10 +185,21 @@ def test_pages_cover_the_list_without_gaps_or_repeats(
     for _ in range(5):
         make_document(published_at=datetime(2026, 3, 1, tzinfo=UTC))
     repo = DocumentRepo(session)
-    everything = [d.id for d in repo.list_visible(feed_id=None, limit=10, offset=0)]
+    everything = [
+        d.id
+        for d in repo.list_newest(
+            feed_id=None, limit=10, offset=0, exclude_feed_status=FeedStatus.REMOVED
+        )
+    ]
 
     pages = [
-        [d.id for d in repo.list_visible(feed_id=None, limit=2, offset=off)] for off in (0, 2, 4)
+        [
+            d.id
+            for d in repo.list_newest(
+                feed_id=None, limit=2, offset=off, exclude_feed_status=FeedStatus.REMOVED
+            )
+        ]
+        for off in (0, 2, 4)
     ]
 
     assert [i for page in pages for i in page] == everything
@@ -185,5 +213,7 @@ def test_list_leaves_body_columns_unloaded(
     session.commit()
 
     with Session(engine) as fresh:
-        (got,) = DocumentRepo(fresh).list_visible(feed_id=None, limit=10, offset=0)
+        (got,) = DocumentRepo(fresh).list_newest(
+            feed_id=None, limit=10, offset=0, exclude_feed_status=FeedStatus.REMOVED
+        )
         assert set(BODY_COLUMNS) <= inspect(got).unloaded

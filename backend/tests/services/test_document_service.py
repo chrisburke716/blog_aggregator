@@ -35,3 +35,15 @@ def test_list_returns_one_page_and_the_total_across_pages(
 
     assert len(page.items) == 2
     assert page.total == 3
+
+
+def test_list_hides_documents_of_removed_feeds(
+    session: Session, make_feed: Callable[..., Feed], make_document: Callable[..., Document]
+) -> None:
+    make_document(feed=make_feed(status=FeedStatus.REMOVED))
+    kept = make_document()
+
+    page = service(session).list_documents(feed_id=None, limit=10, offset=0)
+
+    assert page.items == [kept]
+    assert page.total == 1
