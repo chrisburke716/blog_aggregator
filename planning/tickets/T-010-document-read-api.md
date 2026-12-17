@@ -2,7 +2,7 @@
 id: T-010
 title: "Document read: repo + service + API"
 milestone: M2
-status: in-progress
+status: done
 blocked_by: []
 ---
 

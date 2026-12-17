@@ -43,7 +43,7 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | [T-016](tickets/T-016-orchestrate-skill.md) | Orchestrate skill: run a ticket through the workflow | — | done | — |
 | [T-008](tickets/T-008-db-setup.md) | DB setup: feed + document | M2 | done | — |
 | [T-009](tickets/T-009-rss-ingestion.md) | RSS → DB ingestion (single feed) | M2 | done | — |
-| [T-010](tickets/T-010-document-read-api.md) | Document read: repo + service + API | M2 | in-progress | — |
+| [T-010](tickets/T-010-document-read-api.md) | Document read: repo + service + API | M2 | done | — |
 | [T-011](tickets/T-011-fe-feed-view.md) | FE: article list + article page | M2 | todo | T-010 |
 | [T-012](tickets/T-012-feed-api.md) | Feed service + API (add/list/remove feeds) | M3 | todo | — |
 | [T-013](tickets/T-013-fe-add-feed.md) | FE: manage feeds + filter by feed | M3 | todo | T-011, T-012 |
