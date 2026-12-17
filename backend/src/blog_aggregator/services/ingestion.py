@@ -64,13 +64,25 @@ class IngestionService:
             raise FeedRemovedError(feed_id)
         return self.refresh(feed)
 
+    def refresh_all(self) -> list[RefreshResult]:
+        return self._refresh_each(self._feeds.list_active())
+
     def refresh_stale(self, max_age: timedelta) -> None:
-        for feed in self._feeds.list_stale(utcnow() - max_age):
+        self._refresh_each(self._feeds.list_stale(utcnow() - max_age))
+
+    def _refresh_each(self, feeds: list[Feed]) -> list[RefreshResult]:
+        results = []
+        for feed in feeds:
+            feed_id = feed.id
             try:
-                self.refresh(feed)
+                results.append(self.refresh(feed))
             except Exception:
                 self._session.rollback()
-                log.exception("refresh of feed %s failed", feed.id)
+                log.exception("refresh of feed %s failed", feed_id)
+                results.append(
+                    RefreshResult(feed_id, RefreshStatus.ERROR, error="unexpected error")
+                )
+        return results
 
     def refresh(self, feed: Feed) -> RefreshResult:
         with _refresh_lock:

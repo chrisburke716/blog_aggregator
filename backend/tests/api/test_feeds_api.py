@@ -64,3 +64,24 @@ def test_fetch_failure_is_502_with_the_error_recorded(
     with Session(engine) as fresh:
         stored = fresh.get(Feed, feed.id)
         assert stored is not None and stored.last_fetch_error == "HTTP 503"
+
+
+def test_refresh_all_is_200_with_a_result_per_active_feed(
+    client: TestClient, session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    good = make_feed(feed_url="https://good.example.com/feed")
+    broken = make_feed(feed_url="https://broken.example.com/feed")
+    make_feed(status=FeedStatus.PAUSED)
+    session.commit()
+    use_feed(
+        client,
+        lambda r: httpx.Response(503 if r.url.host == "broken.example.com" else 200, content=MURAT),
+    )
+
+    response = client.post("/api/feeds/refresh")
+
+    assert response.status_code == 200
+    assert response.json() == [
+        {"feed_id": good.id, "status": "ok", "new": 3, "updated": 0, "error": None},
+        {"feed_id": broken.id, "status": "error", "new": 0, "updated": 0, "error": "HTTP 503"},
+    ]

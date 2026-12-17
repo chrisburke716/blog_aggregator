@@ -13,6 +13,7 @@ from blog_aggregator.services.ingestion import (
     FeedNotFoundError,
     FeedRemovedError,
     IngestionService,
+    RefreshResult,
     RefreshStatus,
 )
 
@@ -228,3 +229,53 @@ def test_raw_html_is_stored_as_received_and_display_html_sanitized(
     doc = session.scalars(full).one()
     assert doc.content_raw_html is not None and "<script>" in doc.content_raw_html
     assert doc.content_html is not None and "<script" not in doc.content_html
+
+
+def test_refresh_all_refreshes_active_feeds_only_and_reports_each(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    broken = make_feed(feed_url="https://broken.example.com/feed")
+    good = make_feed(feed_url="https://good.example.com/feed")
+    paused = make_feed(status=FeedStatus.PAUSED)
+    removed = make_feed(status=FeedStatus.REMOVED)
+    session.commit()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "broken.example.com":
+            raise httpx.ConnectError("refused", request=request)
+        return httpx.Response(200, content=MURAT)
+
+    results = service(session, handler).refresh_all()
+
+    assert [(r.feed_id, r.status, r.new) for r in results] == [
+        (broken.id, RefreshStatus.ERROR, 0),
+        (good.id, RefreshStatus.OK, 3),
+    ]
+    assert paused.last_fetched_at is None and removed.last_fetched_at is None
+
+
+def test_refresh_all_reports_an_unexpected_failure_and_continues(
+    session: Session, make_feed: Callable[..., Feed], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first = make_feed()
+    second = make_feed()
+    session.commit()
+    svc = service(session, serve(MURAT))
+    real_refresh = svc.refresh
+
+    def refresh(feed: Feed) -> RefreshResult:
+        if feed.id == first.id:
+            raise RuntimeError("boom")
+        return real_refresh(feed)
+
+    monkeypatch.setattr(svc, "refresh", refresh)
+    results = svc.refresh_all()
+
+    assert [(r.feed_id, r.status) for r in results] == [
+        (first.id, RefreshStatus.ERROR),
+        (second.id, RefreshStatus.OK),
+    ]
+
+
+def test_refresh_all_with_no_active_feeds_returns_nothing(session: Session) -> None:
+    assert service(session, serve(MURAT)).refresh_all() == []

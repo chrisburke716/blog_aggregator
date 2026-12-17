@@ -101,3 +101,8 @@ No architecture exceptions needed (point 1 follows router → service → repo).
 **Step 1** Red: with a second Vite dev server running for the project, `stack.sh up` failed ("fe did not come
 up", `fe.log`: `vite:command-lock` ... "Pass --bypass-lock"). Added `--bypass-lock` (Vite 8 has it); `up`
 then started both servers, and `down` left the other Vite running.
+
+**Step 2** Red: 3 service tests (`refresh_all` missing) and the API test (404) failed. `refresh_all` and
+`refresh_stale` now share `_refresh_each`: an unexpected exception is rolled back, logged, and reported as that
+feed's `error` result ("unexpected error") so the others still run. `POST /api/feeds/refresh` added;
+`schema.d.ts` regenerated.
