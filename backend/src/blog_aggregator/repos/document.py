@@ -50,6 +50,8 @@ class DocumentRepo:
                 func.coalesce(Document.published_at, Document.created_at).desc(), Document.id.desc()
             )
         )
+        # shortcut: offset pages shift when new documents arrive between loads; use a keyset cursor
+        # on (sort key, id) if the UI pages while ingestion runs.
         return list(self._session.scalars(query.limit(limit).offset(offset)))
 
     def count(self, feed_id: int | None, *, exclude_feed_status: FeedStatus) -> int:

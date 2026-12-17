@@ -70,3 +70,20 @@ No architecture exceptions needed.
 **Step 3** (API). Red: 4 of 5 tests in `tests/api/test_documents_api.py` failed with 404 (no route); the unknown-id 404 test passed early, as expected. Added `api/schemas/document.py` (`DocumentSummary`, `DocumentDetail`, `DocumentPage`), `api/routers/documents.py`, `get_document_service`, router registration, and `make gen-api`. `feed_title` comes from the `feed` relationship via `AliasPath`; the repo list now uses `contains_eager(Document.feed)` on its existing join so listing a page doesn't lazy-load each feed. Added a test beyond the plan: a feedless document lists with `feed_id`/`feed_title` null.
 Deviation: architecture.md says repos hold no business rules, so the repo methods became `list_newest`/`count` with a keyword-only `exclude_feed_status`, and `DocumentService` owns "hide removed feeds" (`HIDDEN = FeedStatus.REMOVED`). Added a service test that the list hides removed feeds' documents. This is a refactor of already-green code, so there was no red run.
 **Step 4** (docs). architecture.md "API conventions" now gives the `{items, total}` page, the ordering, the removed-feed rule and the detail fields. `make check` green.
+
+## Review
+`/multi-review` (bugs, ponytail, spec; no frontend changes). No fix-before-merge findings; ponytail and spec reported none.
+
+Fixed (worth considering):
+- Offset pages shift when ingestion adds documents between loads: `# shortcut:` comment in `DocumentRepo.list_newest`, carried to T-011.
+- The detail test now asserts `feed_title` (the detail endpoint loads the feed by a different path than the list's `contains_eager`).
+- Renamed the service's `DocumentPage` to `DocumentList` so it no longer shares a name with the API schema.
+
+Dropped:
+- A future `published_at` pins a post to the top: that is the agreed order (open point 1), and the reviewer had low confidence.
+- No index on `coalesce(published_at, created_at)`: one user and a small table. Revisit if the list gets slow.
+- Detail runs 3 queries with a possible `DetachedInstanceError`: the request session is open during serialization, and 3 queries for one document is fine.
+
+### Lessons
+- The "no business rules in repos" rule only came up after step 3 and needed a refactor. Next time, when planning a repo method, ask where the filtering rule lives.
+- The bugs reviewer's naming-clash and missing-assert findings were cheap catches. The plan's test list could include "detail returns the same summary fields as the list".

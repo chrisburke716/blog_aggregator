@@ -12,7 +12,7 @@ class DocumentNotFoundError(Exception):
 
 
 @dataclass(frozen=True)
-class DocumentPage:
+class DocumentList:
     items: list[Document]
     total: int
 
@@ -21,8 +21,8 @@ class DocumentService:
     def __init__(self, repo: DocumentRepo) -> None:
         self._repo = repo
 
-    def list_documents(self, feed_id: int | None, limit: int, offset: int) -> DocumentPage:
-        return DocumentPage(
+    def list_documents(self, feed_id: int | None, limit: int, offset: int) -> DocumentList:
+        return DocumentList(
             items=self._repo.list_newest(feed_id, limit, offset, exclude_feed_status=HIDDEN),
             total=self._repo.count(feed_id, exclude_feed_status=HIDDEN),
         )

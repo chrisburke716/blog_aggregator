@@ -63,10 +63,16 @@ def test_list_rejects_out_of_range_limit(client: TestClient) -> None:
 
 
 def test_detail_returns_sanitized_content_only(
-    client: TestClient, session: Session, make_document: Callable[..., Document]
+    client: TestClient,
+    session: Session,
+    make_feed: Callable[..., Feed],
+    make_document: Callable[..., Document],
 ) -> None:
     doc = make_document(
-        content_html="<p>safe</p>", content_raw_html="<script>x</script>", content_text="safe"
+        feed=make_feed(title="Murat"),
+        content_html="<p>safe</p>",
+        content_raw_html="<script>x</script>",
+        content_text="safe",
     )
     session.commit()
 
@@ -75,6 +81,7 @@ def test_detail_returns_sanitized_content_only(
     assert response.status_code == 200
     body = response.json()
     assert body["content_html"] == "<p>safe</p>"
+    assert body["feed_title"] == "Murat"
     assert "content_raw_html" not in body
     assert "content_text" not in body
 
