@@ -29,7 +29,10 @@ failed check is reported, not fixed.
 `QA_DIR` (printed by `up`, `$TMPDIR/blog-agg-qa`) holds the DB, `api.log`, `fe.log` and `screens/`.
 `up` refuses to start if a port is busy: run `down` and retry.
 
-Seed data through the API with `curl` (there is no seed command yet). An empty DB covers the empty states.
+Seed realistic data offline with `BLOG_AGG_DATABASE_URL=sqlite:///$QA_DIR/app.db make seed-fixtures` (after `up`):
+the feeds in `backend/tests/fixtures/feeds` with their documents (full posts and stubs). Startup refresh is off
+on the QA stack, and refreshing a `fixture://` feed records a fetch error, so never expect it to fetch. An empty
+DB covers the empty states.
 
 ## 3. Run the checks
 - **API checks:** `curl -s -i` against `http://localhost:8100` (or through the proxy at :5273 when the check is

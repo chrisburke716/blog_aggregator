@@ -17,6 +17,7 @@ Single user, runs locally.
 ```sh
 make install   # backend + frontend deps
 make migrate   # create/upgrade data/app.db
+make seed      # add the murat feed (make seed-fixtures: fixture feeds offline, for /qa)
 make dev       # API on :8000 (single worker: the scheduler must not run twice)
 make dev-fe    # frontend on :5173, proxies /api to :8000
 make gen-api   # regenerate frontend/src/api/schema.d.ts after changing API schemas; commit it (CI fails if stale)

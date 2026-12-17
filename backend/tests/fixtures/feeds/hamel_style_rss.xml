@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Hand-made, shaped like hamel.dev's Quarto feed (T-003): full posts in content:encoded, and link-out
+     stubs whose link and guid are both the site URL. -->
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel>
+    <title>Hamel's Blog</title>
+    <link>https://hamel.example.com/</link>
+    <description>Notes on ML</description>
+    <item>
+      <title>Your AI product needs evals</title>
+      <dc:creator>Hamel</dc:creator>
+      <link>https://hamel.example.com/blog/posts/evals/</link>
+      <guid>https://hamel.example.com/blog/posts/evals/</guid>
+      <pubDate>Fri, 29 Mar 2024 00:00:00 GMT</pubDate>
+      <description>How to build evals.</description>
+      <content:encoded><![CDATA[<h1>Evals</h1><p>Write <b>evals</b> first.</p><script>alert(1)</script><p onclick="x()">Then iterate on the prompt.</p><pre><code>def f(): pass</code></pre>]]></content:encoded>
+    </item>
+    <item>
+      <title>A talk I gave elsewhere</title>
+      <link>https://hamel.example.com/</link>
+      <guid>https://hamel.example.com/</guid>
+      <pubDate>Mon, 03 Jun 2024 00:00:00 GMT</pubDate>
+      <description>Slides and video from a conference talk.</description>
+    </item>
+    <item>
+      <title>A guest post on another blog</title>
+      <link>https://hamel.example.com/</link>
+      <guid>https://hamel.example.com/</guid>
+      <pubDate>Tue, 04 Jun 2024 00:00:00 GMT</pubDate>
+      <description>Posted on a partner's site.</description>
+    </item>
+  </channel>
+</rss>

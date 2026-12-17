@@ -1,0 +1,230 @@
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import httpx2 as httpx
+import pytest
+from sqlalchemy import Engine, func, select
+from sqlalchemy.orm import Session
+
+from blog_aggregator.clients.feed import FeedClient
+from blog_aggregator.models import ContentStatus, Document, DocumentSource, Feed, FeedStatus
+from blog_aggregator.services.ingestion import (
+    FeedNotFoundError,
+    FeedRemovedError,
+    IngestionService,
+    RefreshStatus,
+)
+
+FEEDS = Path(__file__).parent.parent / "fixtures" / "feeds"
+MURAT = (FEEDS / "murat_atom.xml").read_bytes()
+HAMEL = (FEEDS / "hamel_style_rss.xml").read_bytes()
+
+Handler = Callable[[httpx.Request], httpx.Response]
+
+
+def serve(body: bytes, headers: dict[str, str] | None = None) -> Handler:
+    return lambda _: httpx.Response(200, content=body, headers=headers or {})
+
+
+def service(session: Session, handler: Handler) -> IngestionService:
+    return IngestionService(
+        session, FeedClient(httpx.Client(transport=httpx.MockTransport(handler)))
+    )
+
+
+def doc_count(session: Session) -> int:
+    return session.scalar(select(func.count()).select_from(Document)) or 0
+
+
+def test_first_refresh_stores_every_entry_with_content(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    feed = make_feed()
+    result = service(session, serve(MURAT)).refresh(feed)
+
+    assert (result.status, result.new, result.updated) == (RefreshStatus.OK, 3, 0)
+    docs = list(session.scalars(select(Document).order_by(Document.published_at)))
+    assert len(docs) == 3
+    assert {d.source for d in docs} == {DocumentSource.FEED}
+    assert {d.content_status for d in docs} == {ContentStatus.FULL}
+    assert all(d.content_html and d.content_text and d.word_count for d in docs)
+    assert docs[-1].title == "Best of metadata in 2026"
+
+
+def test_second_refresh_creates_no_duplicates(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    feed = make_feed()
+    svc = service(session, serve(MURAT))
+    svc.refresh(feed)
+    result = svc.refresh(feed)
+
+    assert (result.new, result.updated) == (0, 0)
+    assert doc_count(session) == 3
+
+
+def test_link_out_stubs_sharing_the_site_url_are_kept_apart_and_not_duplicated(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    feed = make_feed()
+    svc = service(session, serve(HAMEL))
+    svc.refresh(feed)
+    svc.refresh(feed)
+
+    statuses = sorted(d.content_status for d in session.scalars(select(Document)))
+    assert statuses == [ContentStatus.FULL, ContentStatus.STUB, ContentStatus.STUB]
+
+
+def test_entry_with_newer_updated_date_is_updated_in_place(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    feed = make_feed()
+    service(session, serve(MURAT)).refresh(feed)
+    edited = MURAT.replace(
+        b"2026-12-09T11:28:18.670-05:00", b"2026-12-10T09:00:00.000-05:00", 1
+    ).replace(b"Best of metadata in 2026", b"Best of metadata in 2026 (edited)", 1)
+    result = service(session, serve(edited)).refresh(feed)
+
+    assert (result.new, result.updated) == (0, 1)
+    titles = {d.title for d in session.scalars(select(Document))}
+    assert "Best of metadata in 2026 (edited)" in titles
+    assert doc_count(session) == 3
+
+
+def test_caching_headers_saved_and_304_stores_nothing(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    feed = make_feed()
+    service(session, serve(MURAT, {"ETag": '"v1"', "Last-Modified": "Thu, 17 Dec 2026"})).refresh(
+        feed
+    )
+    assert (feed.etag, feed.last_modified) == ('"v1"', "Thu, 17 Dec 2026")
+    first_fetch = feed.last_fetched_at
+
+    seen: dict[str, str | None] = {}
+
+    def not_modified(request: httpx.Request) -> httpx.Response:
+        seen["etag"] = request.headers.get("If-None-Match")
+        return httpx.Response(304)
+
+    result = service(session, not_modified).refresh(feed)
+    assert result.status is RefreshStatus.NOT_MODIFIED
+    assert seen["etag"] == '"v1"'
+    assert doc_count(session) == 3
+    assert feed.last_fetched_at is not None and first_fetch is not None
+    assert feed.last_fetched_at >= first_fetch
+    assert feed.last_fetch_status == "not_modified"
+
+
+@pytest.mark.parametrize(
+    "handler",
+    [lambda _: httpx.Response(500), serve(b"<html>not a feed</html>")],
+    ids=["fetch-error", "parse-error"],
+)
+def test_failure_is_recorded_and_committed_and_existing_documents_kept(
+    session: Session, engine: Engine, make_feed: Callable[..., Feed], handler: Handler
+) -> None:
+    feed = make_feed()
+    service(session, serve(MURAT)).refresh(feed)
+    result = service(session, handler).refresh(feed)
+
+    assert result.status is RefreshStatus.ERROR
+    assert result.error
+    with Session(engine) as fresh:
+        stored = fresh.get(Feed, feed.id)
+        assert stored is not None
+        assert stored.last_fetch_status == "error"
+        assert stored.last_fetch_error == result.error
+        assert stored.last_fetched_at is not None
+        assert fresh.scalar(select(func.count()).select_from(Document)) == 3
+
+
+def test_success_clears_previous_error(session: Session, make_feed: Callable[..., Feed]) -> None:
+    feed = make_feed(last_fetch_status="error", last_fetch_error="boom")
+    service(session, serve(MURAT)).refresh(feed)
+    assert (feed.last_fetch_status, feed.last_fetch_error) == ("ok", None)
+
+
+def test_feed_title_and_site_url_filled_only_when_empty(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    blank = make_feed()
+    named = make_feed(title="My name for it")
+    svc = service(session, serve(MURAT))
+    svc.refresh(blank)
+    svc.refresh(named)
+
+    assert (blank.title, blank.site_url) == ("Metadata", "https://muratbuffalo.blogspot.com/")
+    assert named.title == "My name for it"
+
+
+def test_refresh_by_id_rejects_unknown_and_removed_feeds(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    removed = make_feed(status=FeedStatus.REMOVED)
+    svc = service(session, serve(MURAT))
+    with pytest.raises(FeedNotFoundError):
+        svc.refresh_by_id(9999)
+    with pytest.raises(FeedRemovedError):
+        svc.refresh_by_id(removed.id)
+
+
+@pytest.mark.parametrize("status", [FeedStatus.ACTIVE, FeedStatus.PAUSED, FeedStatus.CANDIDATE])
+def test_refresh_by_id_refreshes_non_removed_feeds(
+    session: Session, make_feed: Callable[..., Feed], status: FeedStatus
+) -> None:
+    feed = make_feed(status=status)
+    assert service(session, serve(MURAT)).refresh_by_id(feed.id).new == 3
+
+
+def test_refresh_stale_skips_fresh_feeds_and_continues_past_failures(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    now = datetime.now(UTC)
+    broken = make_feed(feed_url="https://broken.example.com/feed")
+    good = make_feed(feed_url="https://good.example.com/feed")
+    fresh = make_feed(feed_url="https://fresh.example.com/feed", last_fetched_at=now)
+    session.commit()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "broken.example.com":
+            raise httpx.ConnectError("refused", request=request)
+        return httpx.Response(200, content=MURAT)
+
+    service(session, handler).refresh_stale(max_age=timedelta(minutes=60))
+
+    assert broken.last_fetch_status == "error"
+    assert good.last_fetch_status == "ok"
+    assert fresh.last_fetch_status is None
+    assert doc_count(session) == 3
+
+
+def test_refresh_uses_the_feeds_current_caching_headers(
+    session: Session, engine: Engine, make_feed: Callable[..., Feed]
+) -> None:
+    feed = make_feed(etag='"v1"')
+    session.commit()
+    with Session(engine) as other:  # e.g. a manual refresh while the startup thread holds `feed`
+        stored = other.get(Feed, feed.id)
+        assert stored is not None
+        stored.etag = '"v2"'
+        other.commit()
+    seen: dict[str, str | None] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["etag"] = request.headers.get("If-None-Match")
+        return httpx.Response(304)
+
+    service(session, handler).refresh(feed)
+    assert seen["etag"] == '"v2"'
+
+
+def test_raw_html_is_stored_as_received_and_display_html_sanitized(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    service(session, serve(HAMEL)).refresh(make_feed())
+    full = select(Document).where(Document.content_status == ContentStatus.FULL)
+    doc = session.scalars(full).one()
+    assert doc.content_raw_html is not None and "<script>" in doc.content_raw_html
+    assert doc.content_html is not None and "<script" not in doc.content_html

@@ -39,11 +39,12 @@ One `tests/` folder (outside the package) mirroring `src/blog_aggregator/`:
 ```
 backend/tests/
   conftest.py          # shared fixtures: settings, engine, session, client, data helpers
-  fixtures/            # saved sample feeds and pages (from real sources, trimmed)
-  repos/  services/  api/  ingestion/  models/
+  fixtures/feeds/      # saved sample feeds (real ones trimmed, or hand-made to a real feed's shape)
+  repos/  services/  api/  clients/  ingestion/  models/
 ```
 
-`test_health.py` stays flat as the reference slice; everything else goes in its layer's folder (started in
+`test_health.py` stays flat as the reference slice, and modules at the package root (`config.py`,
+`logging_setup.py`, `main.py`) get flat tests too; everything else goes in its layer's folder (started in
 T-008: `models/`, `migrations/`, `repos/`). The folders have no `__init__.py`, so test file names must be unique
 across folders.
 
@@ -90,7 +91,9 @@ built, and `### /qa checks` for everything else, which Claude runs. They cover w
 backend and data, and flows across pages. `/qa` (`.claude/skills/qa/`) runs the `/qa checks`: an isolated stack on :8100/:5273
 with a temp DB, `curl` for the API, a headless Playwright browser (a frontend dev dependency) for the UI, with
 screenshots and the console as evidence. Checks that need taste or real external data are marked "needs you"
-for the user. A check that keeps finding bugs should become an automated test.
+for the user. A check that keeps finding bugs should become an automated test. `make seed-fixtures` fills a DB
+offline from `tests/fixtures/feeds` (`paused` feeds with `fixture://` URLs, ingested through the real service) so QA
+has realistic data without network.
 
 ## Gate
 `make check` (lint + typecheck + tests) must pass before merge, locally and in CI. CI (`.github/workflows/check.yml`) runs it on every PR and push to
