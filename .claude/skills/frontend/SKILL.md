@@ -104,7 +104,8 @@ and [Choosing the State Structure](https://react.dev/learn/choosing-the-state-st
 Feed content is untrusted. The backend sanitizes it with nh3, and the frontend sanitizes again with DOMPurify.
 - Exactly one component renders article HTML (`ArticleContent`). It runs `DOMPurify.sanitize` and is the only
   place `dangerouslySetInnerHTML` is allowed. ESLint's `react/no-danger` is on everywhere and disabled for
-  that one file.
+  that one file. The rule only checks DOM elements (`<Box dangerouslySetInnerHTML>` slips past it), so the HTML
+  goes on a plain `<div>` inside the styled `Box`.
 - DOMPurify strips `target`, and feed HTML rarely has `rel` or `loading`. So `ArticleContent` adds them in a
   DOMPurify `afterSanitizeAttributes` hook: every `<a>` gets `target="_blank" rel="noopener noreferrer"`
   (overwriting whatever the feed had), every `<img>` gets `loading="lazy"`. Images get `max-width: 100%`

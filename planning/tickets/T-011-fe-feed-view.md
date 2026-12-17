@@ -124,3 +124,9 @@ not omit it, or TanStack Router keeps the raw `?page=abc` (the red run showed `o
 **Step 5** Red: the 4 Refresh tests failed (no button). Added `RefreshButton`: disabled "Refreshing…" while
 the request runs, then a snackbar ("3 new articles", "No new articles", "Failed: <feed>" as a warning, or
 "Refresh failed (500)" as an error) and the page goes back to 1.
+
+**Step 6** Red: all 10 article-page tests failed (empty route). Built the article page and `ArticleContent`.
+`useDocument` returns `null` on 404 so the page tells "not found" from a failure; a non-number id renders
+not-found without a request. Added the retry-after-success test too. Found that `react/no-danger` only checks
+DOM elements (`<Box dangerouslySetInnerHTML>` passed lint), so the HTML sits on a plain `div` inside the
+styled `Box`; noted in the frontend skill.

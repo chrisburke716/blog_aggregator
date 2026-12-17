@@ -19,10 +19,15 @@ export function useDocuments(params: DocumentListParams) {
   });
 }
 
+/** `data` is null when the article doesn't exist (404), so the page can tell "not found" from a failure. */
 export function useDocument(id: number) {
   return useQuery({
     queryKey: documentKeys.detail(id),
-    queryFn: async () =>
-      ensureOk(await client.GET('/api/documents/{document_id}', { params: { path: { document_id: id } } })),
+    queryFn: async () => {
+      const result = await client.GET('/api/documents/{document_id}', {
+        params: { path: { document_id: id } },
+      });
+      return result.response.status === 404 ? null : ensureOk(result);
+    },
   });
 }

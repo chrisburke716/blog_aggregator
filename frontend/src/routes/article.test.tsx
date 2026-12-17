@@ -1,0 +1,140 @@
+import { focusManager } from '@tanstack/react-query';
+import { act, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { delay, http, HttpResponse } from 'msw';
+import type { Schemas } from '../api/client';
+import { detail } from '../test/handlers';
+import { renderRoute } from '../test/render';
+import { server } from '../test/server';
+
+const serve = (doc: Partial<Schemas['DocumentDetail']>) =>
+  server.use(http.get('/api/documents/:id', () => HttpResponse.json({ ...detail, ...doc })));
+
+test('shows a skeleton while loading', async () => {
+  server.use(http.get('/api/documents/:id', () => new Promise(() => {})));
+  renderRoute('/articles/1');
+  expect(await screen.findByRole('status', { name: 'Loading article' })).toBeInTheDocument();
+});
+
+test('shows the title, feed, author, date, a link to the original and the content', async () => {
+  renderRoute('/articles/1');
+  expect(
+    await screen.findByRole('heading', { level: 1, name: 'Best of metadata in 2026' }),
+  ).toBeInTheDocument();
+  expect(screen.getByText(/Metadata · Murat · .*2026/)).toBeInTheDocument();
+  const original = screen.getByRole('link', { name: 'Open original' });
+  expect(original).toHaveAttribute('href', 'https://example.com/best-of-2026');
+  expect(original).toHaveAttribute('target', '_blank');
+  expect(original).toHaveAttribute('rel', 'noopener noreferrer');
+  expect(screen.getByRole('link', { name: 'Back to articles' })).toHaveAttribute('href', '/');
+  expect(screen.getByRole('article')).toHaveTextContent('Hello there.');
+});
+
+test('asks the API for the article in the URL', async () => {
+  const ids: string[] = [];
+  server.use(
+    http.get('/api/documents/:id', ({ params }) => {
+      ids.push(String(params.id));
+      return HttpResponse.json(detail);
+    }),
+  );
+  renderRoute('/articles/42');
+  await screen.findByRole('article');
+  expect(ids).toEqual(['42']);
+});
+
+test('strips scripts and event handlers from the content', async () => {
+  serve({
+    content_html: '<p>ok</p><script>window.x=1</script><img src="a.png" onerror="alert(1)" alt="pic">',
+  });
+  renderRoute('/articles/1');
+  const article = await screen.findByRole('article');
+  expect(article.querySelector('script')).toBeNull();
+  expect(within(article).getByRole('img', { name: 'pic' })).not.toHaveAttribute('onerror');
+});
+
+test('content links open in a new tab and images load lazily', async () => {
+  serve({
+    content_html: '<a href="https://x.example" target="_self" rel="opener">x</a><img src="a.png" alt="pic">',
+  });
+  renderRoute('/articles/1');
+  const article = await screen.findByRole('article');
+  const link = within(article).getByRole('link', { name: 'x' });
+  expect(link).toHaveAttribute('target', '_blank');
+  expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  expect(within(article).getByRole('img', { name: 'pic' })).toHaveAttribute('loading', 'lazy');
+});
+
+test('an article without stored content shows its excerpt and a link to read it on the site', async () => {
+  serve({ content_html: null, excerpt: 'Just the summary.', content_status: 'stub' });
+  renderRoute('/articles/1');
+  expect(await screen.findByText('Just the summary.')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Read the full article on the site' })).toHaveAttribute(
+    'href',
+    'https://example.com/best-of-2026',
+  );
+});
+
+test('an untitled article is headed Untitled', async () => {
+  serve({ title: null });
+  renderRoute('/articles/1');
+  expect(await screen.findByRole('heading', { level: 1, name: 'Untitled' })).toBeInTheDocument();
+});
+
+test('a missing article says so and links back', async () => {
+  server.use(
+    http.get('/api/documents/:id', () =>
+      HttpResponse.json({ detail: 'Document not found' }, { status: 404 }),
+    ),
+  );
+  renderRoute('/articles/999');
+  expect(await screen.findByRole('heading', { level: 1, name: 'Article not found' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Back to articles' })).toHaveAttribute('href', '/');
+});
+
+test('a non-number id is not found without asking the API', async () => {
+  // The default handler would answer; the test fails on any request it doesn't expect.
+  server.use(http.get('/api/documents/:id', () => HttpResponse.error()));
+  renderRoute('/articles/abc');
+  expect(await screen.findByRole('heading', { level: 1, name: 'Article not found' })).toBeInTheDocument();
+});
+
+test('a load error shows an alert, and Retry loads it again', async () => {
+  server.use(http.get('/api/documents/:id', () => new HttpResponse(null, { status: 500 })));
+  renderRoute('/articles/1');
+  expect(await screen.findByText(/Couldn't load the article \(500\)/)).toBeInTheDocument();
+
+  server.use(
+    http.get('/api/documents/:id', async () => {
+      await delay(50);
+      return HttpResponse.json(detail);
+    }),
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(await screen.findByRole('status', { name: 'Loading article' })).toBeInTheDocument();
+  expect(await screen.findByRole('article')).toBeInTheDocument();
+});
+
+test('a refetch failing after a success keeps the error and shows Retrying… while it retries', async () => {
+  renderRoute('/articles/1');
+  await screen.findByRole('article');
+
+  server.use(http.get('/api/documents/:id', () => new HttpResponse(null, { status: 503 })));
+  // Switching back to the tab refetches a stale query.
+  act(() => {
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+  });
+  expect(await screen.findByText(/Couldn't load the article \(503\)/)).toBeInTheDocument();
+
+  server.use(
+    http.get('/api/documents/:id', async () => {
+      await delay(50);
+      return HttpResponse.json(detail);
+    }),
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(await screen.findByRole('button', { name: 'Retrying…' })).toBeDisabled();
+  expect(await screen.findByRole('article')).toBeInTheDocument();
+  focusManager.setFocused(undefined);
+});
