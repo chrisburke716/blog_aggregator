@@ -136,3 +136,8 @@ failing feed discarded them; the rollback was removed (fetch and parse errors ha
 test commits its feeds like real use. `FeedRepo.list_stale` added. The service builds its repos from the
 session it is given. A module-level lock serializes refreshes. An entry is updated in place only when its
 `updated` date changes; RSS stubs without one are never rewritten.
+**Step 5** (API + startup refresh). Red: the refresh tests got 404 (no route) and the startup test failed
+on the missing `startup_refresh` thread. The unknown-feed 404 and "disabled makes no fetch" tests passed
+early by design (guards). Green after one fix: the `client` fixture now depends on `engine`, so every API
+test has a schema. `create_app` takes an optional `FeedClient` (tests inject a mock transport); one client per
+app, closed on shutdown. Setting `BLOG_AGG_REFRESH_ON_STARTUP` (default true, false in tests). `make gen-api`.

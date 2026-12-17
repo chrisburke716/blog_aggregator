@@ -16,7 +16,11 @@ from blog_aggregator.models import Base, ContentStatus, Document, DocumentSource
 
 @pytest.fixture
 def settings(tmp_path: Path) -> Settings:
-    return Settings(database_url=f"sqlite:///{tmp_path / 'test.db'}", log_dir=tmp_path / "logs")
+    return Settings(
+        database_url=f"sqlite:///{tmp_path / 'test.db'}",
+        log_dir=tmp_path / "logs",
+        refresh_on_startup=False,
+    )
 
 
 @pytest.fixture
@@ -34,7 +38,7 @@ def session(engine: Engine) -> Iterator[Session]:
 
 
 @pytest.fixture
-def client(settings: Settings) -> Iterator[TestClient]:
+def client(settings: Settings, engine: Engine) -> Iterator[TestClient]:
     with TestClient(create_app(settings)) as client:
         yield client
 

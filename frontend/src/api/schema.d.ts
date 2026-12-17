@@ -21,16 +21,68 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/feeds/{feed_id}/refresh': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Refresh Feed */
+    post: operations['refresh_feed_api_feeds__feed_id__refresh_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /** HTTPValidationError */
+    HTTPValidationError: {
+      /** Detail */
+      detail?: components['schemas']['ValidationError'][];
+    };
     /** HealthResponse */
     HealthResponse: {
       /** Ok */
       ok: boolean;
       /** Database */
       database: boolean;
+    };
+    /** RefreshResponse */
+    RefreshResponse: {
+      /** Feed Id */
+      feed_id: number;
+      status: components['schemas']['RefreshStatus'];
+      /** New */
+      new: number;
+      /** Updated */
+      updated: number;
+      /** Error */
+      error: string | null;
+    };
+    /**
+     * RefreshStatus
+     * @enum {string}
+     */
+    RefreshStatus: 'ok' | 'not_modified' | 'error';
+    /** ValidationError */
+    ValidationError: {
+      /** Location */
+      loc: (string | number)[];
+      /** Message */
+      msg: string;
+      /** Error Type */
+      type: string;
+      /** Input */
+      input?: unknown;
+      /** Context */
+      ctx?: Record<string, never>;
     };
   };
   responses: never;
@@ -66,6 +118,60 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['HealthResponse'];
+        };
+      };
+    };
+  };
+  refresh_feed_api_feeds__feed_id__refresh_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        feed_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RefreshResponse'];
+        };
+      };
+      /** @description No such feed */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Feed was removed */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+      /** @description Fetching or parsing the feed failed */
+      502: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RefreshResponse'];
         };
       };
     };

@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from enum import StrEnum
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
 from blog_aggregator.clients.feed import FeedClient, FeedFetchError
 from blog_aggregator.ingestion.adapters.generic import parse
@@ -17,6 +17,9 @@ from blog_aggregator.repos.document import DocumentRepo
 from blog_aggregator.repos.feed import FeedRepo
 
 log = logging.getLogger(__name__)
+
+# shortcut: fixed staleness for the startup refresh, replace with the M3 scheduler interval.
+STALE_AFTER = timedelta(minutes=60)
 
 # Startup and manual refreshes of the same feed would race on the (feed_id, dedupe_key) insert.
 _refresh_lock = threading.Lock()
@@ -125,3 +128,12 @@ def _fill(document: Document, entry: EntryData) -> None:
     document.content_status = content.status
     document.word_count = content.word_count
     document.fetched_at = utcnow()
+
+
+def refresh_stale_feeds(session_factory: sessionmaker[Session], client: FeedClient) -> None:
+    """Entry point for a background thread: refreshes stale active feeds in its own session."""
+    try:
+        with session_factory() as session:
+            IngestionService(session, client).refresh_stale(STALE_AFTER)
+    except Exception:
+        log.exception("startup refresh failed")

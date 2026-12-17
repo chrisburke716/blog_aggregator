@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     database_url: str = f"sqlite:///{REPO_ROOT / 'data' / 'app.db'}"
     log_level: str = "INFO"
     log_dir: Path = REPO_ROOT / "data" / "logs"
+    refresh_on_startup: bool = True
 
 
 @lru_cache

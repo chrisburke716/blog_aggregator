@@ -6,9 +6,11 @@ from typing import Annotated
 from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
+from blog_aggregator.clients.feed import FeedClient
 from blog_aggregator.db import session_scope
 from blog_aggregator.repos.health import HealthRepo
 from blog_aggregator.services.health import HealthService
+from blog_aggregator.services.ingestion import IngestionService
 
 
 def get_session(request: Request) -> Iterator[Session]:
@@ -23,3 +25,17 @@ def get_health_service(session: SessionDep) -> HealthService:
 
 
 HealthServiceDep = Annotated[HealthService, Depends(get_health_service)]
+
+
+def get_feed_client(request: Request) -> FeedClient:
+    return request.app.state.feed_client
+
+
+FeedClientDep = Annotated[FeedClient, Depends(get_feed_client)]
+
+
+def get_ingestion_service(session: SessionDep, client: FeedClientDep) -> IngestionService:
+    return IngestionService(session, client)
+
+
+IngestionServiceDep = Annotated[IngestionService, Depends(get_ingestion_service)]
