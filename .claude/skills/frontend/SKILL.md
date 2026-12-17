@@ -65,6 +65,9 @@ Tests sit next to the code: `ArticleList.tsx` + `ArticleList.test.tsx`.
 - Every view that fetches renders all four states: **loading** (MUI `Skeleton` shaped like the content),
   **error** (an `Alert` with a retry button calling `refetch`), **empty** (a sentence saying what to do next),
   and **data**. Write them as early returns at the top of the component, and test all four.
+- Mutations report their outcome too, including the empty one ("nothing to refresh"), not only success
+  and failure. A Snackbar or Dialog keeps its content in state separate from `open`, or it goes blank while
+  it fades out; test that it still shows its text right after closing.
 - Retry has two paths. A query that has never had data goes back to `isPending` (with `error` cleared) when
   it refetches, so the loading state shows again. A query that had data and then failed stays in `error`
   while it refetches, so the error view needs its own busy state (`disabled={isFetching}`). Test both.
