@@ -92,9 +92,9 @@ Dropped:
 API only; no UI changes.
 
 ### Walkthrough
-- [ ] With `make dev` running and the murat feed seeded and refreshed (`curl -X POST localhost:8000/api/feeds/1/refresh`), open `http://localhost:8000/docs` and run `GET /api/documents`. Expected: `{items, total}` with the newest post first, each item showing `feed_title`, `title`, `published_at`, `excerpt` and no content fields.
-- [ ] Copy an `id` and run `GET /api/documents/{id}`. Expected: the same fields plus `content_html`, the post's readable HTML.
-- [ ] Run `GET /api/documents?limit=2&offset=2`. Expected: the 3rd and 4th items of the full list, and the same `total`.
+- [x] With `make dev` running and the murat feed seeded and refreshed (`curl -X POST localhost:8000/api/feeds/1/refresh`), open `http://localhost:8000/docs` and run `GET /api/documents`. Expected: `{items, total}` with the newest post first, each item showing `feed_title`, `title`, `published_at`, `excerpt` and no content fields.
+- [x] Copy an `id` and run `GET /api/documents/{id}`. Expected: the same fields plus `content_html`, the post's readable HTML.
+- [x] Run `GET /api/documents?limit=2&offset=2`. Expected: the 3rd and 4th items of the full list, and the same `total`.
 
 ### /qa checks
 /qa run 2026-12-17 at 70a37be:
