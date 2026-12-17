@@ -1,0 +1,42 @@
+from blog_aggregator.ingestion.content import process
+from blog_aggregator.ingestion.types import EntryData
+from blog_aggregator.models import ContentStatus
+
+HTML = (
+    "<h1>Evals</h1><p>Write <b>evals</b> first.</p><script>alert(1)</script>"
+    '<p onclick="x()">Then iterate.</p>'
+)
+
+
+def _entry(**overrides: object) -> EntryData:
+    fields: dict[str, object] = {"guid": "g", "url": "https://x.example.com/p", **overrides}
+    return EntryData(**fields)  # type: ignore[arg-type]
+
+
+def test_full_content_is_sanitized_kept_raw_and_marked_full() -> None:
+    result = process(_entry(content_html=HTML))
+    assert result.status is ContentStatus.FULL
+    assert result.raw_html == HTML
+    assert result.html is not None
+    assert "<script" not in result.html and "onclick" not in result.html
+    assert "<b>evals</b>" in result.html
+
+
+def test_plain_text_and_word_count_from_content() -> None:
+    result = process(_entry(content_html=HTML))
+    assert result.text == "Evals\nWrite evals first.\nThen iterate."
+    assert result.word_count == 6
+
+
+def test_summary_only_entry_is_a_stub_with_summary_as_excerpt() -> None:
+    result = process(_entry(summary_html="Slides from a <i>talk</i>."))
+    assert result.status is ContentStatus.STUB
+    assert result.excerpt == "Slides from a talk."
+    assert result.html is None and result.text is None
+
+
+def test_excerpt_is_short_plain_text_for_full_posts() -> None:
+    result = process(_entry(content_html=HTML, summary_html="<p>" + "word " * 200 + "</p>"))
+    assert result.excerpt is not None
+    assert len(result.excerpt) <= 300
+    assert "<" not in result.excerpt

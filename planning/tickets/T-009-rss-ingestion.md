@@ -123,3 +123,10 @@ dependencies, `feedparser` and `nh3` added.
 **Step 2** (feed client). Red: with `fetch` raising `NotImplementedError`, all 6 tests failed on it. Green.
 `FetchResult.not_modified` is `content is None`; a 304 keeps the caching headers sent. `default_http_client()`
 sets timeout, redirects and a generic User-Agent; one `FeedClient` lives for the app's lifetime (step 5).
+**Step 3** (adapter, dedupe, content). Fixtures: `tests/fixtures/feeds/murat_atom.xml` (real, 3 entries,
+fetched 2026-12-17) and a hand-made `hamel_style_rss.xml` (one full post, two site-URL stubs). Red: with
+`NotImplementedError` stubs, all 12 tests failed on it. Green. Deviations: an entry with neither link nor id
+is skipped; `bozo` only fails the parse when there are no entries (real feeds carry small XML errors); excerpt
+is the summary as plain text, capped at 300 chars, falling back to the start of the body (feedparser copies
+Atom content into `summary`). `source_updated_at` reads `updated_parsed` without feedparser's deprecated alias
+to `published_parsed`.

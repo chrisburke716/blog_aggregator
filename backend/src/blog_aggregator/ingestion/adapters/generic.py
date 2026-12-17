@@ -1,0 +1,39 @@
+import time
+from datetime import UTC, datetime
+from typing import Any
+
+import feedparser
+
+from blog_aggregator.ingestion.types import EntryData, FeedData, FeedParseError
+
+
+def parse(content: bytes) -> FeedData:
+    parsed = feedparser.parse(content)
+    # bozo alone isn't fatal: real feeds often have small XML errors and still parse fine.
+    if not parsed.entries and (parsed.bozo or not parsed.version):
+        raise FeedParseError(str(parsed.get("bozo_exception") or "not a feed"))
+    return FeedData(
+        title=parsed.feed.get("title"),
+        site_url=parsed.feed.get("link"),
+        entries=[_entry(e) for e in parsed.entries if e.get("link") or e.get("id")],
+    )
+
+
+def _entry(e: Any) -> EntryData:
+    content = e.get("content")
+    return EntryData(
+        guid=e.get("id"),
+        url=e.get("link") or e.get("id"),
+        title=e.get("title"),
+        author=e.get("author"),
+        published_at=_utc(e.get("published_parsed")),
+        # dict.get skips feedparser's deprecated updated->published alias.
+        source_updated_at=_utc(dict.get(e, "updated_parsed")),
+        summary_html=e.get("summary"),
+        content_html=content[0].value if content else None,
+    )
+
+
+def _utc(value: time.struct_time | None) -> datetime | None:
+    # feedparser normalizes *_parsed to UTC.
+    return datetime(*value[:6], tzinfo=UTC) if value else None
