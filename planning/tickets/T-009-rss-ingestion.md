@@ -219,7 +219,7 @@ Backend only: no UI yet (T-011 shows the articles). Checks run against the API a
 /qa run 2026-12-17 at 44a5d2a (API only: the QA frontend couldn't start because the user's Vite on :5173 holds
 Vite's per-project lock; T-009 has no UI checks):
 - [x] QA stack starts with startup refresh off: `api.log` shows no `HTTP Request` lines after `up`. (QA: 0 `HTTP Request` lines in `api.log` after start; health 200)
-- [ ] `make seed-fixtures` into the QA DB: 2 feeds, both `paused`, `last_fetch_status=ok`; 6 documents (3 full
+- [x] `make seed-fixtures` into the QA DB: 2 feeds, both `paused`, `last_fetch_status=ok`; 6 documents (3 full
   murat, 1 full + 2 stub hamel-style); running it again adds nothing. (QA: ran twice; feeds 1, 2 `paused|ok`;
   documents feed 1: 1 full + 2 stub, feed 2: 3 full; total 6)
 - [ ] Fixture documents: hamel full post has no `<script>`/`onclick` in `content_html`, raw HTML kept in
@@ -231,7 +231,7 @@ Vite's per-project lock; T-009 has no UI checks):
   `"error":"UnsupportedProtocol: Request URL has an unsupported protocol 'fixture://'."`; row `error|` same text; 3 docs kept)
 - [x] `POST /api/feeds/9999/refresh`: 404 `{"detail":"Feed not found"}`. (QA: `404` `{"detail":"Feed not found"}`)
 - [x] A feed set to `removed` in the DB: refresh returns 409 `{"detail":"Feed was removed"}`. (QA: `409` `{"detail":"Feed was removed"}`)
-- [ ] A feed with a malformed URL (`http://exa%00mple.com/` stored raw with a NUL, or a 70-char host label):
+- [x] A feed with a malformed URL (`http://exa%00mple.com/` stored raw with a NUL, or a 70-char host label):
   refresh returns 502, not 500. (QA: both `502`, errors `InvalidURL: ... '\x00' at position 10` and
   `UnicodeEncodeError: ... label too long`)
 - [x] `/openapi.json` lists the refresh endpoint with the `RefreshResponse` schema. (QA: responses 200, 404, 409,
