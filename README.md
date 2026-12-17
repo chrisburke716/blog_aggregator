@@ -13,6 +13,7 @@ Requires [uv](https://docs.astral.sh/uv/) (it provides Python 3.14) and Node 20.
 ```sh
 make install     # install backend and frontend dependencies
 make migrate     # create/upgrade the SQLite DB (data/app.db)
+make seed        # add the murat feed; make dev ingests it on startup (or POST /api/feeds/1/refresh)
 make dev         # API at http://localhost:8000 (docs at /docs)
 make dev-fe      # frontend at http://localhost:5173 (run alongside make dev)
 make gen-api     # regenerate frontend API types after changing backend schemas

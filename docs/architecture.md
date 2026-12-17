@@ -23,7 +23,7 @@ Rules:
 - Dependencies point one way: api → services → repos/clients. Nothing imports "upward".
 - Repos and services return ORM objects. API schemas use `from_attributes` to serialize them. We'll add separate
   domain objects only if the ORM objects start leaking problems.
-- **Sync everywhere** (sync SQLAlchemy, `def` endpoints, sync httpx). Single user plus SQLite means async buys
+- **Sync everywhere** (sync SQLAlchemy, `def` endpoints, sync httpx2). Single user plus SQLite means async buys
   little. Parallel feed fetching and LLM calls use a thread pool.
 - Session per request via a FastAPI dependency. Background jobs open their own session.
 
@@ -178,6 +178,13 @@ scheduler tick / POST /feeds/{id}/refresh / app startup (if stale)
   `last_fetched_at` is older than the interval. While the laptop is off nothing runs. The catch-up covers it,
   unless a feed only keeps a short window (hamel: 20 items) and we stay offline long enough to miss posts.
   Acceptable.
+- **Now (T-009, until M3):** `POST /api/feeds/{id}/refresh` (409 for `removed` feeds, 502 when the fetch or
+  parse fails, with the error stored on the feed) and the startup catch-up: a daemon thread with its own session
+  refreshes active feeds not fetched in the last 60 min (`BLOG_AGG_REFRESH_ON_STARTUP`, off in tests and on the
+  QA stack). A process-wide lock serializes refreshes. Stubs stay `stub`; extraction and Blogger backfill are
+  T-017. Feeds come from `make seed` (the murat feed) until T-012's feeds API.
+- **HTTP:** one `FeedClient` over `httpx2` per app (also Starlette's TestClient dependency, so one HTTP
+  library), with conditional GET (ETag / Last-Modified).
 
 ## Prompt versioning (M4+)
 Prompts live as files in git, so git remains the source of truth for editing and history. Git alone can't say
@@ -199,7 +206,8 @@ which *database row* came from which prompt, though. So:
 
 ## Logging
 - stdlib `logging`, configured once at startup: stdout plus a rotating file at `data/logs/app.log` (a few files
-  of ~5 MB). `BLOG_AGG_LOG_LEVEL` sets the level. Implemented in T-009.
+  of ~5 MB). `BLOG_AGG_LOG_LEVEL` sets the level, `BLOG_AGG_LOG_DIR` the folder. `configure_logging` swaps only
+  its own handlers, so pytest's and uvicorn's survive.
 - Logs are for debugging (tracebacks, HTTP details). Anything worth querying or showing in the UI goes in the
   DB instead: feed fetch status/errors on `feed`, model and prompt on rating/analysis rows.
 

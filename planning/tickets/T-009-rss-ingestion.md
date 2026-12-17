@@ -148,3 +148,11 @@ are ingested through the real `IngestionService` with an httpx `MockTransport` t
 `backend/tests/fixtures/feeds`; the app's real client fails on those URLs, so a later refresh of a fixture feed
 records an error instead of fetching. Tried by hand on a scratch DB: 2 fixture feeds `ok`, 6 documents (1 full
 + 2 stubs, 3 full); `make seed` then added the murat feed once.
+**Step 7** (verification). `make check` green (64 backend tests). Live run on a scratch DB against the real
+murat feed (port 8123, startup refresh off): first refresh `ok, 25 new`; the second got a 304
+(`not_modified`, nothing stored); unknown id 404. Then cleared etag/last_modified, aged `last_fetched_at` and
+restarted with startup refresh on: the background thread did a full 200 fetch, `ok, 0 new, 0 updated`, 25
+documents still, so dedupe and "unchanged entries untouched" hold on real data. Log lines appeared in stdout
+and in `app.log` under `BLOG_AGG_LOG_DIR`. Docs: architecture.md (httpx2, refresh endpoint and startup
+catch-up, logging), testing.md and the `/qa` skill (seed-fixtures; the QA stack turns startup refresh off and
+logs to `QA_DIR`), README and CLAUDE.md commands.
