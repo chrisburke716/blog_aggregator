@@ -47,6 +47,7 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | [T-011](tickets/T-011-fe-feed-view.md) | FE: article list + article page | M2 | todo | T-010 |
 | [T-012](tickets/T-012-feed-api.md) | Feed service + API (add/list/remove feeds) | M3 | todo | T-009 |
 | [T-013](tickets/T-013-fe-add-feed.md) | FE: manage feeds + filter by feed | M3 | todo | T-011, T-012 |
+| [T-017](tickets/T-017-second-feed-quirks.md) | Second feed: hamel stubs extraction + Blogger backfill | M3 | todo | T-009 |
 
 M4+ tickets will be written once M2 is done — the POC is expected to sharpen several product questions.
 
@@ -63,7 +64,7 @@ M4+ tickets will be written once M2 is done — the POC is expected to sharpen s
 | Q-05 | Which score dimensions, on what scale? (sensationalism, sales-pitch, relevance, …) | M5 | 1–5 per dimension, stored flexibly so dims can be added. Evals on the ratings stay binary. |
 | Q-06 | Do I need "mark irrelevant"? Separate projects/topics? | M8 | Undecided — may fold into Q-04 |
 | Q-07 | Page structure: landing page? Separate feed vs suggestions pages, or one page with a "boost suggestions" view? Per-feed detail page? | FE beyond POC | POC: single aggregated article list with feed filter. |
-| Q-08 | When does ingestion happen? On refresh, on schedule? What if the app/laptop is off? | T-009 (partial), M3 | POC: manual "refresh" endpoint + refresh-on-startup. Scheduling later. |
+| Q-08 | ~~When does ingestion happen? On refresh, on schedule? What if the app/laptop is off?~~ **Resolved for the POC (T-009):** as leaned | T-009 (partial), M3 | POC: manual "refresh" endpoint + refresh-on-startup. Scheduling later. |
 | Q-09 | Mobile access: export/sync library to an existing tool (Readwise, Instapaper, OPML/RSS-out)? | Post-M8 | Defer |
 | Q-10 | Web search: what sources? Cost controls given lower precision? | M10 | Defer |
 | Q-11 | Feed author profiles — worth building? | Post-M5 | Defer |
@@ -90,6 +91,8 @@ M4+ tickets will be written once M2 is done — the POC is expected to sharpen s
 
 | Date | ID | Decision | Notes |
 |------|----|----------|-------|
+| 2026-12-17 | Q-08 | POC ingestion runs on manual refresh (`POST /api/feeds/{id}/refresh`) and on startup for stale feeds; scheduling in M3 | [T-009](tickets/T-009-rss-ingestion.md) |
+| 2026-12-17 | T-009 | Refresh refuses `removed` feeds (409), allows `active`/`paused`/`candidate`. Feeds are seeded with `make seed` until T-012. Stub extraction and Blogger backfill deferred to T-017 | [T-009](tickets/T-009-rss-ingestion.md) |
 | 2026-12-16 | T-016 | `/orchestrate` runs a ticket from its detected stage to the next gate (plan, QA, merge): unattended between plan and QA with an early stop on new open points; fixes review findings rated "Fix before merge" and "Worth considering"; stage detection as a prose table plus a `status` mode; first real run is T-009 | [T-016](tickets/T-016-orchestrate-skill.md) |
 | 2026-12-16 | Workflow | Comment standard: comments only for what code can't show (why, outside constraints, guards on deliberate choices); no restating, narrating or history; docstrings only where the contract isn't obvious. Spec reviewer flags missing guard comments | CLAUDE.md "Code comments", `.claude/skills/multi-review/` |
 | 2026-12-16 | D-01, D-08 | Implemented in T-008 as leaned: SQLite with JSON columns; documents store raw HTML, sanitized HTML and plain text (bodies deferred) | [architecture.md](../docs/architecture.md#data-model-v0) |

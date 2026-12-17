@@ -98,13 +98,18 @@ the dedupe fallback chain; Blogger pagination backfill, sitemap and stub extract
    to exercise it; (b) mark stubs `stub`, defer extraction (hamel's real-URL stubs) and Blogger pagination
    backfill to a new ticket T-017 "Second feed: hamel quirks + backfill". **Recommend (b):** ships the
    single-feed POC without speculative code; T-017 gets real fixtures to test against.
+   *Settled 2026-12-17: (b).* Stubs are stored as `stub`; extraction and Blogger backfill are in T-017.
 2. **Refresh endpoint on non-active feeds.** `POST /api/feeds/{id}/refresh` on a `paused` or `removed` feed:
    (a) allow any; (b) 409 for `removed`, allow `paused`/`candidate` (a manual refresh is an explicit ask);
    (c) only `active`. **Recommend (b):** removed is a delete in the user's eyes; paused only stops polling.
 3. **How the murat feed gets into the DB** before T-012's feeds API: (a) `make seed` command (step 6);
    (b) a data migration; (c) a `BLOG_AGG_SEED_FEEDS` setting read at startup. **Recommend (a):** explicit,
    idempotent, doesn't bake data into schema history; T-012 replaces it for real use.
+   *Settled 2026-12-17: (a)* `make seed`.
 4. **Blocker Q-08 (partial):** take the current lean (manual refresh + refresh-on-startup, scheduling in M3)
    and mark Q-08 resolved for the POC. **Recommend:** yes, take the lean.
+   *Settled 2026-12-17: take the lean;* Q-08 resolved for the POC, scheduling stays with M3.
 
 No architecture exceptions needed.
+
+*Go-ahead 2026-12-17*
