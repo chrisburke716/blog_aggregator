@@ -124,3 +124,9 @@ feed" test needs `/feeds/$feedId` to exist. To check the tests, they were run ag
 build (no `feed_id`, no fetch-error alert, no not-followed state, first-page link to `/`): 6 of 8 failed, the two
 loading/error-state tests aside. The feed is looked up in the followed-feeds list, so an unknown, removed or
 malformed id all show "You don't follow this feed".
+
+**Step 4** Add feed. Red: `AddFeedButton.test.tsx` (6) failed with no "Add feed" button. Green with
+`features/feeds/AddFeedButton.tsx` at the top of the sidebar: a dialog whose form unmounts on close (so reopening
+starts empty), and a snackbar ("Following X" / "Already following X") that lives in the sidebar, so it survives
+the navigation to the feed's page. Added beyond the plan: Add is disabled while the field is empty, and a test that
+reopening starts empty. No `autoFocus` on the field: `jsx-a11y/no-autofocus` forbids it (MUI focuses the dialog).
