@@ -21,11 +21,14 @@ def test_resolves_relative_href_against_page_url() -> None:
 
 
 def test_ignores_other_rels_and_non_feed_types() -> None:
-    assert links(
-        '<link rel="stylesheet" type="text/css" href="/style.css">'
-        '<link rel="alternate" type="text/html" hreflang="fr" href="/fr/">'
-        '<link rel="icon" type="application/rss+xml" href="/odd.xml">'
-    ) == []
+    assert (
+        links(
+            '<link rel="stylesheet" type="text/css" href="/style.css">'
+            '<link rel="alternate" type="text/html" hreflang="fr" href="/fr/">'
+            '<link rel="icon" type="application/rss+xml" href="/odd.xml">'
+        )
+        == []
+    )
 
 
 def test_matches_rel_and_type_case_insensitively() -> None:
