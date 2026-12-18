@@ -176,15 +176,15 @@ Setup: `make dev` and `make dev-fe` on your own `data/app.db` (the murat feed se
 open http://localhost:5173.
 
 ### Walkthrough
-- [ ] Open http://localhost:5173: "Articles" heading with a Refresh button, then the murat posts newest
+- [x] Open http://localhost:5173: "Articles" heading with a Refresh button, then the murat posts newest
   first, each with title, "Metadata · <date>" and a short excerpt.
-- [ ] Click Refresh: the button reads "Refreshing…" and is disabled, then a message at the bottom left says
+- [x] Click Refresh: the button reads "Refreshing…" and is disabled, then a message at the bottom left says
   "No new articles" (or "N new articles") and disappears after a few seconds.
-- [ ] Click an article title: its page shows the title, "Metadata · Murat · <date>", "Open original" and the
+- [x] Click an article title: its page shows the title, "Metadata · Murat · <date>", "Open original" and the
   full post with images and headings. Nothing spills sideways.
-- [ ] Click "Open original": the post opens on the blog in a new tab. A link inside the post also opens in a
+- [x] Click "Open original": the post opens on the blog in a new tab. A link inside the post also opens in a
   new tab.
-- [ ] Click "Back to articles": you're back on the list.
+- [x] Click "Back to articles": you're back on the list.
 
 ### /qa checks
 /qa run 2026-12-17 at 9bb8172:
@@ -203,8 +203,10 @@ open http://localhost:5173.
   the list. Same on an article page. (QA: "Couldn't load articles (502)" and "Couldn't load the article (502)"; Retry after start-api loaded both. Console shows the expected browser "Failed to load resource" 502/404 lines from these checks only)
 - [x] Refresh with the API stopped: an error message "Refresh failed (…)"; the list stays and the button is
   enabled again. (QA: "Refresh failed (502)", list kept, Refresh enabled)
-- [ ] Keyboard: Tab reaches Refresh, the article links and the page numbers with a visible focus outline. (needs you: all reachable by Tab; article links get a 1px focus outline, but Refresh and the page numbers use MUI's focus fill instead of an outline, and a focused page number looks much like the selected one. Judge whether that is visible enough; /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T//blog-agg-qa/screens/10-focus-refresh.png, /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T//blog-agg-qa/screens/10-focus-page.png)
-- [ ] Real feed refresh reporting new articles and a failed feed by name (needs a live feed; the QA stack has
+- [x] Keyboard: Tab reaches Refresh, the article links and the page numbers with a visible focus outline. (needs you: all reachable by Tab; article links get a 1px focus outline, but Refresh and the page numbers use MUI's focus fill instead of an outline, and a focused page number looks much like the selected one. Judge whether that is visible enough; /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T//blog-agg-qa/screens/10-focus-refresh.png, /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T//blog-agg-qa/screens/10-focus-page.png)
+- [x] Real feed refresh reporting new articles and a failed feed by name (needs a live feed; the QA stack has
   only paused fixtures). (needs you: the QA stack has only paused fixture feeds, so nothing is fetched. Tests cover the "N new articles" and "Failed: <feed>" messages)
 
 Explainer: ~/explainers/2026-12-17-T-011-article-list-and-page.html at a604d1e
+
+Walkthrough and needs-you checks (keyboard focus, live refresh) confirmed by the user 2026-12-17 ("looks good").
