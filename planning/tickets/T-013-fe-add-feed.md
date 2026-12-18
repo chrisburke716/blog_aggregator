@@ -191,16 +191,17 @@ Run with `make dev` + `make dev-fe` on your real DB (murat + hamel), or `make se
       feed is gone from the sidebar and its articles from the list.
 
 ### /qa checks
-- [ ] Adding a URL you already follow opens its page with "Already following <title>".
-- [ ] Adding `https://example.com` (no feed) shows "No feed found…" in the dialog; the URL stays; the dialog stays open.
-- [ ] Adding `example.com` (no scheme) shows "Enter an http(s) URL" in the dialog, not a browser popup.
-- [ ] Cancel on the add dialog closes it; reopening shows an empty field and no old error.
-- [ ] Cancel on the remove dialog keeps the feed and stays on its page.
-- [ ] `/feeds/99999` and `/feeds/abc` show "You don't follow this feed" with a link back to All feeds.
-- [ ] A feed with more than 25 articles pages with `?page=2`, the feed stays selected, and the sidebar keeps
-      "All feeds" un-highlighted.
-- [ ] A paused feed (fixture feeds are paused) shows "paused" under its name in the sidebar.
-- [ ] Layout: the sidebar sits left of the list at desktop width, long feed titles truncate in the sidebar
-      and wrap in the page heading; the article page is still the narrower reading width.
-- [ ] No console errors or warnings while doing the above.
-- [ ] `curl -s localhost:8100/api/feeds` after a remove no longer lists the feed (API agrees with the UI).
+/qa run 2026-12-18 at 6908e14:
+- [x] Adding a URL you already follow opens its page with "Already following <title>". (QA: POST mocked to 200 with feed 2, since re-adding needs a real http feed; landed on `/feeds/2`, snackbar "Already following Metadata")
+- [x] Adding `https://example.com` (no feed) shows "No feed found…" in the dialog; the URL stays; the dialog stays open. (QA: POST mocked to the API's 422 to stay offline; error in dialog, field kept `https://example.com`)
+- [x] Adding `example.com` (no scheme) shows "Enter an http(s) URL" in the dialog, not a browser popup. (QA: real API 422, message shown in the dialog)
+- [x] Cancel on the add dialog closes it; reopening shows an empty field and no old error. (QA: field "", 0 old errors)
+- [x] Cancel on the remove dialog keeps the feed and stays on its page. (QA: dialog "Stop following Hamel's Blog?", after Cancel still on `/feeds/1`, feed in sidebar)
+- [x] `/feeds/99999` and `/feeds/abc` show "You don't follow this feed" with a link back to All feeds. (QA: both, link href `/`)
+- [x] A feed with more than 25 articles pages with `?page=2`, the feed stays selected, and the sidebar keeps
+      "All feeds" un-highlighted. (QA: feed 2 padded to 30 articles in the temp DB; `/feeds/2?page=2` shows 5, Metadata `aria-current=page`, All feeds none. The first script counted 25 because it read the previous page kept while loading; re-checked after the list stopped being busy)
+- [x] A paused feed (fixture feeds are paused) shows "paused" under its name in the sidebar. (QA: both fixture feeds show "paused")
+- [x] Layout: the sidebar sits left of the list at desktop width, long feed titles truncate in the sidebar
+      and wrap in the page heading; the article page is still the narrower reading width. (QA: at 1440px sidebar x=144 w=240, list x=416 w=880; long title ellipsized in sidebar, 3 lines in heading; article column w=852 (md). Screenshots `/var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa/screens/9-long-title.png`, `9-article-width.png`)
+- [x] No console errors or warnings while doing the above. (QA: only the browser's "Failed to load resource: 422" lines for the two deliberate error checks, plus Vite/React DevTools info)
+- [x] `curl -s localhost:8100/api/feeds` after a remove no longer lists the feed (API agrees with the UI). (QA: removed Hamel's Blog in the UI, landed on `/`, gone from sidebar; API lists ids `[2]`)
