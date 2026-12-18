@@ -174,3 +174,33 @@ Dropped:
   outlives the dialog. Worth a line in the frontend skill.
 - Writing step 3's route before its tests (because step 2's test needed the route) was cleaner as one step:
   plan steps that share a route should be one step.
+
+## Manual QA
+
+Run with `make dev` + `make dev-fe` on your real DB (murat + hamel), or `make seed-fixtures` for offline feeds.
+
+### Walkthrough
+- [ ] Open http://localhost:5173. The nav says "Feeds", the heading says "All feeds", and a sidebar on the left lists
+      "All feeds" (highlighted) and each feed you follow, with an "Add feed" button above.
+- [ ] Click a feed in the sidebar. Its page opens at `/feeds/<id>`: the feed's title, a "Visit site" link, Remove
+      and Refresh buttons, and only that feed's articles. The feed is highlighted in the sidebar.
+- [ ] Click "Add feed", enter a blog's homepage URL (e.g. `https://simonwillison.net`), press Add. The button says
+      "Adding…", then the dialog closes, the new feed's page opens with its articles, it appears in the sidebar,
+      and a snackbar says "Following <title>".
+- [ ] On that feed's page, click "Remove feed", read the confirm text, press Remove. You land on All feeds, the
+      feed is gone from the sidebar and its articles from the list.
+
+### /qa checks
+- [ ] Adding a URL you already follow opens its page with "Already following <title>".
+- [ ] Adding `https://example.com` (no feed) shows "No feed found…" in the dialog; the URL stays; the dialog stays open.
+- [ ] Adding `example.com` (no scheme) shows "Enter an http(s) URL" in the dialog, not a browser popup.
+- [ ] Cancel on the add dialog closes it; reopening shows an empty field and no old error.
+- [ ] Cancel on the remove dialog keeps the feed and stays on its page.
+- [ ] `/feeds/99999` and `/feeds/abc` show "You don't follow this feed" with a link back to All feeds.
+- [ ] A feed with more than 25 articles pages with `?page=2`, the feed stays selected, and the sidebar keeps
+      "All feeds" un-highlighted.
+- [ ] A paused feed (fixture feeds are paused) shows "paused" under its name in the sidebar.
+- [ ] Layout: the sidebar sits left of the list at desktop width, long feed titles truncate in the sidebar
+      and wrap in the page heading; the article page is still the narrower reading width.
+- [ ] No console errors or warnings while doing the above.
+- [ ] `curl -s localhost:8100/api/feeds` after a remove no longer lists the feed (API agrees with the UI).
