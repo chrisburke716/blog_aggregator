@@ -205,3 +205,5 @@ Run with `make dev` + `make dev-fe` on your real DB (murat + hamel), or `make se
       and wrap in the page heading; the article page is still the narrower reading width. (QA: at 1440px sidebar x=144 w=240, list x=416 w=880; long title ellipsized in sidebar, 3 lines in heading; article column w=852 (md). Screenshots `/var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa/screens/9-long-title.png`, `9-article-width.png`)
 - [x] No console errors or warnings while doing the above. (QA: only the browser's "Failed to load resource: 422" lines for the two deliberate error checks, plus Vite/React DevTools info)
 - [x] `curl -s localhost:8100/api/feeds` after a remove no longer lists the feed (API agrees with the UI). (QA: removed Hamel's Blog in the UI, landed on `/`, gone from sidebar; API lists ids `[2]`)
+
+Explainer: ~/explainers/2026-12-18-T-013-feeds-view.html at db0ca26
