@@ -59,17 +59,17 @@ M2 is done (2026-12-17): write M4+ tickets after revisiting Q-01/Q-07 with the r
 
 | ID | Question | Blocks | Current lean |
 |----|----------|--------|--------------|
-| Q-01 | Core framing: **library** (only saved articles) vs **feed aggregator** w/ favorites vs hybrid. What are the top-level views? | M6, FE beyond POC | Hybrid: feeds always browsable; library = things I chose to keep; suggestions = ranked discovery. Revisit after M2. |
+| Q-01 | ~~Core framing: library vs feed aggregator vs hybrid. What are the top-level views?~~ **Resolved:** hybrid, three named views over one article list | M6, FE beyond POC | Suggestions (untriaged from all sources, followed feeds included, by score) · Feeds (all or per feed, newest first) · Library (saved queue, done). See [views-and-states.md](views-and-states.md) |
 | Q-02 | Accepting a suggestion: add article to library, or add its feed? | M6 | Separate actions: "save article" and "follow feed". |
-| Q-03 | Save vs favorite — one concept or two? | Library feature | Undecided |
+| Q-03 | Save vs favorite: one concept or two? **Reframed:** Done is its own flag, so Saved already works as a queue; is a separate "this was great" mark needed? | Library feature | Lean: no separate favorite flag; a one-click "great" stored as a user rating (M8). Open, with the other state questions in [views-and-states.md](views-and-states.md#open-questions) |
 | Q-04 | Relevance — relevant to *what*? Per-topic scores, one topic collection, or a personal profile (evolving)? | M5 | Start with one fixed topic: building agents (evals, tooling, architecture). |
 | Q-05 | Which score dimensions, on what scale? (sensationalism, sales-pitch, relevance, …) | M5 | 1–5 per dimension, stored flexibly so dims can be added. Evals on the ratings stay binary. |
 | Q-06 | Do I need "mark irrelevant"? Separate projects/topics? | M8 | Undecided — may fold into Q-04 |
-| Q-07 | Page structure: landing page? Separate feed vs suggestions pages, or one page with a "boost suggestions" view? Per-feed detail page? | FE beyond POC | POC: single aggregated article list with feed filter. |
+| Q-07 | ~~Page structure: landing page? Separate feed vs suggestions pages? Per-feed detail page?~~ **Resolved:** named views (Q-01), filters in the URL, search as a header box over all articles, per-feed pages | FE beyond POC | Landing on All feeds until scoring (M5), then Suggestions |
 | Q-08 | ~~When does ingestion happen? On refresh, on schedule? What if the app/laptop is off?~~ **Resolved for the POC (T-009):** as leaned | T-009 (partial), M3 | POC: manual "refresh" endpoint + refresh-on-startup. Scheduling later. |
 | Q-09 | Mobile access: export/sync library to an existing tool (Readwise, Instapaper, OPML/RSS-out)? | Post-M8 | Defer |
 | Q-10 | Web search: what sources? Cost controls given lower precision? | M10 | Defer |
-| Q-11 | Feed author profiles — worth building? | Post-M5 | Defer |
+| Q-11 | LLM feed features: feed profiles (topics, quality) and suggested feeds (a `candidate` feed I keep saving articles from) | Post-M5, M7 | Keep room, build later. Suggested feed = a query over candidate feeds; declining one may need a new feed status |
 | Q-12 | ~~"jev filter?"~~ **Resolved:** use a cheap classifier tier (Jev or a similar model from another provider) as a pre-filter before full LLM scoring | M5 cost planning | Two tiers: cheap classifier triages everything (especially web/link suggestions), full LLM only for survivors. Benchmark against the full LLM on my feedback data (M9). |
 
 ## Open questions — technical
@@ -93,6 +93,7 @@ M2 is done (2026-12-17): write M4+ tickets after revisiting Q-01/Q-07 with the r
 
 | Date | ID | Decision | Notes |
 |------|----|----------|-------|
+| 2026-12-18 | Q-01, Q-07 | Hybrid views: Suggestions, Feeds, Library as presets over one list endpoint; filters in the URL; search is a filter. Followed-feed articles appear in Suggestions. "Read" splits into triaged (saved/dismissed), done (finished, what matters) and opened (signal only); the UI avoids "read". Triage is a small state machine, the others are independent flags. Landing: All feeds until M5, then Suggestions | [views-and-states.md](views-and-states.md) |
 | 2026-12-17 | T-012 | Adding a feed URL that already exists is idempotent: 200 with the feed (201 for new); `removed`/`paused`/`candidate` flip to `active` and refresh. `GET /api/feeds` lists followed feeds (not removed, not candidates), unpaginated (exception in architecture.md). Discovery uses `<link rel="alternate">` only. OPML import split to T-018; scheduled polling and parallel refresh to T-019 | [T-012](tickets/T-012-feed-api.md) |
 | 2026-12-17 | T-011 | `POST /api/feeds/refresh` refreshes all `active` feeds (paused and removed skipped), always 200 with per-feed results. Article list pages by `?page=` (25 per page); Refresh returns to page 1, which settles the T-010 shifting-pages carry-over without a cursor. Articles open an in-app page linking to the original. Home page health placeholder removed. `react/no-danger` misses MUI components, so article HTML sits on a plain `<div>` | [T-011](tickets/T-011-fe-feed-view.md) |
 | 2026-12-17 | Workflow | After `/qa` and before the user's manual QA, the agent makes an HTML explainer of the PR with the `explain-diff-html` skill (from Geoffrey Litt's gist), saved outside the repo in `~/explainers/`; `/orchestrate` checks for an `Explainer:` line in the ticket | CLAUDE.md step 6, `.claude/skills/orchestrate/` |
