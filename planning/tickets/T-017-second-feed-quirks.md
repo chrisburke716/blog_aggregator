@@ -21,3 +21,6 @@ blocked_by: [T-009]
   that share one guid/link would collapse into one document.
 - From T-009: the service always uses the generic adapter (`# shortcut:` in `services/ingestion.py`); dispatch
   on `feed.adapter` when the blogger adapter lands.
+- From T-011: murat (Blogger) posts write math as LaTeX that the site renders with MathJax; the article page
+  shows raw `$...$`. Runs of `<br>` in Blogger HTML leave large gaps on the article page. Decide whether to
+  render math (e.g. KaTeX) and collapse `<br>` runs at ingestion or display.

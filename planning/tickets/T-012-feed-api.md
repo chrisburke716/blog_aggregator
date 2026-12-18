@@ -16,3 +16,5 @@ blocked_by: [T-009]
 - From T-008: "remove feed" is a soft delete (`status=removed`, stops polling, articles kept); never
   hard-delete a feed (`document.feed_id` is `ON DELETE RESTRICT`). Adding a URL that matches a removed feed
   flips that row back to `active`, and its old articles reappear.
+- From T-011: `POST /api/feeds/refresh` refreshes active feeds one after another inside the request (30s timeout
+  each; `# shortcut:` in `services/ingestion.py`). Move to the thread pool (or a background job) once feeds grow.

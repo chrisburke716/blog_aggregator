@@ -162,7 +162,7 @@ isn't the site URL. Otherwise `sha256(feed_id, title, published_at)`. Re-ingesti
 ## Ingestion flow
 
 ```
-scheduler tick / POST /feeds/{id}/refresh / app startup (if stale)
+scheduler tick / POST /feeds/{id}/refresh / POST /feeds/refresh (all active) / app startup (if stale)
   → IngestionService.refresh(feed)
       → FeedClient.fetch(feed_url, etag, last_modified)      # 304 → done
       → adapter.parse(response) → [EntryData]                # pure, fixture-testable
@@ -185,7 +185,8 @@ scheduler tick / POST /feeds/{id}/refresh / app startup (if stale)
 - **Now (T-009, until M3):** `POST /api/feeds/{id}/refresh` (409 for `removed` feeds, 502 when the fetch or
   parse fails, with the error stored on the feed) and the startup catch-up: a daemon thread with its own session
   refreshes active feeds not fetched in the last 60 min (`BLOG_AGG_REFRESH_ON_STARTUP`, off in tests and on the
-  QA stack). A process-wide lock serializes refreshes. Stubs stay `stub`; extraction and Blogger backfill are
+  QA stack). `POST /api/feeds/refresh` (T-011, the UI's Refresh button) refreshes every `active` feed one after
+  another and always returns 200 with one result per feed, failures included. A process-wide lock serializes refreshes. Stubs stay `stub`; extraction and Blogger backfill are
   T-017. Feeds come from `make seed` (the murat feed) until T-012's feeds API.
 - **HTTP:** one `FeedClient` over `httpx2` per app (also Starlette's TestClient dependency, so one HTTP
   library), with conditional GET (ETag / Last-Modified).

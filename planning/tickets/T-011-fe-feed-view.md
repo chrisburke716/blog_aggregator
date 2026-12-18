@@ -2,7 +2,7 @@
 id: T-011
 title: "FE: article list + article page"
 milestone: M2
-status: in-progress
+status: done
 blocked_by: [T-010]
 ---
 
@@ -170,6 +170,11 @@ Dropped:
   queries. The frontend skill's four states cover reads, not writes.
 - Adding `feed_title` mid-build was a public API change the plan hadn't listed. It was small, but the plan
   step for a UI that names things should check the API actually returns those names.
+
+## Follow-ups
+- Murat's LaTeX (`$...$`, rendered by MathJax on the site) shows as raw text, and Blogger `<br>` runs leave large
+  gaps: carried to T-017 (Blogger quirks).
+- `refresh_all` is sequential inside the request (`# shortcut:`): carried to T-012, which adds more feeds.
 
 ## Manual QA
 Setup: `make dev` and `make dev-fe` on your own `data/app.db` (the murat feed seeded with `make seed`), then
