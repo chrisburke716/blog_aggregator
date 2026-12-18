@@ -87,3 +87,8 @@ Decided here (one clear answer, not open points):
 No architecture exceptions needed. `blocked_by` T-009 is done.
 
 *Go-ahead 2026-12-17*
+
+## Build log
+- **Step 1** Discovery helper (`ingestion/discovery.py`, stdlib `HTMLParser`). Red: all 5 tests in
+  `test_discovery.py` failed on the `NotImplementedError` stub. Added a case-insensitive `rel`/`type` test
+  (real pages vary in case). Green.
