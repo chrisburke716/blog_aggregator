@@ -21,9 +21,9 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | M3 | Add feeds manually | in-progress | Feeds API done (T-012): add by feed or homepage URL, list, soft remove. UI in T-013 |
 | M4 | Summaries ("why I'd care") | todo | First LLM feature — settles D-05/D-06 |
 | M5 | Scoring / rating | todo | Blocked on Q-04, Q-05 |
-| M6 | Suggestions (from feeds) | todo | Blocked on Q-01, Q-02 |
-| M7 | Suggestions from in-article links | todo | Needs link classification (is it an article?). From T-012: decide where `candidate` feeds and their articles show (feed list and article list hide only what T-012/T-010 say today). From T-008: feedless documents need the partial unique index and `feed_id=None` repo lookups in architecture.md "Sketched, not built" |
-| M8 | Accepting feedback (my ratings) | todo | Blocked on Q-06 |
+| M6 | Suggestions (from feeds) | todo | Blocked on Q-02. Views and article states settled in [views-and-states.md](views-and-states.md) (`document_state`, Suggestions/Feeds/Library) |
+| M7 | Suggestions from in-article links | todo | Needs link classification (is it an article?). From T-012: decide where `candidate` feeds and their articles show (feed list and article list hide only what T-012/T-010 say today). From T-008: feedless documents need the partial unique index and `feed_id=None` repo lookups in architecture.md "Sketched, not built". From Q-11: suggested feeds and declining them (not a blocklist, revisitable; status and threshold) |
+| M8 | Accepting feedback (my ratings) | todo | Blocked on Q-06. Includes a one-click "great" rating (replaces favorites, Q-03) |
 | M9 | Using feedback: prompt tuning + evals | todo | Wait for real feedback data, not synthetic |
 | M10 | Suggestions from web search | todo | Blocked on Q-10 |
 
