@@ -2,7 +2,7 @@
 id: T-013
 title: "FE: manage feeds + filter by feed"
 milestone: M3
-status: todo
+status: in-progress
 blocked_by: [T-011, T-012]
 ---
 
@@ -17,3 +17,81 @@ blocked_by: [T-011, T-012]
 - From T-012: `POST /api/feeds` error bodies are `ErrorDetail`: 422 `detail` is a string ("No feed found at
   ...") or, for a non-http(s) URL, FastAPI's validation list; 502 is a string. Show the string; give the list a
   generic "Enter an http(s) URL". Adding can take a few seconds (two fetches): disable the button while pending.
+
+## Plan
+
+Frontend only: the API from T-012 already covers add, list and remove, and `GET /api/documents?feed_id=`
+filters. No backend or schema changes, no `make gen-api`. This builds the first slice of the **Feeds** view
+from [views-and-states.md](../views-and-states.md): All feeds or one feed, picked from a sidebar, filters in
+the URL. Triage actions (save, dismiss, done) and the Suggestions/Library views are M6, not here.
+
+Everything below is user-visible except step 1.
+
+1. **Feeds API hooks** (`api/feeds.ts`, `test/handlers.ts`). `feedKeys`, `useFeeds()` (GET), `useAddFeed()`
+   (POST; result says whether the feed is new from the 201/200 status), `useRemoveFeed()` (DELETE). Add and
+   remove invalidate feeds and documents. Error text: a string `detail` is shown as is, FastAPI's validation
+   list becomes "Enter an http(s) URL". Default MSW handlers for the three endpoints. Tests:
+   - adding a new feed reports "created"; adding one already followed reports "already following"
+   - a 422 with a string detail surfaces that string; a 422 validation list surfaces "Enter an http(s) URL";
+     a 502 surfaces its string
+2. **Feeds view layout + sidebar** (`routes/__root.tsx` or a new `features/feeds/FeedSidebar.tsx`,
+   `routes/index.tsx`). The article list page gets a left sidebar: "All feeds", then each followed feed by
+   title (falling back to its URL), with the current one marked (`aria-current`). Paused feeds get a "paused"
+   label. The nav entry "Home" becomes "Feeds"; the page heading "Articles" becomes "All feeds". Tests:
+   - the sidebar lists every followed feed and links each to its page
+   - "All feeds" is marked current on `/`, the feed is marked current on its page
+   - a feed without a title shows its URL
+   - sidebar loading and error states (the article list still renders when the feed list fails)
+3. **Per-feed page** (`routes/feed.tsx` at `/feeds/$feedId`, register in `router.ts`; the list body of
+   `routes/index.tsx` is shared, not copied). Heading is the feed title with a link to its site, then the same
+   article list filtered by `feed_id`, with `?page=` paging and Refresh as on `/`. A feed's last fetch error
+   (`last_fetch_status`/`last_fetch_error`) shows as a warning above the list. Tests:
+   - `/feeds/2` lists only feed 2's articles (the request carries `feed_id=2`)
+   - an id that isn't a followed feed (unknown or removed) shows "You don't follow this feed" with a link to
+     All feeds, not an empty list
+   - a feed whose last fetch failed shows the error
+   - paging keeps the feed (`/feeds/2?page=2`)
+4. **Add feed** (`features/feeds/AddFeedDialog.tsx`, button in the sidebar). Dialog with a URL field
+   ("feed or homepage URL"); the submit button is disabled and says "Adding…" while pending. On success the
+   dialog closes and the app goes to the feed's page; an already-followed feed shows "Already following
+   <title>" there instead of silently doing nothing. Errors stay in the dialog with the URL kept. Tests:
+   - submitting a URL adds the feed and lands on its page; the sidebar shows it without a reload
+   - an already-followed URL lands on its page with the "already following" message
+   - a "No feed found" error shows in the dialog, the URL stays, and the dialog stays open
+   - the button is disabled while the request is pending
+5. **Remove feed** (button on the per-feed page, `features/feeds/RemoveFeedDialog.tsx`). Confirm dialog:
+   "Stop following <title>? Its articles are hidden; adding the feed again brings them back." On confirm:
+   DELETE, go to All feeds, the feed leaves the sidebar and its articles leave the list. Tests:
+   - confirming removes the feed and returns to All feeds without it
+   - cancelling changes nothing
+   - a failed remove shows an error and keeps the feed
+6. **Verify**: `make check`, then Manual QA (step 6 of the workflow) against the fixture feeds and the real
+   murat + hamel feeds.
+
+Resolves nothing open in the tracker; implements part of Q-01/Q-07 (Feeds view, per-feed pages, filters in
+the URL).
+
+Out of scope, on purpose: per-feed refresh button (Refresh stays "all feeds"), pause/resume (no API), linking
+the article page's feed name to the feed page (cheap, but not asked; say if you want it), OPML (T-018).
+
+### Open points
+
+1. **URL for one feed's articles.** (a) `/feeds/$feedId`, a page per feed; (b) `/?feed=2`, a filter on the
+   one list. **Recommend (a):** Q-07 settled "per-feed pages", and a feed page is where remove, fetch errors
+   and later its LLM profile (Q-11) live. It still reuses the same list component and endpoint, so the
+   "one list, filters in the URL" rule holds (`?page=` and future filters stay query params).
+2. **Where adding and removing live.** (a) "Add feed" in the sidebar, "Remove" on the feed's page; (b) a
+   separate "Manage feeds" page with a table (status, last fetch, remove) and an add button. **Recommend
+   (a):** no extra page, and the feed's page already shows its status and error. A manage table can come
+   with OPML (T-018) if the feed count grows.
+3. **Removing asks for confirmation.** (a) Confirm dialog; (b) remove at once with an "Undo" snackbar;
+   (c) no confirmation. **Recommend (a):** removal is soft and re-adding restores the articles, so it isn't
+   destructive, but it's one click away from the heading and hides every article of the feed. Undo (b) would
+   need re-adding through `POST /api/feeds`, which refetches the feed: slower and can fail.
+4. **Rename "Home" → "Feeds" and "Articles" → "All feeds".** Matches the view names in
+   views-and-states.md, which become nav entries once Suggestions and Library exist. **Recommend: yes.**
+5. **Layout width.** The app uses a `md` (900px) content column; a sidebar needs room. (a) Widen the article
+   list pages to `lg` with a ~240px sidebar, article page stays `md` for reading; (b) keep `md` everywhere
+   and squeeze. **Recommend (a).**
+
+No architecture exceptions needed.
