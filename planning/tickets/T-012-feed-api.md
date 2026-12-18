@@ -92,3 +92,7 @@ No architecture exceptions needed. `blocked_by` T-009 is done.
 - **Step 1** Discovery helper (`ingestion/discovery.py`, stdlib `HTMLParser`). Red: all 5 tests in
   `test_discovery.py` failed on the `NotImplementedError` stub. Added a case-insensitive `rel`/`type` test
   (real pages vary in case). Green.
+- **Step 2** `FeedService` (add / list_followed / remove) and `FeedRepo.list_excluding`. Red: the 14 service
+  tests and the repo test failed on `NotImplementedError` stubs. Added two cases beyond the plan: a discovered
+  link that isn't a feed creates nothing, and an active feed re-added isn't fetched. Fetch failures surface as
+  the service's `FeedUnreachableError` so the router doesn't import from `clients/`. Green.

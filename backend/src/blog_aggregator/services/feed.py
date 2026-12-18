@@ -28,10 +28,10 @@ class FeedService:
         self._ingestion = IngestionService(session, client)
 
     def add(self, url: str) -> tuple[Feed, bool]:
-        """Follows the feed at `url` (a feed, or a page linking one). Returns the feed and whether it is new.
+        """Follows the feed at `url` (a feed or a page linking one). Returns (feed, is_new).
 
-        Adding is idempotent: an active feed comes back as is; a removed, paused or candidate one turns
-        active again (with its old articles) and is refreshed.
+        Idempotent: an active feed comes back as is; a removed, paused or candidate one turns active
+        again (with its old articles) and is refreshed.
         """
         feed = self._feeds.get_by_url(url)
         if feed is None:
@@ -65,7 +65,7 @@ class FeedService:
             return url
         except FeedParseError:
             pass
-        # shortcut: only <link rel="alternate">, no probing of /feed, /rss.xml; add if a real site needs it.
+        # shortcut: only <link rel="alternate">, no probing of /feed etc.; add if a site needs it.
         links = feed_links(content, url)
         if not links:
             raise NoFeedFoundError(f"No feed found at {url}")
