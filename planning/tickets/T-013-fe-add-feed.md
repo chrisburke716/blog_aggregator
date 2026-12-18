@@ -80,18 +80,25 @@ the article page's feed name to the feed page (cheap, but not asked; say if you 
    one list. **Recommend (a):** Q-07 settled "per-feed pages", and a feed page is where remove, fetch errors
    and later its LLM profile (Q-11) live. It still reuses the same list component and endpoint, so the
    "one list, filters in the URL" rule holds (`?page=` and future filters stay query params).
+   *Settled 2026-12-18: (a), `/feeds/$feedId`.*
 2. **Where adding and removing live.** (a) "Add feed" in the sidebar, "Remove" on the feed's page; (b) a
    separate "Manage feeds" page with a table (status, last fetch, remove) and an add button. **Recommend
    (a):** no extra page, and the feed's page already shows its status and error. A manage table can come
    with OPML (T-018) if the feed count grows.
+   *Settled 2026-12-18: (a), no manage page.*
 3. **Removing asks for confirmation.** (a) Confirm dialog; (b) remove at once with an "Undo" snackbar;
    (c) no confirmation. **Recommend (a):** removal is soft and re-adding restores the articles, so it isn't
    destructive, but it's one click away from the heading and hides every article of the feed. Undo (b) would
    need re-adding through `POST /api/feeds`, which refetches the feed: slower and can fail.
+   *Settled 2026-12-18: (a), confirm dialog; undo is overkill.*
 4. **Rename "Home" → "Feeds" and "Articles" → "All feeds".** Matches the view names in
    views-and-states.md, which become nav entries once Suggestions and Library exist. **Recommend: yes.**
+   *Settled 2026-12-18: yes.*
 5. **Layout width.** The app uses a `md` (900px) content column; a sidebar needs room. (a) Widen the article
    list pages to `lg` with a ~240px sidebar, article page stays `md` for reading; (b) keep `md` everywhere
    and squeeze. **Recommend (a).**
+   *Settled 2026-12-18: (a).*
 
 No architecture exceptions needed.
+
+*Go-ahead 2026-12-18*
