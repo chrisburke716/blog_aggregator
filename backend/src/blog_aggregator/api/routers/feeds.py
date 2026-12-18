@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException, Response, status
 
 from blog_aggregator.api.deps import FeedServiceDep, IngestionServiceDep
-from blog_aggregator.api.schemas.feed import FeedCreate, FeedResponse, RefreshResponse
+from blog_aggregator.api.schemas.feed import ErrorDetail, FeedCreate, FeedResponse, RefreshResponse
 from blog_aggregator.services.feed import FeedUnreachableError, NoFeedFoundError
 from blog_aggregator.services.ingestion import (
     FeedNotFoundError,
@@ -27,8 +27,8 @@ def list_feeds(service: FeedServiceDep) -> list[FeedResponse]:
             "model": FeedResponse,
             "description": "Already a feed; now active again if it wasn't",
         },
-        422: {"description": "Not a feed, and the page links none"},
-        502: {"description": "Fetching the URL failed"},
+        422: {"model": ErrorDetail, "description": "Not an http(s) URL, or no feed found there"},
+        502: {"model": ErrorDetail, "description": "Fetching the URL failed"},
     },
 )
 def add_feed(body: FeedCreate, service: FeedServiceDep, response: Response) -> FeedResponse:
@@ -46,7 +46,7 @@ def add_feed(body: FeedCreate, service: FeedServiceDep, response: Response) -> F
 @router.delete(
     "/feeds/{feed_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    responses={404: {"description": "No such feed"}},
+    responses={404: {"model": ErrorDetail, "description": "No such feed"}},
 )
 def remove_feed(feed_id: int, service: FeedServiceDep) -> None:
     """Soft delete: the feed stops being polled, its articles are kept. Removing twice is fine."""

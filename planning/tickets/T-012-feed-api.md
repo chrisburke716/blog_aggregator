@@ -102,3 +102,31 @@ No architecture exceptions needed. `blocked_by` T-009 is done.
 - **Step 4** Docs: architecture.md (adding feeds, idempotent re-add, feeds API), seed docstring, T-017 carried
   over (adapter detection at add time). Deviation: `GET /api/feeds` is an unpaginated list, an exception to
   "list endpoints are paginated" in architecture.md, recorded there; flagged at the QA gate. `make check` green.
+
+## Review
+`/multi-review` (bugs, ponytail, spec, frontend). Fixed, test-first (red: 5 new tests failed, then green):
+- Relative feed links resolved against the URL as typed, not the page after redirects: `FetchResult.url` now
+  carries the final URL and discovery resolves against it. _[bugs]_
+- Discovered feed URLs stored raw: now normalized with pydantic `HttpUrl` like typed ones, so they match an
+  existing feed; non-http(s) links (`feed://`) count as "no feed found" (422), not 502. _[bugs, ponytail, spec]_
+- Discovery tried only the first `<link>`: now tries each in order. _[bugs]_
+- 422/404/502 bodies were untyped in the OpenAPI schema (our 422 override hid FastAPI's): an `ErrorDetail`
+  model (`detail: str | list`) on the new endpoints' error responses; `make gen-api`. _[frontend, bugs, ponytail]_
+
+Dropped:
+- Double-submit race → IntegrityError 500 _[bugs, ponytail]_: `add` looks the URL up again after the fetch, so
+  no I/O sits between lookup and insert; a test (another session commits the feed during the fetch) guards it.
+- Unexpected error in the first refresh leaves a saved feed with a 500 _[bugs]_: `refresh` already records fetch
+  and parse errors; anything else is a bug that 500s the same way on every endpoint.
+- Re-adding an active feed whose last fetch failed doesn't refetch _[spec]_: settled behavior (open point 1);
+  the Refresh button covers it, and T-013 shows `last_fetch_error`.
+- Empty, malformed feed treated as "no feed" _[bugs]_: refresh rejects the same feed, so adding it would only
+  store an erroring feed.
+- `<base href>` ignored in discovery _[bugs]_: rare; the redirect fix covers the common case.
+- Missing adapter-detection comment _[spec]_: the `shortcut:` in `services/ingestion.py` already names T-017.
+- Untyped error bodies on older endpoints (refresh, documents) _[frontend, pre-existing]_: out of scope.
+
+### Lessons
+- Discovery deserved a "redirected homepage" case in the plan: the fake transport didn't follow redirects, so
+  the tests couldn't see the bug. Fakes should mirror the real client's settings (`follow_redirects=True`).
+- Overriding a status in FastAPI `responses=` replaces its schema; give every declared error a `model`.

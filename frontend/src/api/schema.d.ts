@@ -195,6 +195,15 @@ export interface components {
       word_count: number | null;
       content_status: components['schemas']['ContentStatus'];
     };
+    /** ErrorDetail */
+    ErrorDetail: {
+      /** Detail */
+      detail:
+        | string
+        | {
+            [key: string]: unknown;
+          }[];
+    };
     /** FeedCreate */
     FeedCreate: {
       /**
@@ -360,19 +369,23 @@ export interface operations {
           'application/json': components['schemas']['FeedResponse'];
         };
       };
-      /** @description Not a feed, and the page links none */
+      /** @description Not an http(s) URL, or no feed found there */
       422: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ErrorDetail'];
+        };
       };
       /** @description Fetching the URL failed */
       502: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ErrorDetail'];
+        };
       };
     };
   };
@@ -399,7 +412,9 @@ export interface operations {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ErrorDetail'];
+        };
       };
       /** @description Validation Error */
       422: {

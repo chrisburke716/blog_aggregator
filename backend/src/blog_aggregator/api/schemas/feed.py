@@ -1,9 +1,15 @@
 from datetime import datetime
+from typing import Any
 
 from pydantic import AliasPath, BaseModel, ConfigDict, Field, HttpUrl
 
 from blog_aggregator.models import FeedStatus
 from blog_aggregator.services.ingestion import RefreshStatus
+
+
+class ErrorDetail(BaseModel):
+    # A string from our HTTPException, a list from FastAPI request validation (both can be 422).
+    detail: str | list[dict[str, Any]]
 
 
 class FeedCreate(BaseModel):

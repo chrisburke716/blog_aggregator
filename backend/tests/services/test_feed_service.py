@@ -3,7 +3,7 @@ from pathlib import Path
 
 import httpx2 as httpx
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
 
 from blog_aggregator.clients.feed import FeedClient
@@ -19,19 +19,24 @@ HOME = "https://blog.example.com/"
 HOMEPAGE = b'<html><head><link rel="alternate" type="application/atom+xml" href="/feed.xml">'
 
 
-def site(pages: dict[str, bytes]) -> Callable[[httpx.Request], httpx.Response]:
+def site(pages: dict[str, bytes | str]) -> Callable[[httpx.Request], httpx.Response]:
+    """A fake web: bytes are page bodies, a str is a redirect to that URL."""
+
     def handle(request: httpx.Request) -> httpx.Response:
-        body = pages.get(str(request.url))
-        return httpx.Response(200, content=body) if body is not None else httpx.Response(404)
+        page = pages.get(str(request.url))
+        if isinstance(page, str):
+            return httpx.Response(301, headers={"Location": page})
+        return httpx.Response(200, content=page) if page is not None else httpx.Response(404)
 
     return handle
 
 
-def client(pages: dict[str, bytes]) -> FeedClient:
-    return FeedClient(httpx.Client(transport=httpx.MockTransport(site(pages))))
+def client(pages: dict[str, bytes | str]) -> FeedClient:
+    transport = httpx.MockTransport(site(pages))
+    return FeedClient(httpx.Client(transport=transport, follow_redirects=True))
 
 
-def service(session: Session, pages: dict[str, bytes]) -> FeedService:
+def service(session: Session, pages: dict[str, bytes | str]) -> FeedService:
     return FeedService(session, client(pages))
 
 
@@ -59,6 +64,65 @@ def test_adding_a_homepage_stores_the_discovered_feed_url(session: Session) -> N
     assert created
     assert feed.feed_url == FEED_URL
     assert counts(session) == (1, 3)
+
+
+def test_relative_feed_link_resolves_against_the_page_after_redirects(session: Session) -> None:
+    pages: dict[str, bytes | str] = {
+        "https://old.example.com/": "https://blog.example.com/blog/",
+        "https://blog.example.com/blog/": b'<link rel="alternate" type="application/rss+xml" '
+        b'href="feed.xml">',
+        "https://blog.example.com/blog/feed.xml": MURAT,
+    }
+    feed, _ = service(session, pages).add("https://old.example.com/")
+
+    assert feed.feed_url == "https://blog.example.com/blog/feed.xml"
+
+
+def test_dead_first_feed_link_falls_back_to_the_next(session: Session) -> None:
+    page = (
+        b'<link rel="alternate" type="application/rss+xml" href="/gone.xml">'
+        b'<link rel="alternate" type="application/atom+xml" href="/feed.xml">'
+    )
+    feed, _ = service(session, {HOME: page, FEED_URL: MURAT}).add(HOME)
+
+    assert feed.feed_url == FEED_URL
+
+
+def test_discovered_url_is_normalized_and_matches_an_existing_feed(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    existing = make_feed(feed_url=FEED_URL)
+    session.commit()
+    page = b'<link rel="alternate" type="application/atom+xml" href="https://BLOG.example.com/feed.xml">'
+
+    feed, created = service(session, {HOME: page, FEED_URL: MURAT}).add(HOME)
+
+    assert (feed.id, created) == (existing.id, False)
+
+
+def test_non_http_feed_link_is_no_feed_found(session: Session) -> None:
+    page = b'<link rel="alternate" type="application/rss+xml" href="feed://blog.example.com/x">'
+    with pytest.raises(NoFeedFoundError):
+        service(session, {HOME: page}).add(HOME)
+
+
+def test_same_feed_added_concurrently_returns_the_other_add(
+    session: Session, engine: Engine
+) -> None:
+    def handle(request: httpx.Request) -> httpx.Response:
+        # The other request commits the same feed while this one is still fetching.
+        with Session(engine) as other:
+            if other.scalar(select(Feed).where(Feed.feed_url == FEED_URL)) is None:
+                other.add(Feed(feed_url=FEED_URL))
+                other.commit()
+        return httpx.Response(200, content=MURAT)
+
+    racing = FeedClient(httpx.Client(transport=httpx.MockTransport(handle)))
+    feed, created = FeedService(session, racing).add(FEED_URL)
+
+    assert not created
+    assert feed.feed_url == FEED_URL
+    assert counts(session)[0] == 1
 
 
 def test_page_that_is_not_a_feed_and_links_none_creates_nothing(session: Session) -> None:

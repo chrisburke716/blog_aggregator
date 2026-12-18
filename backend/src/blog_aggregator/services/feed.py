@@ -1,6 +1,7 @@
+from pydantic import HttpUrl, TypeAdapter, ValidationError
 from sqlalchemy.orm import Session
 
-from blog_aggregator.clients.feed import FeedClient, FeedFetchError
+from blog_aggregator.clients.feed import FeedClient, FeedFetchError, FetchResult
 from blog_aggregator.ingestion.adapters.generic import parse
 from blog_aggregator.ingestion.discovery import feed_links
 from blog_aggregator.ingestion.types import FeedParseError
@@ -10,6 +11,7 @@ from blog_aggregator.services.ingestion import FeedNotFoundError, IngestionServi
 
 # Candidates are suggestions (M7), not feeds I follow.
 NOT_FOLLOWED = {FeedStatus.REMOVED, FeedStatus.CANDIDATE}
+_HTTP_URL = TypeAdapter(HttpUrl)
 
 
 class NoFeedFoundError(Exception):
@@ -59,26 +61,29 @@ class FeedService:
         self._session.commit()
 
     def _find_feed_url(self, url: str) -> str:
-        content = self._fetch(url)
-        try:
-            parse(content)
+        fetched = self._fetch(url)
+        if _is_feed(fetched):
             return url
-        except FeedParseError:
-            pass
         # shortcut: only <link rel="alternate">, no probing of /feed etc.; add if a site needs it.
-        links = feed_links(content, url)
-        if not links:
-            raise NoFeedFoundError(f"No feed found at {url}")
-        try:
-            parse(self._fetch(links[0]))
-        except FeedParseError:
-            raise NoFeedFoundError(f"{links[0]} (linked from {url}) is not a feed") from None
-        return links[0]
+        for link in feed_links(fetched.content or b"", fetched.url or url):
+            try:
+                link = str(_HTTP_URL.validate_python(link))
+                if _is_feed(self._fetch(link)):
+                    return link
+            except ValidationError, FeedUnreachableError:
+                continue
+        raise NoFeedFoundError(f"No feed found at {url}")
 
-    def _fetch(self, url: str) -> bytes:
+    def _fetch(self, url: str) -> FetchResult:
         try:
-            fetched = self._client.fetch(url)
+            return self._client.fetch(url)
         except FeedFetchError as exc:
             raise FeedUnreachableError(f"Could not fetch {url}: {exc}") from exc
-        assert fetched.content is not None  # no etag sent, so never a 304
-        return fetched.content
+
+
+def _is_feed(fetched: FetchResult) -> bool:
+    try:
+        parse(fetched.content or b"")
+        return True
+    except FeedParseError:
+        return False

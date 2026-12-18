@@ -12,6 +12,7 @@ class FetchResult:
     content: bytes | None
     etag: str | None = None
     last_modified: str | None = None
+    url: str | None = None  # after redirects
 
     @property
     def not_modified(self) -> bool:
@@ -52,4 +53,5 @@ class FeedClient:
             content=response.content,
             etag=response.headers.get("ETag"),
             last_modified=response.headers.get("Last-Modified"),
+            url=str(response.url),
         )
