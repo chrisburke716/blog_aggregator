@@ -1,5 +1,6 @@
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
+import Container from '@mui/material/Container';
 import Link from '@mui/material/Link';
 import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
@@ -22,12 +23,14 @@ function ArticlePage() {
   // Number() alone would accept '1e2' or '0x10'.
   const id = /^\d+$/.test(documentId) ? Number(documentId) : NaN;
   return (
-    <Stack spacing={3}>
-      <NavLink to="/" sx={{ alignSelf: 'flex-start' }}>
-        Back to articles
-      </NavLink>
-      {Number.isInteger(id) && id > 0 ? <ArticleView id={id} /> : <NotFound />}
-    </Stack>
+    <Container maxWidth="md">
+      <Stack spacing={3}>
+        <NavLink to="/" sx={{ alignSelf: 'flex-start' }}>
+          Back to articles
+        </NavLink>
+        {Number.isInteger(id) && id > 0 ? <ArticleView id={id} /> : <NotFound />}
+      </Stack>
+    </Container>
   );
 }
 

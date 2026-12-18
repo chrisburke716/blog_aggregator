@@ -1,0 +1,85 @@
+import Alert from '@mui/material/Alert';
+import Button from '@mui/material/Button';
+import Link from '@mui/material/Link';
+import Skeleton from '@mui/material/Skeleton';
+import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
+import { createRoute } from '@tanstack/react-router';
+import type { Schemas } from '../api/client';
+import { useFeeds } from '../api/feeds';
+import { NavLink } from '../components/NavLink';
+import { ArticlesView } from '../features/articles/ArticlesView';
+import { RefreshButton } from '../features/articles/RefreshButton';
+import { feedName } from '../format';
+import { feedsLayoutRoute, validatePageSearch } from './feeds';
+
+export const feedRoute = createRoute({
+  getParentRoute: () => feedsLayoutRoute,
+  path: '/feeds/$feedId',
+  validateSearch: validatePageSearch,
+  component: FeedPage,
+});
+
+function FeedPage() {
+  const { feedId } = feedRoute.useParams();
+  const { data: feeds, error, isPending, isFetching, refetch } = useFeeds();
+
+  if (isPending)
+    return (
+      <Stack spacing={2} role="status" aria-label="Loading feed">
+        <Skeleton variant="text" height={56} width="60%" />
+        <Skeleton variant="rounded" height={72} />
+      </Stack>
+    );
+  if (error)
+    return (
+      <Alert
+        severity="error"
+        action={
+          <Button color="inherit" size="small" disabled={isFetching} onClick={() => refetch()}>
+            {isFetching ? 'Retrying…' : 'Retry'}
+          </Button>
+        }
+      >
+        Couldn&apos;t load the feed ({error.message})
+      </Alert>
+    );
+  // The list holds only followed feeds, so an unknown, removed or malformed id all land here.
+  const feed = feeds.find((f) => String(f.id) === feedId);
+  if (!feed)
+    return (
+      <Stack spacing={2} sx={{ alignItems: 'flex-start' }}>
+        <Typography variant="h1">You don&apos;t follow this feed</Typography>
+        <NavLink to="/">Back to all feeds</NavLink>
+      </Stack>
+    );
+  return <FeedView key={feed.id} feed={feed} />;
+}
+
+function FeedView({ feed }: { feed: Schemas['FeedResponse'] }) {
+  const { page = 1 } = feedRoute.useSearch();
+  const navigate = feedRoute.useNavigate();
+  const goToPage = (p: number) => navigate({ search: { page: p > 1 ? p : undefined } });
+
+  return (
+    <Stack spacing={3}>
+      <Stack direction="row" spacing={2} sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
+        <Stack sx={{ minWidth: 0 }}>
+          <Typography variant="h1" sx={{ overflowWrap: 'anywhere' }}>
+            {feedName(feed)}
+          </Typography>
+          {feed.site_url && (
+            <Link href={feed.site_url} target="_blank" rel="noopener noreferrer">
+              Visit site
+            </Link>
+          )}
+        </Stack>
+        <RefreshButton onRefreshed={() => goToPage(1)} />
+      </Stack>
+      {feed.last_fetch_status === 'error' && (
+        <Alert severity="warning">Last fetch failed: {feed.last_fetch_error ?? 'unknown error'}</Alert>
+      )}
+      <ArticlesView feedId={feed.id} page={page} onPageChange={goToPage} />
+    </Stack>
+  );
+}

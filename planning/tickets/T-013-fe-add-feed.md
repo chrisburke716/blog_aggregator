@@ -109,3 +109,18 @@ No architecture exceptions needed.
 `useFeeds`/`useAddFeed`/`useRemoveFeed` in `api/feeds.ts`. `useAddFeed` reads `result.data` itself instead of
 `ensureOk`, which would lose the 201/200 distinction and the readable `detail`. MSW fixtures `metadataFeed` and
 `untitledFeed` (paused, no title) are named consts: `noUncheckedIndexedAccess` makes `feeds[0]` possibly undefined.
+
+**Step 2** Feeds layout + sidebar. Red: `FeedSidebar.test.tsx` (6) and the updated shell test failed: no "Feeds"
+navigation, nav still said "Home". Green with a pathless `feedsLayoutRoute` (`routes/feeds.tsx`, `lg`
+container, 240px sidebar) holding `/` and `/feeds/$feedId`. The root shell no longer sets a width; the article
+and not-found pages wrap themselves in an `md` container. The article list body moved from `routes/index.tsx` to
+`features/articles/ArticlesView.tsx` (adds `feedId`; its "first page" link is relative to the current route).
+The sidebar lists are `div`s of links (a `ul` may only hold `li`), which also keeps existing `listitem` counts
+right; `ArticleList` got `aria-label="Articles"` because the busy test picked the first list on the page.
+`feedName` (title, else URL) sits in `format.ts`.
+
+**Step 3** Per-feed page. Deviation: the route was written before its tests, because the sidebar's "current
+feed" test needs `/feeds/$feedId` to exist. To check the tests, they were run against a deliberately broken
+build (no `feed_id`, no fetch-error alert, no not-followed state, first-page link to `/`): 6 of 8 failed, the two
+loading/error-state tests aside. The feed is looked up in the followed-feeds list, so an unknown, removed or
+malformed id all show "You don't follow this feed".
