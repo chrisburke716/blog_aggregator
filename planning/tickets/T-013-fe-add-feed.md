@@ -197,7 +197,7 @@ Run with `make dev` + `make dev-fe` on your real DB (murat + hamel), or `make se
       feed is gone from the sidebar and its articles from the list.
 
 ### /qa checks
-/qa run 2026-12-18 at 6908e14:
+/qa run 2026-12-18 at 1c1597c: all 11 checks re-run after the re-add fix, same results. Earlier run at 6908e14:
 - [x] Adding a URL you already follow opens its page with "Already following <title>". (QA: POST mocked to 200 with feed 2, since re-adding needs a real http feed; landed on `/feeds/2`, snackbar "Already following Metadata")
 - [x] Adding `https://example.com` (no feed) shows "No feed found…" in the dialog; the URL stays; the dialog stays open. (QA: POST mocked to the API's 422 to stay offline; error in dialog, field kept `https://example.com`)
 - [x] Adding `example.com` (no scheme) shows "Enter an http(s) URL" in the dialog, not a browser popup. (QA: real API 422, message shown in the dialog)
@@ -212,4 +212,4 @@ Run with `make dev` + `make dev-fe` on your real DB (murat + hamel), or `make se
 - [x] No console errors or warnings while doing the above. (QA: only the browser's "Failed to load resource: 422" lines for the two deliberate error checks, plus Vite/React DevTools info)
 - [x] `curl -s localhost:8100/api/feeds` after a remove no longer lists the feed (API agrees with the UI). (QA: removed Hamel's Blog in the UI, landed on `/`, gone from sidebar; API lists ids `[2]`)
 
-Explainer: ~/explainers/2026-12-18-T-013-feeds-view.html at db0ca26
+Explainer: ~/explainers/2026-12-18-T-013-feeds-view.html at 1c1597c
