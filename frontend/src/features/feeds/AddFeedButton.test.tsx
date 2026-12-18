@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import type { Schemas } from '../../api/client';
 import { feeds, metadataFeed } from '../../test/handlers';
 import { renderRoute } from '../../test/render';
@@ -20,7 +20,10 @@ test('adding a feed opens its page and the sidebar shows it without a reload', a
   let followed = feeds;
   const posted: unknown[] = [];
   server.use(
-    http.get('/api/feeds', () => HttpResponse.json(followed)),
+    http.get('/api/feeds', async () => {
+      if (posted.length) await delay(50);
+      return HttpResponse.json(followed);
+    }),
     http.post('/api/feeds', async ({ request }) => {
       posted.push(await request.json());
       followed = [...feeds, newFeed];
@@ -31,6 +34,8 @@ test('adding a feed opens its page and the sidebar shows it without a reload', a
   await addFeed('https://new.example');
 
   await waitFor(() => expect(router.state.location.pathname).toBe('/feeds/3'));
+  // The feed list is fresh before the page renders, so it never flashes "not followed".
+  expect(screen.queryByText("You don't follow this feed")).not.toBeInTheDocument();
   expect(posted).toEqual([{ url: 'https://new.example' }]);
   expect(await screen.findByRole('heading', { level: 1, name: 'New Blog' })).toBeInTheDocument();
   const nav = screen.getByRole('navigation', { name: 'Feeds' });
@@ -92,4 +97,28 @@ test('reopening the dialog starts empty', async () => {
   const again = await screen.findByRole('dialog', { name: 'Add a feed' });
   expect(within(again).getByLabelText('Feed or homepage URL')).toHaveValue('');
   expect(within(again).queryByText('No feed found at x')).not.toBeInTheDocument();
+});
+
+test('a URL without a scheme reaches the API, whose message shows', async () => {
+  server.use(
+    http.post('/api/feeds', () =>
+      HttpResponse.json(
+        { detail: [{ loc: ['body', 'url'], msg: 'bad', type: 'url_parsing' }] },
+        { status: 422 },
+      ),
+    ),
+  );
+  renderRoute('/');
+  const dialog = await addFeed('example.com');
+  expect(await within(dialog).findByText('Enter an http(s) URL')).toBeInTheDocument();
+});
+
+test('the dialog cannot be closed while adding', async () => {
+  server.use(http.post('/api/feeds', () => new Promise(() => {})));
+  renderRoute('/');
+  const dialog = await addFeed('https://slow.example');
+  await within(dialog).findByRole('button', { name: 'Adding…' });
+  expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled();
+  await userEvent.keyboard('{Escape}');
+  expect(screen.getByRole('dialog', { name: 'Add a feed' })).toBeInTheDocument();
 });

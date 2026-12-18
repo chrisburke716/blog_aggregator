@@ -17,52 +17,46 @@ type Props = { feed: Schemas['FeedResponse'] };
 export function RemoveFeedButton({ feed }: Props) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  // Lifted from the dialog body: closing mid-request would unmount it and drop the navigation.
+  const remove = useRemoveFeed();
+
+  function close() {
+    if (remove.isPending) return;
+    remove.reset();
+    setOpen(false);
+  }
 
   return (
     <>
       <Button color="error" onClick={() => setOpen(true)}>
         Remove feed
       </Button>
-      <Dialog open={open} onClose={() => setOpen(false)}>
-        {/* Unmounted when closed, so reopening clears an old error. */}
-        <ConfirmRemove
-          feed={feed}
-          onCancel={() => setOpen(false)}
-          onRemoved={() => void navigate({ to: '/' })}
-        />
+      <Dialog open={open} onClose={close}>
+        <DialogTitle>Stop following {feedName(feed)}?</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            Its articles are hidden; adding the feed again brings them back.
+          </DialogContentText>
+          {remove.error && (
+            <Alert severity="error" sx={{ mt: 2 }}>
+              Couldn&apos;t remove the feed ({remove.error.message})
+            </Alert>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={close} disabled={remove.isPending}>
+            Cancel
+          </Button>
+          <Button
+            color="error"
+            variant="contained"
+            disabled={remove.isPending}
+            onClick={() => remove.mutate(feed.id, { onSuccess: () => void navigate({ to: '/' }) })}
+          >
+            {remove.isPending ? 'Removing…' : 'Remove'}
+          </Button>
+        </DialogActions>
       </Dialog>
-    </>
-  );
-}
-
-type ConfirmProps = Props & { onCancel: () => void; onRemoved: () => void };
-
-function ConfirmRemove({ feed, onCancel, onRemoved }: ConfirmProps) {
-  const remove = useRemoveFeed();
-  return (
-    <>
-      <DialogTitle>Stop following {feedName(feed)}?</DialogTitle>
-      <DialogContent>
-        <DialogContentText>
-          Its articles are hidden; adding the feed again brings them back.
-        </DialogContentText>
-        {remove.error && (
-          <Alert severity="error" sx={{ mt: 2 }}>
-            Couldn&apos;t remove the feed ({remove.error.message})
-          </Alert>
-        )}
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onCancel}>Cancel</Button>
-        <Button
-          color="error"
-          variant="contained"
-          disabled={remove.isPending}
-          onClick={() => remove.mutate(feed.id, { onSuccess: onRemoved })}
-        >
-          {remove.isPending ? 'Removing…' : 'Remove'}
-        </Button>
-      </DialogActions>
     </>
   );
 }

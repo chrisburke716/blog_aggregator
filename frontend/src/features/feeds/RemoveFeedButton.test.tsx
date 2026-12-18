@@ -13,8 +13,13 @@ async function openRemove() {
 test('confirming removes the feed and returns to All feeds without it', async () => {
   let followed = feeds;
   const deleted: string[] = [];
+  const documentRequests: string[] = [];
   server.use(
     http.get('/api/feeds', () => HttpResponse.json(followed)),
+    http.get('/api/documents', ({ request }) => {
+      documentRequests.push(new URL(request.url).searchParams.get('feed_id') ?? 'all');
+      return HttpResponse.json({ items: [], total: 0 });
+    }),
     http.delete('/api/feeds/:id', ({ params }) => {
       deleted.push(String(params.id));
       followed = [untitledFeed];
@@ -30,6 +35,8 @@ test('confirming removes the feed and returns to All feeds without it', async ()
   expect(deleted).toEqual(['1']);
   const nav = screen.getByRole('navigation', { name: 'Feeds' });
   await waitFor(() => expect(within(nav).queryByRole('link', { name: 'Metadata' })).not.toBeInTheDocument());
+  // All feeds asks for the articles again, so the removed feed's articles leave the list.
+  await waitFor(() => expect(documentRequests).toContain('all'));
 });
 
 test('cancelling changes nothing', async () => {
@@ -58,4 +65,7 @@ test('the Remove button is disabled while removing', async () => {
   const dialog = await openRemove();
   await userEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
   expect(await within(dialog).findByRole('button', { name: 'Removing…' })).toBeDisabled();
+  expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled();
+  await userEvent.keyboard('{Escape}');
+  expect(screen.getByRole('dialog', { name: 'Stop following Metadata?' })).toBeInTheDocument();
 });

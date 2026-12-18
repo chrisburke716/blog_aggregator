@@ -33,7 +33,7 @@ function NotFoundPage() {
     <Container maxWidth="md">
       <Stack spacing={2} sx={{ alignItems: 'flex-start' }}>
         <Typography variant="h1">Page not found</Typography>
-        <NavLink to="/">Back to articles</NavLink>
+        <NavLink to="/">Back to all feeds</NavLink>
       </Stack>
     </Container>
   );

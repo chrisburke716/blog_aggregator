@@ -69,7 +69,8 @@ function FeedView({ feed }: { feed: Schemas['FeedResponse'] }) {
           <Typography variant="h1" sx={{ overflowWrap: 'anywhere' }}>
             {feedName(feed)}
           </Typography>
-          {feed.site_url && (
+          {/* site_url is the feed's own <link>, unchecked: never put a javascript: URL in href. */}
+          {feed.site_url && /^https?:\/\//i.test(feed.site_url) && (
             <Link href={feed.site_url} target="_blank" rel="noopener noreferrer">
               Visit site
             </Link>

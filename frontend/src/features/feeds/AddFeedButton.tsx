@@ -16,9 +16,17 @@ import { feedName } from '../../format';
 export function AddFeedButton() {
   const navigate = useNavigate();
   const [dialogOpen, setDialogOpen] = useState(false);
+  // Lifted from the form: closing mid-request would unmount it and drop the success step.
+  const addFeed = useAddFeed();
   // Separate from `noticeOpen`: the Alert keeps its text while the Snackbar fades out.
   const [notice, setNotice] = useState('');
   const [noticeOpen, setNoticeOpen] = useState(false);
+
+  function close() {
+    if (addFeed.isPending) return;
+    addFeed.reset();
+    setDialogOpen(false);
+  }
 
   function handleAdded(feed: Schemas['FeedResponse'], created: boolean) {
     setDialogOpen(false);
@@ -32,9 +40,16 @@ export function AddFeedButton() {
       <Button variant="outlined" fullWidth sx={{ mb: 1 }} onClick={() => setDialogOpen(true)}>
         Add feed
       </Button>
-      <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} fullWidth maxWidth="sm">
-        {/* Unmounted when closed, so reopening starts with an empty field and no old error. */}
-        <AddFeedForm onCancel={() => setDialogOpen(false)} onAdded={handleAdded} />
+      <Dialog open={dialogOpen} onClose={close} fullWidth maxWidth="sm">
+        {/* Unmounted when closed, so reopening starts with an empty field. */}
+        <AddFeedForm
+          pending={addFeed.isPending}
+          error={addFeed.error}
+          onCancel={close}
+          onSubmit={(url) =>
+            addFeed.mutate(url, { onSuccess: ({ feed, created }) => handleAdded(feed, created) })
+          }
+        />
       </Dialog>
       <Snackbar open={noticeOpen} autoHideDuration={6000} onClose={() => setNoticeOpen(false)}>
         <Alert severity="success" onClose={() => setNoticeOpen(false)} variant="filled">
@@ -46,21 +61,23 @@ export function AddFeedButton() {
 }
 
 type FormProps = {
+  pending: boolean;
+  error: Error | null;
   onCancel: () => void;
-  onAdded: (feed: Schemas['FeedResponse'], created: boolean) => void;
+  onSubmit: (url: string) => void;
 };
 
-function AddFeedForm({ onCancel, onAdded }: FormProps) {
-  const addFeed = useAddFeed();
+function AddFeedForm({ pending, error, onCancel, onSubmit }: FormProps) {
   const [url, setUrl] = useState('');
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    addFeed.mutate(url.trim(), { onSuccess: ({ feed, created }) => onAdded(feed, created) });
+    onSubmit(url.trim());
   }
 
   return (
-    <form onSubmit={handleSubmit}>
+    // noValidate: the browser would reject "example.com" with its own popup; the API's message says what to type.
+    <form onSubmit={handleSubmit} noValidate>
       <DialogTitle>Add a feed</DialogTitle>
       <DialogContent>
         <TextField
@@ -72,16 +89,18 @@ function AddFeedForm({ onCancel, onAdded }: FormProps) {
           value={url}
           onChange={(e) => setUrl(e.target.value)}
         />
-        {addFeed.error && (
+        {error && (
           <Alert severity="error" sx={{ mt: 2 }}>
-            {addFeed.error.message}
+            {error.message}
           </Alert>
         )}
       </DialogContent>
       <DialogActions>
-        <Button onClick={onCancel}>Cancel</Button>
-        <Button type="submit" variant="contained" disabled={!url.trim() || addFeed.isPending}>
-          {addFeed.isPending ? 'Adding…' : 'Add'}
+        <Button onClick={onCancel} disabled={pending}>
+          Cancel
+        </Button>
+        <Button type="submit" variant="contained" disabled={!url.trim() || pending}>
+          {pending ? 'Adding…' : 'Add'}
         </Button>
       </DialogActions>
     </form>

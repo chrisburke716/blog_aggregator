@@ -79,3 +79,32 @@ test('the feed page shows a skeleton while the feeds load', async () => {
   renderRoute('/feeds/1');
   expect(await screen.findByRole('status', { name: 'Loading feed' })).toBeInTheDocument();
 });
+
+test('Refresh updates the feed’s fetch status', async () => {
+  let refreshed = false;
+  server.use(
+    http.get('/api/feeds', () =>
+      HttpResponse.json([
+        refreshed
+          ? { ...metadataFeed, last_fetch_status: 'error', last_fetch_error: 'HTTP 503' }
+          : metadataFeed,
+      ]),
+    ),
+    http.post('/api/feeds/refresh', () => {
+      refreshed = true;
+      return HttpResponse.json([]);
+    }),
+  );
+  renderRoute('/feeds/1');
+  await userEvent.click(await screen.findByRole('button', { name: 'Refresh' }));
+  expect(await screen.findByText('Last fetch failed: HTTP 503')).toBeInTheDocument();
+});
+
+test('a site URL that isn’t http(s) gets no link', async () => {
+  server.use(
+    http.get('/api/feeds', () => HttpResponse.json([{ ...metadataFeed, site_url: 'javascript:alert(1)' }])),
+  );
+  renderRoute('/feeds/1');
+  await screen.findByRole('heading', { level: 1, name: 'Metadata' });
+  expect(screen.queryByRole('link', { name: 'Visit site' })).not.toBeInTheDocument();
+});

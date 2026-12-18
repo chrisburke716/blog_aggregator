@@ -140,3 +140,37 @@ same invalidation (`feeds` + `documents`) the sidebar test proves for feeds; the
 
 **Step 6** Verify. `make check` green (65 frontend tests). jsdom prints "Not implemented: Window's scrollTo()"
 from the router's navigation in tests; it's noise, not a failure. Manual QA follows as its own workflow step.
+
+## Review
+
+`/multi-review` on PR #13 (bugs, ponytail, spec, frontend). Every fix below got a failing test first.
+
+Fixed:
+- **Adding a feed flashed "You don't follow this feed"** (all four reviewers). The app went to the new feed's page
+  before the feeds refetch landed. `useAddFeed` now awaits the invalidation, so "Adding…" lasts until the list is
+  fresh. The test needed a 50ms delay on the refetch to go red; without it MSW answered before the page rendered.
+- **Refresh left feed status stale** (bugs, ponytail, spec). `useRefreshFeeds` now invalidates feeds too, so the
+  "Last fetch failed" warning and titles update.
+- **Closing a dialog mid-request lost the follow-up** (bugs, frontend). The mutations moved up into
+  `AddFeedButton`/`RemoveFeedButton`, and Escape, backdrop and Cancel do nothing while pending.
+- **`site_url` went into `href` unchecked** (frontend). It comes from the feed's own `<link>`; "Visit site" now
+  shows only for http(s).
+- **`type="url"` blocked bare domains with the browser's popup** (bugs, frontend). The form is `noValidate`, so
+  "example.com" reaches the API and shows "Enter an http(s) URL".
+- **"Back to articles" left over from the rename** (spec, frontend): now "Back to all feeds".
+- **No test that a removed feed's articles leave the list** (spec): the remove test now checks All feeds asks for
+  articles again.
+
+Dropped:
+- **Remove may flash "not followed"** (bugs, med). Not real: the navigation runs before the not-awaited refetch
+  can land, as ponytail also noted. Awaiting it here would cause the flash, so it stays not awaited, with a comment.
+- **A failed background refetch replaces cached data with an error** (bugs, med). This is the existing pattern in
+  `ArticlesView` (the frontend skill's two retry paths), not new here.
+
+### Lessons
+- A test that only waits with `findBy…` can't catch a flash of a wrong state. When a page depends on a refetch
+  after navigation, assert the wrong state is absent right after the navigation, with a slow handler.
+- Per-call `mutate(..., { onSuccess })` callbacks die with the component. Keep a mutation in the component that
+  outlives the dialog. Worth a line in the frontend skill.
+- Writing step 3's route before its tests (because step 2's test needed the route) was cleaner as one step:
+  plan steps that share a route should be one step.

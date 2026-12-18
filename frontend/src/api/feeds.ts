@@ -23,6 +23,7 @@ export function useAddFeed() {
       // 200 means the URL was already a feed (now followed again if it was removed).
       return { feed: result.data, created: result.response.status === 201 };
     },
+    // Awaited: the caller opens the new feed's page, which looks the feed up in this list.
     onSuccess: () => invalidateFeedsAndDocuments(queryClient),
   });
 }
@@ -32,7 +33,8 @@ export function useRemoveFeed() {
   return useMutation({
     mutationFn: async (feedId: number) =>
       ensureOk(await client.DELETE('/api/feeds/{feed_id}', { params: { path: { feed_id: feedId } } })),
-    onSuccess: () => invalidateFeedsAndDocuments(queryClient),
+    // Not awaited: the caller leaves the removed feed's page, which would show "not followed" once the list is fresh.
+    onSuccess: () => void invalidateFeedsAndDocuments(queryClient),
   });
 }
 
@@ -40,14 +42,17 @@ export function useRefreshFeeds() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async () => ensureOk(await client.POST('/api/feeds/refresh')),
-    // Not awaited: the caller may move to another page, so waiting for this one's refetch would only delay it.
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: documentKeys.all }),
+    // Refresh changes each feed's fetch status and title too. Not awaited: the caller may move to another page,
+    // so waiting for this one's refetch would only delay it.
+    onSuccess: () => void invalidateFeedsAndDocuments(queryClient),
   });
 }
 
 function invalidateFeedsAndDocuments(queryClient: ReturnType<typeof useQueryClient>) {
-  void queryClient.invalidateQueries({ queryKey: feedKeys.all });
-  void queryClient.invalidateQueries({ queryKey: documentKeys.all });
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: feedKeys.all }),
+    queryClient.invalidateQueries({ queryKey: documentKeys.all }),
+  ]);
 }
 
 // 422/502 carry a string from the API; FastAPI's own URL validation sends a list of field errors instead.

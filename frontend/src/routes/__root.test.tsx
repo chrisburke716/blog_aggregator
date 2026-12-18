@@ -19,5 +19,5 @@ test('unknown paths show a not-found page inside the shell', async () => {
 
   expect(await screen.findByRole('heading', { level: 1, name: 'Page not found' })).toBeInTheDocument();
   expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Back to articles' })).toHaveAttribute('href', '/');
+  expect(screen.getByRole('link', { name: 'Back to all feeds' })).toHaveAttribute('href', '/');
 });

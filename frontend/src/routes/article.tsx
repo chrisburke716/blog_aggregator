@@ -26,7 +26,7 @@ function ArticlePage() {
     <Container maxWidth="md">
       <Stack spacing={3}>
         <NavLink to="/" sx={{ alignSelf: 'flex-start' }}>
-          Back to articles
+          Back to all feeds
         </NavLink>
         {Number.isInteger(id) && id > 0 ? <ArticleView id={id} /> : <NotFound />}
       </Stack>
