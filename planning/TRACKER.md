@@ -18,7 +18,7 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | M0 | Planning: tech stack, architecture, tracking | done | Stack (T-002), architecture (T-004), testing approach ([docs/testing.md](../docs/testing.md)) |
 | M1 | Project setup: scaffolding, tooling, Claude context | done | Backend (T-005) and frontend (T-006) scaffolds, Claude context (T-007), CI (T-014) and the `/qa` skill (T-015) |
 | M2 | POC: pull articles from 1 RSS feed and display | done | DB (T-008), ingestion (T-009), read API (T-010), article list + page with Refresh (T-011). Q-01/Q-07 to revisit now that the POC runs |
-| M3 | Add feeds manually | todo | |
+| M3 | Add feeds manually | in-progress | |
 | M4 | Summaries ("why I'd care") | todo | First LLM feature — settles D-05/D-06 |
 | M5 | Scoring / rating | todo | Blocked on Q-04, Q-05 |
 | M6 | Suggestions (from feeds) | todo | Blocked on Q-01, Q-02 |
@@ -45,7 +45,7 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | [T-009](tickets/T-009-rss-ingestion.md) | RSS → DB ingestion (single feed) | M2 | done | — |
 | [T-010](tickets/T-010-document-read-api.md) | Document read: repo + service + API | M2 | done | — |
 | [T-011](tickets/T-011-fe-feed-view.md) | FE: article list + article page | M2 | done | — |
-| [T-012](tickets/T-012-feed-api.md) | Feed service + API (add/list/remove feeds) | M3 | todo | — |
+| [T-012](tickets/T-012-feed-api.md) | Feed service + API (add/list/remove feeds) | M3 | in-progress | — |
 | [T-013](tickets/T-013-fe-add-feed.md) | FE: manage feeds + filter by feed | M3 | todo | T-012 |
 | [T-017](tickets/T-017-second-feed-quirks.md) | Second feed: hamel stubs extraction + Blogger backfill | M3 | todo | — |
 

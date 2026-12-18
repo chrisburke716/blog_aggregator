@@ -2,7 +2,7 @@
 id: T-012
 title: "Feed service + API: add / list / remove"
 milestone: M3
-status: todo
+status: in-progress
 blocked_by: [T-009]
 ---
 
@@ -18,3 +18,65 @@ blocked_by: [T-009]
   flips that row back to `active`, and its old articles reappear.
 - From T-011: `POST /api/feeds/refresh` refreshes active feeds one after another inside the request (30s timeout
   each; `# shortcut:` in `services/ingestion.py`). Move to the thread pool (or a background job) once feeds grow.
+
+## Plan
+User-visible: API only (`/docs`, `curl`); the UI for it is T-013. `make gen-api` regenerates the frontend schema.
+
+Decided here (one clear answer, not open points):
+- One new `FeedService` (`services/feed.py`) owns add / list / remove; routers call it only. Initial ingestion
+  reuses `IngestionService.refresh(feed)` (lock, error storage, commit all included).
+  `# shortcut:` adding fetches the feed twice (validate, then refresh); fine for one user adding by hand.
+- Discovery: when the fetched URL doesn't parse as a feed, read `<link rel="alternate">` tags of type
+  `application/rss+xml` / `application/atom+xml` from the HTML (stdlib `html.parser`, relative hrefs resolved),
+  take the first one, fetch and parse it. No probing of common paths (`/feed`, `/rss.xml`): `# shortcut:`, add
+  if a real site needs it.
+- URLs are matched exactly (after pydantic `HttpUrl` normalization), no http/https or trailing-slash folding.
+- Errors: 422 for a non-http(s) URL (pydantic) and for "no feed found at this URL"; 502 when fetching fails
+  (as refresh does). `DELETE` is a soft delete (T-008): 204, idempotent on an already removed feed, 404 unknown.
+- Adapter detection at add time stays with T-017 (added to its Carried over); new feeds get `generic`.
+
+1. **Discovery helper** (`ingestion/discovery.py`, `tests/ingestion/test_discovery.py`). Tests: finds RSS and
+   Atom alternate links in document order; resolves a relative href against the page URL; ignores other `rel`s
+   and non-feed types (e.g. `text/html` alternates, stylesheets); a page with none gives an empty list.
+2. **FeedService + repo** (`services/feed.py`, `repos/feed.py` `list_followed`,
+   `tests/services/test_feed_service.py`, fake client over `httpx.MockTransport`). Tests:
+   - adding a feed URL creates an `active` feed with its title and ingests its articles;
+   - adding a homepage URL discovers the feed link and stores the feed URL, not the homepage;
+   - a page that is neither a feed nor links one raises and creates nothing;
+   - a fetch failure raises and creates nothing;
+   - re-adding per open point 1 (existing active feed, removed feed whose old articles reappear in the article
+     list, and a homepage whose discovered feed URL already exists);
+   - removing a feed sets `removed`, keeps its articles, and stops it from being refreshed by `refresh_all`;
+     removing an unknown id raises;
+   - the list follows open point 2.
+3. **API** (`api/routers/feeds.py`, `api/schemas/feed.py` `FeedCreate` / `FeedResponse`, `api/deps.py`,
+   `tests/api/test_feeds_api.py`, `frontend/src/api/schema.d.ts` via `make gen-api`). `FeedResponse`: id,
+   feed_url, site_url, title, status, last_fetched_at, last_fetch_status, last_fetch_error. Tests:
+   `POST /api/feeds` returns 201 and the feed (200 for an existing one per open point 1); 422 for `ftp://...`
+   and for a page with no feed; 502 on a fetch failure; `GET /api/feeds` returns the list; `DELETE` returns 204,
+   204 again, 404 for an unknown id.
+4. **Docs** (`docs/architecture.md` ingestion "Now" and feed API, `services/seed.py` docstring, T-017 Carried
+   over, decision log). Verification: `make check`.
+
+### Open points
+1. **Adding a URL that is already a feed.** T-008 settled that a `removed` feed flips back to `active` with its
+   old articles. Open: an existing `active` one, and `paused` / `candidate` ones.
+   - (a) Idempotent: return the existing feed with 200 (no refetch if active); `removed`, `paused` and
+     `candidate` flip to `active` and get refreshed. New feeds get 201.
+   - (b) 409 "already following" for `active`; flips as in (a) for the rest.
+   **Recommend: (a).** Adding twice isn't an error for one user; T-013 can still say "already following" from
+   the 200 vs 201. Adding is the explicit "poll this" ask, so a paused or candidate feed becomes active.
+2. **What `GET /api/feeds` lists.**
+   - (a) The feeds I follow: everything except `removed` and `candidate` (candidates are M7 suggestions).
+   - (b) Everything, with status, and the UI filters.
+   **Recommend: (a)**, matching how T-010 hides removed feeds' articles; M7 can add a candidates view.
+3. **OPML import** (optional in Scope).
+   - (a) Defer to a new M3 ticket. (b) Drop it. (c) Do it here.
+   **Recommend: (a).** Separate parsing and bulk-add error reporting; not needed to add feeds by hand.
+4. **T-011 carry-over: sequential `refresh_all`.** More feeds make Refresh slower (30s timeout per dead feed).
+   - (a) Keep the shortcut; carry it to a new M3 ticket for scheduled polling + parallel refresh (Q-08 put
+     scheduling in M3, and no ticket holds it yet).
+   - (b) Move refresh to the thread pool here.
+   **Recommend: (a).** Out of this ticket's scope, and the scheduler changes how refresh runs anyway.
+
+No architecture exceptions needed. `blocked_by` T-009 is done.
