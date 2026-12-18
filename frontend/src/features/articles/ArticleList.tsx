@@ -11,7 +11,12 @@ type Props = { items: Schemas['DocumentSummary'][]; loading?: boolean };
 
 export function ArticleList({ items, loading = false }: Props) {
   return (
-    <List disablePadding aria-busy={loading} sx={{ opacity: loading ? 0.5 : 1, transition: 'opacity 0.2s' }}>
+    <List
+      disablePadding
+      aria-label="Articles"
+      aria-busy={loading}
+      sx={{ opacity: loading ? 0.5 : 1, transition: 'opacity 0.2s' }}
+    >
       {items.map((doc) => (
         <ListItem key={doc.id} divider disableGutters sx={{ py: 2 }}>
           <Stack spacing={0.5}>

@@ -34,7 +34,8 @@ frontend/src/
     client.ts           # the openapi-fetch client, `ensureOk`, `Schemas` type
     <resource>.ts       # query keys + hooks per resource: documents.ts, feeds.ts
   router.ts             # builds the route tree; register every new route here
-  routes/               # one file per route (code-based TanStack Router: createRoute), __root.tsx = shell
+  routes/               # one file per route (code-based TanStack Router: createRoute), __root.tsx = shell;
+                        # feeds.tsx = pathless layout (sidebar) around the article list pages; each layout sets its width
   components/           # shared presentational components
   features/<name>/      # components used by one feature only; promote to components/ when reused
   test/                 # setup.ts, server.ts + handlers.ts (MSW), render.tsx (renderWithProviders)
@@ -68,6 +69,10 @@ Tests sit next to the code: `ArticleList.tsx` + `ArticleList.test.tsx`.
 - Mutations report their outcome too, including the empty one ("nothing to refresh"), not only success
   and failure. A Snackbar or Dialog keeps its content in state separate from `open`, or it goes blank while
   it fades out; test that it still shows its text right after closing.
+- A per-call `mutate(vars, { onSuccess })` callback is dropped if its component unmounts first. Keep the
+  mutation in a component that outlives the dialog, and don't let the dialog close while it is pending.
+- When a mutation's caller navigates to a page that reads the invalidated query, return the invalidation
+  from the hook's `onSuccess` so the mutation waits for fresh data; otherwise the page flashes the old state.
 - Retry has two paths. A query that has never had data goes back to `isPending` (with `error` cleared) when
   it refetches, so the loading state shows again. A query that had data and then failed stays in `error`
   while it refetches, so the error view needs its own busy state (`disabled={isFetching}`). Test both.

@@ -219,6 +219,8 @@ test('the list is marked busy while the next page loads', async () => {
   renderRoute('/');
   await screen.findAllByRole('listitem');
   await userEvent.click(screen.getByRole('button', { name: 'Go to page 2' }));
-  expect(screen.getAllByRole('list')[0]).toHaveAttribute('aria-busy', 'true');
-  await waitFor(() => expect(screen.getAllByRole('list')[0]).toHaveAttribute('aria-busy', 'false'));
+  expect(screen.getByRole('list', { name: 'Articles' })).toHaveAttribute('aria-busy', 'true');
+  await waitFor(() =>
+    expect(screen.getByRole('list', { name: 'Articles' })).toHaveAttribute('aria-busy', 'false'),
+  );
 });

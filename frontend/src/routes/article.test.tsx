@@ -26,7 +26,7 @@ test('shows the title, feed, author, date, a link to the original and the conten
   expect(original).toHaveAttribute('href', 'https://example.com/best-of-2026');
   expect(original).toHaveAttribute('target', '_blank');
   expect(original).toHaveAttribute('rel', 'noopener noreferrer');
-  expect(screen.getByRole('link', { name: 'Back to articles' })).toHaveAttribute('href', '/');
+  expect(screen.getByRole('link', { name: 'Back to all feeds' })).toHaveAttribute('href', '/');
   expect(screen.getByRole('article')).toHaveTextContent('Hello there.');
 });
 
@@ -89,7 +89,7 @@ test('a missing article says so and links back', async () => {
   );
   renderRoute('/articles/999');
   expect(await screen.findByRole('heading', { level: 1, name: 'Article not found' })).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Back to articles' })).toHaveAttribute('href', '/');
+  expect(screen.getByRole('link', { name: 'Back to all feeds' })).toHaveAttribute('href', '/');
 });
 
 test('a non-number id is not found without asking the API', async () => {

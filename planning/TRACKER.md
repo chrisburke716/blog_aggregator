@@ -18,7 +18,7 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | M0 | Planning: tech stack, architecture, tracking | done | Stack (T-002), architecture (T-004), testing approach ([docs/testing.md](../docs/testing.md)) |
 | M1 | Project setup: scaffolding, tooling, Claude context | done | Backend (T-005) and frontend (T-006) scaffolds, Claude context (T-007), CI (T-014) and the `/qa` skill (T-015) |
 | M2 | POC: pull articles from 1 RSS feed and display | done | DB (T-008), ingestion (T-009), read API (T-010), article list + page with Refresh (T-011). Q-01/Q-07 to revisit now that the POC runs |
-| M3 | Add feeds manually | in-progress | Feeds API done (T-012): add by feed or homepage URL, list, soft remove. UI in T-013 |
+| M3 | Add feeds manually | in-progress | Feeds API (T-012): add by feed or homepage URL, list, soft remove. Feeds view UI (T-013): sidebar, per-feed pages, add and remove. Left: T-017, T-018, T-019 |
 | M4 | Summaries ("why I'd care") | todo | First LLM feature — settles D-05/D-06 |
 | M5 | Scoring / rating | todo | Blocked on Q-04, Q-05 |
 | M6 | Suggestions (from feeds) | todo | Blocked on Q-02. Views and article states settled in [views-and-states.md](views-and-states.md) (`document_state`, Suggestions/Feeds/Library) |
@@ -46,7 +46,7 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | [T-010](tickets/T-010-document-read-api.md) | Document read: repo + service + API | M2 | done | — |
 | [T-011](tickets/T-011-fe-feed-view.md) | FE: article list + article page | M2 | done | — |
 | [T-012](tickets/T-012-feed-api.md) | Feed service + API (add/list/remove feeds) | M3 | done | — |
-| [T-013](tickets/T-013-fe-add-feed.md) | FE: manage feeds + filter by feed | M3 | todo | — |
+| [T-013](tickets/T-013-fe-add-feed.md) | FE: manage feeds + filter by feed | M3 | done | — |
 | [T-017](tickets/T-017-second-feed-quirks.md) | Second feed: hamel stubs extraction + Blogger backfill | M3 | todo | — |
 | [T-018](tickets/T-018-opml-import.md) | OPML import | M3 | todo | — |
 | [T-019](tickets/T-019-scheduled-polling.md) | Scheduled polling + parallel refresh | M3 | todo | — |
@@ -93,6 +93,7 @@ M2 is done (2026-12-17): write M4+ tickets after revisiting Q-01/Q-07 with the r
 
 | Date | ID | Decision | Notes |
 |------|----|----------|-------|
+| 2026-12-18 | T-013 | Feeds view UI: one feed's articles live on a page per feed (`/feeds/$feedId`, same list component and endpoint, `?page=` stays a query param). "Add feed" sits in the Feeds sidebar, "Remove" on the feed's page behind a confirm dialog (no undo); no separate manage-feeds page. Nav "Home" → "Feeds", heading "All feeds". Article list pages widen to `lg` with a sidebar; the article page stays `md` | [T-013](tickets/T-013-fe-add-feed.md) |
 | 2026-12-18 | Q-03 | No favorite flag: "great" is a user rating (M8). Article triage `new` → `saved` \| `dismissed`, with unsave → new, dismiss allowed from saved, undo dismiss → new. Done is an independent flag (Library → Done includes unsaved articles). Untriaged articles never expire from Suggestions. Storage: `triage` enum + `triaged_at`, `done_at`, `opened_at`. Feeds view shows everything; an untriaged toggle is optional | [views-and-states.md](views-and-states.md) |
 | 2026-12-18 | Q-01, Q-07 | Hybrid views: Suggestions, Feeds, Library as presets over one list endpoint; filters in the URL; search is a filter. Followed-feed articles appear in Suggestions. "Read" splits into triaged (saved/dismissed), done (finished, what matters) and opened (signal only); the UI avoids "read". Triage is a small state machine, the others are independent flags. Landing: All feeds until M5, then Suggestions | [views-and-states.md](views-and-states.md) |
 | 2026-12-17 | T-012 | Adding a feed URL that already exists is idempotent: 200 with the feed (201 for new); `removed`/`paused`/`candidate` flip to `active` and refresh. `GET /api/feeds` lists followed feeds (not removed, not candidates), unpaginated (exception in architecture.md). Discovery uses `<link rel="alternate">` only. OPML import split to T-018; scheduled polling and parallel refresh to T-019 | [T-012](tickets/T-012-feed-api.md) |
