@@ -102,3 +102,10 @@ the article page's feed name to the feed page (cheap, but not asked; say if you 
 No architecture exceptions needed.
 
 *Go-ahead 2026-12-18*
+
+## Build log
+
+**Step 1** Feeds hooks. Red: `feeds.test.tsx` failed with `useAddFeed is not a function` (6 tests). Green after
+`useFeeds`/`useAddFeed`/`useRemoveFeed` in `api/feeds.ts`. `useAddFeed` reads `result.data` itself instead of
+`ensureOk`, which would lose the 201/200 distinction and the readable `detail`. MSW fixtures `metadataFeed` and
+`untitledFeed` (paused, no title) are named consts: `noUncheckedIndexedAccess` makes `feeds[0]` possibly undefined.

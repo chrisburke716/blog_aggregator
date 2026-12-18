@@ -35,6 +35,30 @@ export const detail: Schemas['DocumentDetail'] = {
   content_html: '<p>Hello <a href="https://example.com/x">there</a>.</p>',
 };
 
+export const metadataFeed: Schemas['FeedResponse'] = {
+  id: 1,
+  feed_url: 'https://example.com/feed.xml',
+  site_url: 'https://example.com',
+  title: 'Metadata',
+  status: 'active',
+  last_fetched_at: '2026-12-17T10:00:00Z',
+  last_fetch_status: 'ok',
+  last_fetch_error: null,
+};
+
+export const untitledFeed: Schemas['FeedResponse'] = {
+  id: 2,
+  feed_url: 'https://hamel.example/index.xml',
+  site_url: null,
+  title: null,
+  status: 'paused',
+  last_fetched_at: null,
+  last_fetch_status: null,
+  last_fetch_error: null,
+};
+
+export const feeds = [metadataFeed, untitledFeed];
+
 // Default happy-path handlers. Tests override with server.use(...) for error and empty cases.
 export const handlers = [
   http.get('/api/documents', () =>
@@ -42,4 +66,7 @@ export const handlers = [
   ),
   http.get('/api/documents/:id', () => HttpResponse.json(detail satisfies Schemas['DocumentDetail'])),
   http.post('/api/feeds/refresh', () => HttpResponse.json([] satisfies Schemas['RefreshResponse'][])),
+  http.get('/api/feeds', () => HttpResponse.json(feeds satisfies Schemas['FeedResponse'][])),
+  http.post('/api/feeds', () => HttpResponse.json(metadataFeed, { status: 201 })),
+  http.delete('/api/feeds/:id', () => new HttpResponse(null, { status: 204 })),
 ];
