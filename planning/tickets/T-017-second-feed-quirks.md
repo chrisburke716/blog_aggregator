@@ -19,6 +19,8 @@ blocked_by: [T-009]
   teaser before ingesting a second RSS feed.
 - From T-009 review: the dedupe fallback relies on the feed's site URL. With no channel `<link>`, link-out stubs
   that share one guid/link would collapse into one document.
+- From T-012: `POST /api/feeds` creates feeds with `adapter=generic`; detect the adapter (Blogger URL pattern)
+  when a feed is added, in `FeedService.add`.
 - From T-009: the service always uses the generic adapter (`# shortcut:` in `services/ingestion.py`); dispatch
   on `feed.adapter` when the blogger adapter lands.
 - From T-011: murat (Blogger) posts write math as LaTeX that the site renders with MathJax; the article page
