@@ -2,7 +2,7 @@
 id: T-017
 title: "Second feed: hamel stubs extraction + Blogger backfill"
 milestone: M3
-status: todo
+status: in-progress
 blocked_by: [T-009]
 ---
 
@@ -26,3 +26,107 @@ blocked_by: [T-009]
 - From T-011: murat (Blogger) posts write math as LaTeX that the site renders with MathJax; the article page
   shows raw `$...$`. Runs of `<br>` in Blogger HTML leave large gaps on the article page. Decide whether to
   render math (e.g. KaTeX) and collapse `<br>` runs at ingestion or display.
+
+## Plan
+
+### What changed since T-003 (live feeds, 2026-12-18)
+- **hamel.dev no longer uses `content:encoded`.** 13/20 items put the whole post in `<description>` (405 to 18k
+  words of text) with a real article URL. 7/20 are link-out stubs whose `link` and `guid` are `https://hamel.dev/`
+  (4 to 20 words). Today every hamel item would be stored as `stub`, so the T-009 carried-over question ("full
+  description vs teaser") is the main fix here, not extraction.
+- hamel's site-URL stubs can't be extracted: the feed has no article URL for them. They stay `stub` (architecture.md
+  already says so).
+- murat's feed declares `<generator>Blogger</generator>`, so the Blogger adapter can be detected from the feed
+  itself, custom domains included.
+
+### Steps
+1. **A long description counts as full content.** `ingestion/content.py`: with no `content_html`, a summary whose
+   text is at least `FULL_DESCRIPTION_WORDS = 150` words is stored as `full` (html, text, word count from the
+   summary; raw HTML is the summary as received). Fixture: a trimmed copy of the live hamel feed shape
+   (`hamel_description_rss.xml`: 2 full-description items, 2 site-URL stubs, 1 short teaser with a real URL).
+   Tests:
+   - an RSS item with a 150+ word description and no `content:encoded` is stored `full`, with its text and word count
+   - a one-line description is still `stub` with the description as excerpt
+   - `content:encoded` still wins over a long description
+   - ingesting the hamel-shaped fixture gives 2 full, 3 stubs, 5 documents (site-URL stubs don't collapse)
+2. **Stored stubs are reprocessed on refresh**, so a feed ingested before this change (or before extraction)
+   upgrades. `services/ingestion.py`: an existing `stub` document is refilled when processing would now give it
+   content (full, or an extraction attempt for a real URL); site-URL stubs are left alone and not counted as updated.
+   Tests:
+   - a document stored as `stub` becomes `full` on the next refresh of a feed that now has the long description
+   - refreshing a feed with site-URL stubs twice reports 0 updated the second time
+3. **Extraction for stubs with a real article URL.** Add `trafilatura` (D-04). `ingestion/extract.py`: pure
+   `extract(page: bytes, url) -> ProcessedContent | None` (trafilatura to HTML with formatting, links, images;
+   then the same nh3 sanitize + text as feed content; status `extracted`, raw HTML = trafilatura's HTML, not the
+   whole page). The service fetches the page with the existing `FeedClient.fetch` (a plain GET) for a new or
+   reprocessed stub whose URL isn't the site URL; fetch error or nothing extracted → `failed`, excerpt kept, and the
+   refresh still succeeds. `extracted`/`failed` documents aren't fetched again (no retry; `# shortcut:`).
+   Tests:
+   - a teaser item whose article page is a fixture HTML file is stored `extracted` with the article's text, not the page chrome
+   - an article page that 404s leaves the document `failed` with its excerpt, and the refresh reports `ok`
+   - a site-URL stub is never fetched (the fake client sees no request for it)
+   - an `extracted` document isn't fetched again on the next refresh
+   - `extract` returns None for a page with no article (empty body)
+4. **Blogger adapter, detected from the feed.** `ingestion/adapters/blogger.py`: `page_url(feed_url, start, size)`
+   (adds `start-index`/`max-results`, keeps other query params); parsing stays the generic one. `FeedData` gains
+   `generator`; a refresh sets `feed.adapter = "blogger"` when the feed says Blogger. This replaces the
+   `# shortcut:` in `services/ingestion.py` and covers both newly added feeds (add runs a refresh) and the already
+   seeded murat feed, with no data migration.
+   Tests:
+   - refreshing the murat fixture sets the feed's adapter to `blogger`; the hamel fixture leaves `generic`
+   - `page_url` builds `?start-index=151&max-results=150` and keeps an existing `alt=rss`
+5. **Backfill: `POST /api/feeds/{id}/backfill`.** `IngestionService.backfill(feed)` fetches pages of 150 from
+   `backfill_state["next_start"]` (default 1) to the end, upserts entries like a refresh (same dedupe, so overlap
+   with the latest entries is harmless), and commits after each page with the new cursor. A page with fewer than
+   150 entries ends it (`backfill_state["done"] = true`). It takes the refresh lock, and runs synchronously in the
+   request (murat: 6 pages). Router → `FeedService.backfill` → ingestion; response `{feed_id, new, updated, done}`.
+   Errors: 404 unknown feed, 409 removed, 409 feed has no backfill (not Blogger), 502 when a page fetch/parse fails
+   (cursor kept, so a re-run resumes). `make gen-api`.
+   Tests (one per layer, like `/api/health`):
+   - backfilling a Blogger feed over 3 fixture pages (150, 150, 20 entries) stores 320 documents and marks it done
+   - a failure on page 2 keeps page 1's documents and the cursor at 151; the next backfill resumes there
+   - backfilling a done feed fetches nothing; a generic feed gets 409; a removed feed 409; unknown 404
+   - the endpoint returns the counts and `done`, and 502 with the error when the fetch fails
+6. **Docs.** architecture.md "Ingestion flow" (description-as-full rule, extraction, adapter detection from the
+   feed, backfill endpoint), decision log rows, D-04 marked resolved for trafilatura.
+7. **Real feeds.** Against a temp DB: add `https://hamel.dev/` and check full vs stub counts; backfill murat and
+   check the count against the feed's `totalResults`. Log the numbers here.
+
+**User-visible:** hamel posts open in full on the article page; murat's archive goes back to its first post after
+one backfill call (no UI for it yet, see open point 3). Not visible: adapter detection, reprocessing.
+
+**Resolves:** D-04 (trafilatura for extraction). Carried-over items: description vs teaser (step 1), adapter
+detection and dispatch (step 4); the rest per open points 4-5.
+
+### Open points
+1. **When is a description "full content"?** It changes T-009's rule (only `content`/`content:encoded` is full).
+   - (a) text of 150+ words → `full` (hamel: stubs are ≤20 words, posts ≥405)
+   - (b) never trust descriptions; extract every real-URL stub from the web page (13 page fetches for hamel on
+     first add, and trafilatura's HTML is plainer than the feed's: code blocks and figures can suffer)
+   - (c) any description with block HTML (`<p>`, `<pre>`) → full (fragile: some teasers are one `<p>`)
+   **Recommend (a):** clean split on both real feeds, uses the author's own HTML, no extra fetches. A teaser
+   longer than 150 words would show as full but cut off; extraction catches the rest.
+2. **Build extraction now?** After point 1, neither murat nor hamel has an extractable stub, so step 3 serves feeds
+   we don't follow yet.
+   - (a) build it now (ticket scope; T-018's OPML import will bring teaser feeds)
+   - (b) drop step 3, carry extraction to T-018
+   **Recommend (a):** it's small and the ticket asks for it; the fixture tests keep it honest without a live user.
+   Cost: a refresh that finds new teasers fetches their pages inside the request (30s timeout each), until T-019.
+3. **How is backfill triggered?** Architecture says it's a separate operation, never inside a refresh.
+   - (a) `POST /api/feeds/{id}/backfill` only, run by hand (curl or `/docs`); T-019's scheduler later runs
+     unfinished backfills on its own
+   - (b) start it automatically after adding a Blogger feed, in a background thread
+   - (c) one page per normal refresh (breaks the architecture rule)
+   - (d) (a) plus a "Load older posts" button on the feed page (frontend work)
+   **Recommend (a):** smallest; murat needs it once; automatic runs belong with T-019's scheduler (carried there).
+4. **Adapter detection from `<generator>` instead of the URL pattern** (architecture.md says "by detecting the URL
+   pattern", T-012 carried "in `FeedService.add`"). Detecting at refresh covers custom-domain Blogger blogs and the
+   already-seeded murat feed without a migration. **Recommend:** detect from the feed, update architecture.md.
+5. **Out of scope, where to carry:**
+   - murat math (LaTeX) and `<br>` runs on the article page (from T-011): display work, not ingestion → new ticket
+     T-020 "Article rendering: math and `<br>` runs" (M3)
+   - dedupe of link-out stubs when a feed has no channel `<link>` (from T-009): no current feed hits it → T-018
+     (OPML brings unknown feeds)
+   - hamel posts older than its 20-item window (sitemap backfill, architecture.md "comes later") → a later ticket,
+     not now
+   **Recommend:** as listed.
