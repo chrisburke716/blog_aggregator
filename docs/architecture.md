@@ -44,6 +44,7 @@ backend/
     services/
     clients/                    # feed.py: FeedClient over httpx2
     ingestion/
+      discovery.py              # feed links from a page's <link rel="alternate"> (adding feeds)
       adapters/                 # generic.py (feedparser); blogger.py, sitemap.py later (T-017)
       types.py                  # EntryData, FeedData: what adapters return
       dedupe.py                 # dedupe key: guid -> normalized link -> hash
@@ -119,7 +120,8 @@ Conventions (T-008):
   (`feed.backfill_state["cursor"] = 2`) are saved. Plain `JSON` silently drops them. Only top-level keys are
   tracked: for a nested change, reassign the top-level value or call `flag_modified(obj, "backfill_state")`.
 - Articles of `removed` feeds stay in the DB but are excluded from the article list and feed filter (T-010).
-  Re-adding a removed feed's URL flips it back to `active` (T-012).
+  Adding a URL that is already a feed is idempotent (T-012): an `active` one comes back as is; `removed`,
+  `paused` or `candidate` flips to `active` (old articles reappear) and is refreshed.
 
 **Candidate feeds:** when a link/web document is ingested (M7/M10), we try to discover its site's feed
 (`<link rel="alternate">`, common paths). If one is found, we create a `feed` row with `status=candidate` (not
@@ -187,7 +189,12 @@ scheduler tick / POST /feeds/{id}/refresh / POST /feeds/refresh (all active) / a
   refreshes active feeds not fetched in the last 60 min (`BLOG_AGG_REFRESH_ON_STARTUP`, off in tests and on the
   QA stack). `POST /api/feeds/refresh` (T-011, the UI's Refresh button) refreshes every `active` feed one after
   another and always returns 200 with one result per feed, failures included. A process-wide lock serializes refreshes. Stubs stay `stub`; extraction and Blogger backfill are
-  T-017. Feeds come from `make seed` (the murat feed) until T-012's feeds API.
+  T-017.
+- **Adding feeds (T-012):** `FeedService.add` fetches the URL; if it isn't a feed, it tries the page's
+  `<link rel="alternate">` RSS/Atom links in order (`ingestion/discovery.py`, resolved against the page's URL
+  after redirects, normalized with pydantic `HttpUrl`) and takes the first that parses. It then looks the feed
+  URL up again (an existing feed is returned, not duplicated), creates the feed and runs a normal refresh (so the
+  URL is fetched twice). URLs match existing feeds exactly. `make seed` still adds the murat feed for dev.
 - **HTTP:** one `FeedClient` over `httpx2` per app (also Starlette's TestClient dependency, so one HTTP
   library), with conditional GET (ETag / Last-Modified).
 
@@ -207,6 +214,9 @@ which *database row* came from which prompt, though. So:
 - List endpoints are paginated (`limit`/`offset` to start) and return list-shaped schemas without article bodies.
   A page is `{items, total}` (`GET /api/documents`: newest first by `published_at`, falling back to `created_at`,
   then `id`). Documents of `removed` feeds are hidden from the list and the `feed_id` filter but still open by id.
+  Exception: `GET /api/feeds` is a plain unpaginated list (one user follows tens of feeds), the feeds I follow:
+  not `removed`, not `candidate`. `POST /api/feeds` is 201 for a new feed, 200 for an existing one, 422 when
+  no feed is found, 502 when the fetch fails; `DELETE /api/feeds/{id}` is a soft delete (204, idempotent).
 - Document detail exposes only the sanitized `content_html`; raw HTML and plain text stay internal.
 - The frontend gets a typed client generated from FastAPI's OpenAPI schema (`openapi-typescript` + `openapi-fetch`; see the frontend skill). `make gen-api` regenerates
   `frontend/src/api/schema.d.ts` from `create_app().openapi()` without a running server; the file is committed.

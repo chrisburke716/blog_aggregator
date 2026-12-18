@@ -1,6 +1,32 @@
-from pydantic import AliasPath, BaseModel, ConfigDict, Field
+from datetime import datetime
+from typing import Any
 
+from pydantic import AliasPath, BaseModel, ConfigDict, Field, HttpUrl
+
+from blog_aggregator.models import FeedStatus
 from blog_aggregator.services.ingestion import RefreshStatus
+
+
+class ErrorDetail(BaseModel):
+    # A string from our HTTPException, a list from FastAPI request validation (both can be 422).
+    detail: str | list[dict[str, Any]]
+
+
+class FeedCreate(BaseModel):
+    url: HttpUrl = Field(description="A feed URL, or a page that links its feed")
+
+
+class FeedResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    feed_url: str
+    site_url: str | None
+    title: str | None
+    status: FeedStatus
+    last_fetched_at: datetime | None
+    last_fetch_status: str | None
+    last_fetch_error: str | None
 
 
 class RefreshResponse(BaseModel):

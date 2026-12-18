@@ -80,3 +80,15 @@ def test_list_stale_returns_active_feeds_never_fetched_or_fetched_before_cutoff(
     make_feed(status=FeedStatus.REMOVED)
 
     assert FeedRepo(session).list_stale(cutoff) == [never, old]
+
+
+def test_list_excluding_skips_given_statuses_in_id_order(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    paused = make_feed(status=FeedStatus.PAUSED)
+    make_feed(status=FeedStatus.REMOVED)
+    active = make_feed()
+
+    got = FeedRepo(session).list_excluding({FeedStatus.REMOVED})
+
+    assert [f.id for f in got] == [paused.id, active.id]

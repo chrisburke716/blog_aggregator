@@ -69,3 +69,13 @@ def test_connection_error_raises_fetch_error() -> None:
 def test_malformed_url_raises_fetch_error(url: str) -> None:
     with pytest.raises(FeedFetchError):
         FeedClient(httpx.Client()).fetch(url)
+
+
+def test_result_carries_the_final_url_after_redirects() -> None:
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "old.example.com":
+            return httpx.Response(301, headers={"Location": "https://new.example.com/blog/"})
+        return httpx.Response(200, content=b"<html/>")
+
+    http = httpx.Client(transport=httpx.MockTransport(handle), follow_redirects=True)
+    assert FeedClient(http).fetch("https://old.example.com/").url == "https://new.example.com/blog/"

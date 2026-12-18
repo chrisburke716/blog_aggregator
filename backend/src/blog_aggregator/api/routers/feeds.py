@@ -1,7 +1,8 @@
 from fastapi import APIRouter, HTTPException, Response, status
 
-from blog_aggregator.api.deps import IngestionServiceDep
-from blog_aggregator.api.schemas.feed import RefreshResponse
+from blog_aggregator.api.deps import FeedServiceDep, IngestionServiceDep
+from blog_aggregator.api.schemas.feed import ErrorDetail, FeedCreate, FeedResponse, RefreshResponse
+from blog_aggregator.services.feed import FeedUnreachableError, NoFeedFoundError
 from blog_aggregator.services.ingestion import (
     FeedNotFoundError,
     FeedRemovedError,
@@ -9,6 +10,50 @@ from blog_aggregator.services.ingestion import (
 )
 
 router = APIRouter(tags=["feeds"])
+
+
+@router.get("/feeds", response_model=list[FeedResponse])
+def list_feeds(service: FeedServiceDep) -> list[FeedResponse]:
+    """The feeds I follow: removed feeds and candidates are left out."""
+    return [FeedResponse.model_validate(f) for f in service.list_followed()]
+
+
+@router.post(
+    "/feeds",
+    response_model=FeedResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        200: {
+            "model": FeedResponse,
+            "description": "Already a feed; now active again if it wasn't",
+        },
+        422: {"model": ErrorDetail, "description": "Not an http(s) URL, or no feed found there"},
+        502: {"model": ErrorDetail, "description": "Fetching the URL failed"},
+    },
+)
+def add_feed(body: FeedCreate, service: FeedServiceDep, response: Response) -> FeedResponse:
+    try:
+        feed, created = service.add(str(body.url))
+    except NoFeedFoundError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+    except FeedUnreachableError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from None
+    if not created:
+        response.status_code = status.HTTP_200_OK
+    return FeedResponse.model_validate(feed)
+
+
+@router.delete(
+    "/feeds/{feed_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={404: {"model": ErrorDetail, "description": "No such feed"}},
+)
+def remove_feed(feed_id: int, service: FeedServiceDep) -> None:
+    """Soft delete: the feed stops being polled, its articles are kept. Removing twice is fine."""
+    try:
+        service.remove(feed_id)
+    except FeedNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Feed not found") from None
 
 
 @router.post("/feeds/refresh", response_model=list[RefreshResponse])

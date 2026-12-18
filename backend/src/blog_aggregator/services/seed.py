@@ -12,7 +12,7 @@ FIXTURE_FEEDS = BACKEND_DIR / "tests" / "fixtures" / "feeds"
 
 
 class SeedService:
-    """Dev data until T-012's feeds API: the murat feed, or fixture feeds ingested offline (/qa)."""
+    """Dev data: the murat feed, or fixture feeds ingested offline (/qa)."""
 
     def __init__(self, session: Session) -> None:
         self._session = session

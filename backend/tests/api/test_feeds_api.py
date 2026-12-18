@@ -86,3 +86,97 @@ def test_refresh_all_is_200_with_a_result_per_active_feed(
         (good.id, "Metadata", "ok", 3),
         (broken.id, "Broken blog", "error", 0),
     ]
+
+
+FEED_URL = "https://blog.example.com/feed.xml"
+
+
+def serve_only(url: str, body: bytes) -> Callable[[httpx.Request], httpx.Response]:
+    return lambda r: httpx.Response(200, content=body) if str(r.url) == url else httpx.Response(404)
+
+
+def test_add_feed_is_201_with_the_feed(client: TestClient) -> None:
+    use_feed(client, serve_only(FEED_URL, MURAT))
+
+    response = client.post("/api/feeds", json={"url": FEED_URL})
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["feed_url"] == FEED_URL
+    assert (body["title"], body["status"], body["last_fetch_status"]) == (
+        "Metadata",
+        "active",
+        "ok",
+    )
+    assert body["last_fetched_at"] is not None
+    assert set(body) == {
+        "id", "feed_url", "site_url", "title", "status", "last_fetched_at", "last_fetch_status",
+        "last_fetch_error",
+    }  # fmt: skip
+
+
+def test_adding_an_existing_feed_is_200(
+    client: TestClient, session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    feed = make_feed(feed_url=FEED_URL)
+    session.commit()
+    use_feed(client, serve_only(FEED_URL, MURAT))
+
+    response = client.post("/api/feeds", json={"url": FEED_URL})
+
+    assert response.status_code == 200
+    assert response.json()["id"] == feed.id
+
+
+def test_add_non_http_url_is_422(client: TestClient) -> None:
+    use_feed(client, serve_only(FEED_URL, MURAT))
+    assert client.post("/api/feeds", json={"url": "ftp://blog.example.com/feed"}).status_code == 422
+
+
+def test_add_page_with_no_feed_is_422_with_a_message(client: TestClient) -> None:
+    use_feed(client, serve_only(FEED_URL, b"<html><title>hi</title></html>"))
+
+    response = client.post("/api/feeds", json={"url": FEED_URL})
+
+    assert response.status_code == 422
+    assert response.json() == {"detail": f"No feed found at {FEED_URL}"}
+
+
+def test_add_fetch_failure_is_502_with_a_message(client: TestClient) -> None:
+    use_feed(client, lambda _: httpx.Response(500))
+
+    response = client.post("/api/feeds", json={"url": FEED_URL})
+
+    assert response.status_code == 502
+    assert response.json() == {"detail": f"Could not fetch {FEED_URL}: HTTP 500"}
+
+
+def test_list_feeds_returns_followed_feeds(
+    client: TestClient, session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    feed = make_feed(title="Kept")
+    make_feed(status=FeedStatus.REMOVED)
+    session.commit()
+
+    response = client.get("/api/feeds")
+
+    assert response.status_code == 200
+    assert [(f["id"], f["title"]) for f in response.json()] == [(feed.id, "Kept")]
+
+
+def test_delete_feed_is_204_and_idempotent(
+    client: TestClient, session: Session, engine: Engine, make_feed: Callable[..., Feed]
+) -> None:
+    feed = make_feed()
+    session.commit()
+
+    assert client.delete(f"/api/feeds/{feed.id}").status_code == 204
+    assert client.delete(f"/api/feeds/{feed.id}").status_code == 204
+    with Session(engine) as fresh:
+        got = fresh.get(Feed, feed.id)
+        assert got is not None
+        assert got.status is FeedStatus.REMOVED
+
+
+def test_delete_unknown_feed_is_404(client: TestClient) -> None:
+    assert client.delete("/api/feeds/999").status_code == 404
