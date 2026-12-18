@@ -78,5 +78,6 @@ Decided here (one clear answer, not open points):
      scheduling in M3, and no ticket holds it yet).
    - (b) Move refresh to the thread pool here.
    **Recommend: (a).** Out of this ticket's scope, and the scheduler changes how refresh runs anyway.
+   *Settled 2026-12-17: (a).*
 
 No architecture exceptions needed. `blocked_by` T-009 is done.
