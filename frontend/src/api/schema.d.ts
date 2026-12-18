@@ -21,6 +21,47 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/feeds': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Feeds
+     * @description The feeds I follow: removed feeds and candidates are left out.
+     */
+    get: operations['list_feeds_api_feeds_get'];
+    put?: never;
+    /** Add Feed */
+    post: operations['add_feed_api_feeds_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/feeds/{feed_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Remove Feed
+     * @description Soft delete: the feed stops being polled, its articles are kept. Removing twice is fine.
+     */
+    delete: operations['remove_feed_api_feeds__feed_id__delete'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/feeds/refresh': {
     parameters: {
       query?: never;
@@ -154,6 +195,38 @@ export interface components {
       word_count: number | null;
       content_status: components['schemas']['ContentStatus'];
     };
+    /** FeedCreate */
+    FeedCreate: {
+      /**
+       * Url
+       * Format: uri
+       * @description A feed URL, or a page that links its feed
+       */
+      url: string;
+    };
+    /** FeedResponse */
+    FeedResponse: {
+      /** Id */
+      id: number;
+      /** Feed Url */
+      feed_url: string;
+      /** Site Url */
+      site_url: string | null;
+      /** Title */
+      title: string | null;
+      status: components['schemas']['FeedStatus'];
+      /** Last Fetched At */
+      last_fetched_at: string | null;
+      /** Last Fetch Status */
+      last_fetch_status: string | null;
+      /** Last Fetch Error */
+      last_fetch_error: string | null;
+    };
+    /**
+     * FeedStatus
+     * @enum {string}
+     */
+    FeedStatus: 'active' | 'paused' | 'candidate' | 'removed';
     /** HTTPValidationError */
     HTTPValidationError: {
       /** Detail */
@@ -232,6 +305,109 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['HealthResponse'];
+        };
+      };
+    };
+  };
+  list_feeds_api_feeds_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FeedResponse'][];
+        };
+      };
+    };
+  };
+  add_feed_api_feeds_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FeedCreate'];
+      };
+    };
+    responses: {
+      /** @description Already a feed; now active again if it wasn't */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FeedResponse'];
+        };
+      };
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FeedResponse'];
+        };
+      };
+      /** @description Not a feed, and the page links none */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Fetching the URL failed */
+      502: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  remove_feed_api_feeds__feed_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        feed_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No such feed */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
         };
       };
     };

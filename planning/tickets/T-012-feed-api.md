@@ -96,3 +96,6 @@ No architecture exceptions needed. `blocked_by` T-009 is done.
   tests and the repo test failed on `NotImplementedError` stubs. Added two cases beyond the plan: a discovered
   link that isn't a feed creates nothing, and an active feed re-added isn't fetched. Fetch failures surface as
   the service's `FeedUnreachableError` so the router doesn't import from `clients/`. Green.
+- **Step 3** API: `GET /api/feeds`, `POST /api/feeds` (`FeedCreate.url: HttpUrl`), `DELETE /api/feeds/{id}`;
+  `make gen-api`. Red: 7 of 8 new tests failed with 404 (no routes); "delete unknown is 404" passed early
+  (any missing route is 404), it guards the real handler. Green; `make check` green.

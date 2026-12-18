@@ -11,6 +11,7 @@ from blog_aggregator.db import session_scope
 from blog_aggregator.repos.document import DocumentRepo
 from blog_aggregator.repos.health import HealthRepo
 from blog_aggregator.services.document import DocumentService
+from blog_aggregator.services.feed import FeedService
 from blog_aggregator.services.health import HealthService
 from blog_aggregator.services.ingestion import IngestionService
 
@@ -41,6 +42,13 @@ def get_ingestion_service(session: SessionDep, client: FeedClientDep) -> Ingesti
 
 
 IngestionServiceDep = Annotated[IngestionService, Depends(get_ingestion_service)]
+
+
+def get_feed_service(session: SessionDep, client: FeedClientDep) -> FeedService:
+    return FeedService(session, client)
+
+
+FeedServiceDep = Annotated[FeedService, Depends(get_feed_service)]
 
 
 def get_document_service(session: SessionDep) -> DocumentService:
