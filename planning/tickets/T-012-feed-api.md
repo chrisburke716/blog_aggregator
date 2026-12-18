@@ -135,14 +135,15 @@ Dropped:
 API only (no UI until T-013). Run against `make dev` (:8000); `/docs` shows the three endpoints.
 
 ### Walkthrough
-- [ ] `curl -s localhost:8000/api/feeds` → a JSON list with the murat feed (after `make seed`), `status: "active"`.
-- [ ] Add a real blog by its homepage: `curl -s -i -X POST localhost:8000/api/feeds -H 'content-type: application/json'
+Walkthrough done by the user 2026-12-18.
+- [x] `curl -s localhost:8000/api/feeds` → a JSON list with the murat feed (after `make seed`), `status: "active"`.
+- [x] Add a real blog by its homepage: `curl -s -i -X POST localhost:8000/api/feeds -H 'content-type: application/json'
       -d '{"url":"https://hamel.dev/"}'` → `201`, `feed_url` is the site's feed (not the homepage), a `title`,
       `last_fetch_status: "ok"`; its articles appear on the home page at :5173.
-- [ ] Run the same POST again → `200`, the same `id`.
-- [ ] `curl -s -i -X DELETE localhost:8000/api/feeds/<id>` → `204`; the feed is gone from `GET /api/feeds` and
+- [x] Run the same POST again → `200`, the same `id`.
+- [x] `curl -s -i -X DELETE localhost:8000/api/feeds/<id>` → `204`; the feed is gone from `GET /api/feeds` and
       its articles from the home page.
-- [ ] POST it again → `200`, `status: "active"`, and the articles are back.
+- [x] POST it again → `200`, `status: "active"`, and the articles are back.
 
 ### /qa checks
 /qa run 2026-12-17 at 7868af2:
