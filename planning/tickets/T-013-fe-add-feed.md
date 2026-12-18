@@ -167,6 +167,12 @@ Dropped:
 - **A failed background refetch replaces cached data with an error** (bugs, med). This is the existing pattern in
   `ArticlesView` (the frontend skill's two retry paths), not new here.
 
+After review, from the user's walkthrough:
+- **Re-adding a removed feed said "Already following"**. The API answers 200 for any URL already in the DB, removed
+  ones included, and its response (now `active`) can't tell them apart. `useAddFeed` now treats a 200 as "already
+  following" only if the feed was in the cached followed list before the add; with no cached list it trusts the
+  status. Red first: a UI test re-adding a feed missing from the list expected "Following Simon".
+
 ### Lessons
 - A test that only waits with `findBy…` can't catch a flash of a wrong state. When a page depends on a refetch
   after navigation, assert the wrong state is absent right after the navigation, with a slow handler.
@@ -180,14 +186,14 @@ Dropped:
 Run with `make dev` + `make dev-fe` on your real DB (murat + hamel), or `make seed-fixtures` for offline feeds.
 
 ### Walkthrough
-- [ ] Open http://localhost:5173. The nav says "Feeds", the heading says "All feeds", and a sidebar on the left lists
+- [x] Open http://localhost:5173. The nav says "Feeds", the heading says "All feeds", and a sidebar on the left lists
       "All feeds" (highlighted) and each feed you follow, with an "Add feed" button above.
-- [ ] Click a feed in the sidebar. Its page opens at `/feeds/<id>`: the feed's title, a "Visit site" link, Remove
+- [x] Click a feed in the sidebar. Its page opens at `/feeds/<id>`: the feed's title, a "Visit site" link, Remove
       and Refresh buttons, and only that feed's articles. The feed is highlighted in the sidebar.
-- [ ] Click "Add feed", enter a blog's homepage URL (e.g. `https://simonwillison.net`), press Add. The button says
+- [x] Click "Add feed", enter a blog's homepage URL (e.g. `https://simonwillison.net`), press Add. The button says
       "Adding…", then the dialog closes, the new feed's page opens with its articles, it appears in the sidebar,
       and a snackbar says "Following <title>".
-- [ ] On that feed's page, click "Remove feed", read the confirm text, press Remove. You land on All feeds, the
+- [x] On that feed's page, click "Remove feed", read the confirm text, press Remove. You land on All feeds, the
       feed is gone from the sidebar and its articles from the list.
 
 ### /qa checks

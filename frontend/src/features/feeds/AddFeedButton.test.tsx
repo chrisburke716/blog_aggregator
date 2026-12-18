@@ -52,6 +52,22 @@ test('adding a feed already followed opens its page and says so', async () => {
   expect(await screen.findByText('Already following Metadata')).toBeInTheDocument();
 });
 
+test('re-adding a removed feed (200, not in the followed list) says Following, not Already following', async () => {
+  const removed = { ...metadataFeed, id: 7, title: 'Simon' };
+  let followed = feeds;
+  server.use(
+    http.get('/api/feeds', () => HttpResponse.json(followed)),
+    http.post('/api/feeds', () => {
+      followed = [...feeds, removed];
+      return HttpResponse.json(removed, { status: 200 });
+    }),
+  );
+  const { router } = renderRoute('/');
+  await addFeed('https://simonwillison.net');
+  await waitFor(() => expect(router.state.location.pathname).toBe('/feeds/7'));
+  expect(await screen.findByText('Following Simon')).toBeInTheDocument();
+});
+
 test('an error stays in the dialog with the URL kept', async () => {
   server.use(
     http.post('/api/feeds', () =>

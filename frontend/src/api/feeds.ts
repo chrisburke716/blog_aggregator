@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { client, ensureOk } from './client';
+import { client, ensureOk, type Schemas } from './client';
 import { documentKeys } from './documents';
 
 export const feedKeys = {
@@ -20,8 +20,13 @@ export function useAddFeed() {
     mutationFn: async (url: string) => {
       const result = await client.POST('/api/feeds', { body: { url } });
       if (!result.data) throw new Error(addFeedError(result.error, result.response.status));
-      // 200 means the URL was already a feed (now followed again if it was removed).
-      return { feed: result.data, created: result.response.status === 201 };
+      // 200 also covers re-adding a removed feed, so "already following" is judged by the list from before the
+      // add (not yet invalidated here); without that list, trust the status.
+      const followed = queryClient.getQueryData<Schemas['FeedResponse'][]>(feedKeys.all);
+      const id = result.data.id;
+      const created =
+        result.response.status === 201 || (followed ? !followed.some((f) => f.id === id) : false);
+      return { feed: result.data, created };
     },
     // Awaited: the caller opens the new feed's page, which looks the feed up in this list.
     onSuccess: () => invalidateFeedsAndDocuments(queryClient),
