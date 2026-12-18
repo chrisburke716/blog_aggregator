@@ -1,0 +1,16 @@
+---
+id: T-018
+title: "OPML import: add feeds from another reader's export"
+milestone: M3
+status: todo
+blocked_by: [T-012]
+---
+
+## Scope
+- Import an OPML file (feed-reader subscription export): add each `<outline xmlUrl=...>` through T-012's add
+  flow, report per-feed results (added, already followed, failed).
+- Parse the XML safely (untrusted upload).
+
+## Carried over
+- From T-012: split out of T-012's optional scope. Adding fetches each feed one after another (30s timeout), so a
+  large import is slow until T-019 parallelizes fetching.

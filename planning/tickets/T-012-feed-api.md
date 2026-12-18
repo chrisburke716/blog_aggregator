@@ -10,7 +10,7 @@ blocked_by: [T-009]
 - `POST /feeds` with URL; discover feed URL from a site URL if given a homepage
 - Validate by fetching once; trigger initial ingestion
 - `GET /feeds`, `DELETE /feeds/{id}` (decide: keep or delete its documents?)
-- Optional: OPML import for "start from current feeds I'm following"
+- ~~Optional: OPML import~~ moved to T-018
 
 ## Carried over
 - From T-008: "remove feed" is a soft delete (`status=removed`, stops polling, articles kept); never
@@ -66,18 +66,22 @@ Decided here (one clear answer, not open points):
    - (b) 409 "already following" for `active`; flips as in (a) for the rest.
    **Recommend: (a).** Adding twice isn't an error for one user; T-013 can still say "already following" from
    the 200 vs 201. Adding is the explicit "poll this" ask, so a paused or candidate feed becomes active.
+   *Settled 2026-12-17: (a).* Adding twice isn't an error; 201 new, 200 existing.
 2. **What `GET /api/feeds` lists.**
    - (a) The feeds I follow: everything except `removed` and `candidate` (candidates are M7 suggestions).
    - (b) Everything, with status, and the UI filters.
    **Recommend: (a)**, matching how T-010 hides removed feeds' articles; M7 can add a candidates view.
+   *Settled 2026-12-17: (a).* The list shows the feeds I follow, so it matches the article list (paused fixture
+   feeds included). Where candidates show (here and in the article list) is M7's call.
 3. **OPML import** (optional in Scope).
    - (a) Defer to a new M3 ticket. (b) Drop it. (c) Do it here.
    **Recommend: (a).** Separate parsing and bulk-add error reporting; not needed to add feeds by hand.
+   *Settled 2026-12-17: (a).* Moved to T-018.
 4. **T-011 carry-over: sequential `refresh_all`.** More feeds make Refresh slower (30s timeout per dead feed).
    - (a) Keep the shortcut; carry it to a new M3 ticket for scheduled polling + parallel refresh (Q-08 put
      scheduling in M3, and no ticket holds it yet).
    - (b) Move refresh to the thread pool here.
    **Recommend: (a).** Out of this ticket's scope, and the scheduler changes how refresh runs anyway.
-   *Settled 2026-12-17: (a).*
+   *Settled 2026-12-17: (a).* Moved to T-019.
 
 No architecture exceptions needed. `blocked_by` T-009 is done.
