@@ -161,3 +161,5 @@ the check needs one.
 - [x] With `make seed-fixtures`: `GET /api/feeds` includes the paused fixture feeds, ordered by id. (QA: `[(2, paused, Hamel's Blog), (3, paused, Metadata)]`)
 - [x] `/docs` and `/openapi.json`: the three endpoints, `FeedCreate`, `FeedResponse`, `ErrorDetail` on 404/422/502. (QA: paths list/add/remove present; POST 201/200/422/502, DELETE 204/404; 502 and 404 reference `ErrorDetail`; `/docs` 200)
 - [x] `api.log` has no tracebacks after the run. (QA: 0 tracebacks in `api.log`)
+
+Explainer: ~/explainers/2026-12-17-T-012-feeds-api.html at 7a0ca24
