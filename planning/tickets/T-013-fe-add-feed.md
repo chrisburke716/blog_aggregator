@@ -137,3 +137,6 @@ so an old error doesn't come back. Deviation: no "Stopped following" snackbar. T
 which unmounts when it navigates to All feeds, so the snackbar would need to move up to the layout; the feed
 leaving the sidebar and the landing on All feeds already show it worked. Articles leaving the list comes from the
 same invalidation (`feeds` + `documents`) the sidebar test proves for feeds; there's no separate test for it.
+
+**Step 6** Verify. `make check` green (65 frontend tests). jsdom prints "Not implemented: Window's scrollTo()"
+from the router's navigation in tests; it's noise, not a failure. Manual QA follows as its own workflow step.
