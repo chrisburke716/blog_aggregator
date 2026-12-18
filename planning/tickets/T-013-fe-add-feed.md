@@ -186,6 +186,7 @@ After review, from the user's walkthrough:
 Run with `make dev` + `make dev-fe` on your real DB (murat + hamel), or `make seed-fixtures` for offline feeds.
 
 ### Walkthrough
+Run by the user 2026-12-18: all good, including re-adding a removed feed (says "Following").
 - [x] Open http://localhost:5173. The nav says "Feeds", the heading says "All feeds", and a sidebar on the left lists
       "All feeds" (highlighted) and each feed you follow, with an "Add feed" button above.
 - [x] Click a feed in the sidebar. Its page opens at `/feeds/<id>`: the feed's title, a "Visit site" link, Remove
