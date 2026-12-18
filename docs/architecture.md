@@ -146,10 +146,10 @@ isn't the site URL. Otherwise `sha256(feed_id, title, published_at)`. Re-ingesti
 - **document_analysis** (M4): `document_id, kind (summary | why_care | topics), payload JSON, model,
   prompt_hash, created_at`.
 - **prompt** (M4): `hash pk, name, template, created_at`. See "Prompt versioning" below.
-- **document_state** (library, Q-01/Q-03): one row per document. Triage is a state machine (`new` → `saved` |
-  `dismissed`); done (finished reading), opened (signal only) and maybe favorite are independent flags. Likely a
-  `triage` enum plus `triaged_at`, `done_at`, `opened_at` timestamps. Open points in
-  [planning/views-and-states.md](../planning/views-and-states.md).
+- **document_state** (library, M6): one row per document: a `triage` enum (`new` | `saved` | `dismissed`) plus
+  `triaged_at`, `done_at` (finished reading) and `opened_at` (signal only). Triage moves are enforced in the
+  service; done and opened are independent of triage. No favorite flag: that's a user rating. States and allowed
+  moves: [planning/views-and-states.md](../planning/views-and-states.md).
 - **Dedupe for feedless documents** (M7): SQLite treats NULLs in a unique constraint as distinct, so
   `(feed_id, dedupe_key)` doesn't dedupe documents with no feed. When M7 creates them, add a partial unique
   index in a migration: `Index("uq_document_dedupe_key_no_feed", "dedupe_key", unique=True,
