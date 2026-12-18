@@ -146,8 +146,10 @@ isn't the site URL. Otherwise `sha256(feed_id, title, published_at)`. Re-ingesti
 - **document_analysis** (M4): `document_id, kind (summary | why_care | topics), payload JSON, model,
   prompt_hash, created_at`.
 - **prompt** (M4): `hash pk, name, template, created_at`. See "Prompt versioning" below.
-- **document_state** (library, Q-01/Q-03): one row per document with `read_at`, `saved_at`, `dismissed_at`, and
-  maybe `favorited_at`. Waiting on the product questions.
+- **document_state** (library, M6): one row per document: a `triage` enum (`new` | `saved` | `dismissed`) plus
+  `triaged_at`, `done_at` (finished reading) and `opened_at` (signal only). Triage moves are enforced in the
+  service; done and opened are independent of triage. No favorite flag: that's a user rating. States and allowed
+  moves: [planning/views-and-states.md](../planning/views-and-states.md).
 - **Dedupe for feedless documents** (M7): SQLite treats NULLs in a unique constraint as distinct, so
   `(feed_id, dedupe_key)` doesn't dedupe documents with no feed. When M7 creates them, add a partial unique
   index in a migration: `Index("uq_document_dedupe_key_no_feed", "dedupe_key", unique=True,
@@ -156,7 +158,7 @@ isn't the site URL. Otherwise `sha256(feed_id, title, published_at)`. Re-ingesti
   matches), and let `make_document` build a feedless document.
 - **document_link** (M7): `from_document_id, url, anchor_text, is_article (classified), target_document_id`.
 - **Suggestions:** probably **a query, not a table**. A suggestion = a document (from a feed, link or web) that
-  has no `document_state` decision yet, ranked by its ratings. Add a table only if suggestions need their own
+  is untriaged and not done, ranked by its ratings. Followed-feed articles are included. Add a table only if suggestions need their own
   lifecycle.
 - **Feedback:** covered by `rating` (rater=`user`) plus `document_state`. Add a `feedback` table for free-text
   notes when needed.
