@@ -145,18 +145,19 @@ API only (no UI until T-013). Run against `make dev` (:8000); `/docs` shows the 
 - [ ] POST it again → `200`, `status: "active"`, and the articles are back.
 
 ### /qa checks
+/qa run 2026-12-17 at 7868af2:
 Local "blog": `python3 -m http.server 8765` in a temp dir holding `feed.xml` (a fixture feed) and `index.html`
 (`<link rel="alternate" type="application/atom+xml" href="feed.xml">`), plus `redirect` → `/index.html` where
 the check needs one.
-- [ ] POST a direct feed URL (`http://localhost:8765/feed.xml`) → 201, `title` set, `last_fetch_status: "ok"`;
-      `GET /api/documents` shows its articles.
-- [ ] POST the homepage `http://localhost:8765/` → 200 with the same feed (discovered URL matches).
-- [ ] POST a page with no feed link → 422 `{"detail": "No feed found at ..."}`.
-- [ ] POST `ftp://example.com/x` → 422 with a validation-list `detail`.
-- [ ] POST `http://localhost:8799/` (nothing listening) → 502 `{"detail": "Could not fetch ...: ..."}`, quickly.
-- [ ] DELETE the feed → 204; again → 204; `DELETE /api/feeds/99999` → 404 `{"detail": "Feed not found"}`.
-- [ ] After DELETE: `GET /api/feeds` omits it, `GET /api/documents` omits its articles, `POST /api/feeds/refresh`
-      doesn't list it, `GET /api/documents/<one of its ids>` still 200.
-- [ ] With `make seed-fixtures`: `GET /api/feeds` includes the paused fixture feeds, ordered by id.
-- [ ] `/docs` and `/openapi.json`: the three endpoints, `FeedCreate`, `FeedResponse`, `ErrorDetail` on 404/422/502.
-- [ ] `api.log` has no tracebacks after the run.
+- [x] POST a direct feed URL (`http://localhost:8765/feed.xml`) → 201, `title` set, `last_fetch_status: "ok"`;
+      `GET /api/documents` shows its articles. (QA: 201, `title: "Metadata"`, `last_fetch_status: "ok"`; `/api/documents` total 3, all feed 1)
+- [x] POST the homepage `http://localhost:8765/` → 200 with the same feed (discovered URL matches). (QA: 200, `id: 1`, `feed_url` `.../feed.xml`)
+- [x] POST a page with no feed link → 422 `{"detail": "No feed found at ..."}`. (QA: 422 `{"detail":"No feed found at http://127.0.0.1:8765/nofeed/"}`)
+- [x] POST `ftp://example.com/x` → 422 with a validation-list `detail`. (QA: 422, `detail` list with `type: url_scheme`)
+- [x] POST `http://localhost:8799/` (nothing listening) → 502 `{"detail": "Could not fetch ...: ..."}`, quickly. (QA: 502 `{"detail":"Could not fetch http://127.0.0.1:8799/: ConnectError: [Errno 61] Connection refused"}` in 8 ms)
+- [x] DELETE the feed → 204; again → 204; `DELETE /api/feeds/99999` → 404 `{"detail": "Feed not found"}`. (QA: 204, 204, 404 `{"detail":"Feed not found"}`)
+- [x] After DELETE: `GET /api/feeds` omits it, `GET /api/documents` omits its articles, `POST /api/feeds/refresh`
+      doesn't list it, `GET /api/documents/<one of its ids>` still 200. (QA: feeds `[]`, documents total 0, refresh `[]`, document by id 200)
+- [x] With `make seed-fixtures`: `GET /api/feeds` includes the paused fixture feeds, ordered by id. (QA: `[(2, paused, Hamel's Blog), (3, paused, Metadata)]`)
+- [x] `/docs` and `/openapi.json`: the three endpoints, `FeedCreate`, `FeedResponse`, `ErrorDetail` on 404/422/502. (QA: paths list/add/remove present; POST 201/200/422/502, DELETE 204/404; 502 and 404 reference `ErrorDetail`; `/docs` 200)
+- [x] `api.log` has no tracebacks after the run. (QA: 0 tracebacks in `api.log`)
