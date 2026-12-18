@@ -1,3 +1,5 @@
+import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router';
+import { routeTree } from '../router';
 import CssBaseline from '@mui/material/CssBaseline';
 import { ThemeProvider } from '@mui/material/styles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -16,4 +18,10 @@ export function renderWithProviders(ui: ReactElement) {
       </ThemeProvider>
     </QueryClientProvider>,
   );
+}
+
+/** Render the whole app at `path` with an in-memory router, for pages that use router hooks. */
+export function renderRoute(path: string) {
+  const router = createRouter({ routeTree, history: createMemoryHistory({ initialEntries: [path] }) });
+  return { router, ...renderWithProviders(<RouterProvider router={router} />) };
 }

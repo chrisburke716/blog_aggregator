@@ -65,6 +65,9 @@ Tests sit next to the code: `ArticleList.tsx` + `ArticleList.test.tsx`.
 - Every view that fetches renders all four states: **loading** (MUI `Skeleton` shaped like the content),
   **error** (an `Alert` with a retry button calling `refetch`), **empty** (a sentence saying what to do next),
   and **data**. Write them as early returns at the top of the component, and test all four.
+- Mutations report their outcome too, including the empty one ("nothing to refresh"), not only success
+  and failure. A Snackbar or Dialog keeps its content in state separate from `open`, or it goes blank while
+  it fades out; test that it still shows its text right after closing.
 - Retry has two paths. A query that has never had data goes back to `isPending` (with `error` cleared) when
   it refetches, so the loading state shows again. A query that had data and then failed stays in `error`
   while it refetches, so the error view needs its own busy state (`disabled={isFetching}`). Test both.
@@ -104,7 +107,8 @@ and [Choosing the State Structure](https://react.dev/learn/choosing-the-state-st
 Feed content is untrusted. The backend sanitizes it with nh3, and the frontend sanitizes again with DOMPurify.
 - Exactly one component renders article HTML (`ArticleContent`). It runs `DOMPurify.sanitize` and is the only
   place `dangerouslySetInnerHTML` is allowed. ESLint's `react/no-danger` is on everywhere and disabled for
-  that one file.
+  that one file. The rule only checks DOM elements (`<Box dangerouslySetInnerHTML>` slips past it), so the HTML
+  goes on a plain `<div>` inside the styled `Box`.
 - DOMPurify strips `target`, and feed HTML rarely has `rel` or `loading`. So `ArticleContent` adds them in a
   DOMPurify `afterSanitizeAttributes` hook: every `<a>` gets `target="_blank" rel="noopener noreferrer"`
   (overwriting whatever the feed had), every `<img>` gets `loading="lazy"`. Images get `max-width: 100%`
@@ -133,7 +137,8 @@ states). Specifics:
 - Handlers live in `src/test/handlers.ts`; override per test with `server.use(...)` for error and empty cases.
 - Render with `renderWithProviders` from `src/test/render.tsx`: a fresh `QueryClient` with `retry: false`.
 - Test route components by exporting the page component and rendering it directly (see
-  `routes/index.test.tsx`); reach for a test router only when the page uses router hooks.
+  `routes/index.test.tsx`); pages that use router hooks render through the real route tree with `renderRoute(path)` from
+  `src/test/render.tsx`.
 
 ## Before you finish
 - `npm run lint`, `npm run typecheck`, `npm test` pass (and `make check` once it includes the frontend).

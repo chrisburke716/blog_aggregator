@@ -1,66 +1,224 @@
 import { focusManager } from '@tanstack/react-query';
-import { act, screen } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import type { Schemas } from '../api/client';
+import { summaries } from '../test/handlers';
+import { renderRoute } from '../test/render';
 import { server } from '../test/server';
-import { renderWithProviders } from '../test/render';
-import { HomePage } from './index';
 
-test('shows a placeholder while the health check loads', () => {
-  renderWithProviders(<HomePage />);
-  expect(screen.getByRole('status', { name: 'Checking backend' })).toBeInTheDocument();
+const page = (items: Schemas['DocumentSummary'][], total = items.length) =>
+  HttpResponse.json({ items, total } satisfies Schemas['DocumentPage']);
+
+test('shows skeleton rows while loading', async () => {
+  server.use(http.get('/api/documents', () => new Promise(() => {})));
+  renderRoute('/');
+  expect(await screen.findByRole('status', { name: 'Loading articles' })).toBeInTheDocument();
 });
 
-test('shows backend status when healthy', async () => {
-  renderWithProviders(<HomePage />);
-  expect(await screen.findByText('Backend OK, database connected')).toBeInTheDocument();
-});
-
-test('shows an error with retry when unhealthy, and recovers', async () => {
-  server.use(
-    http.get('/api/health', () =>
-      HttpResponse.json({ ok: false, database: false } satisfies Schemas['HealthResponse'], { status: 503 }),
-    ),
+test('lists each article with its title linked to the article page, feed, date and excerpt', async () => {
+  renderRoute('/');
+  const first = (await screen.findAllByRole('listitem'))[0]!;
+  expect(within(first).getByRole('link', { name: 'Best of metadata in 2026' })).toHaveAttribute(
+    'href',
+    '/articles/1',
   );
-  renderWithProviders(<HomePage />);
-  expect(await screen.findByText(/Backend unavailable \(503\)/)).toBeInTheDocument();
+  expect(first).toHaveTextContent('Metadata');
+  expect(first).toHaveTextContent('2026');
+  expect(first).toHaveTextContent('A look back at the year.');
+});
+
+test('an untitled article is listed as Untitled', async () => {
+  renderRoute('/');
+  expect(await screen.findByRole('link', { name: 'Untitled' })).toHaveAttribute('href', '/articles/2');
+});
+
+test('an empty database says to press Refresh', async () => {
+  server.use(http.get('/api/documents', () => page([])));
+  renderRoute('/');
+  expect(await screen.findByText(/No articles yet/)).toHaveTextContent('Refresh');
+});
+
+test('a page past the end offers the first page', async () => {
+  server.use(http.get('/api/documents', () => page([], 30)));
+  renderRoute('/?page=9');
+  expect(await screen.findByRole('link', { name: 'Go to the first page' })).toHaveAttribute('href', '/');
+});
+
+test('page 2 asks the API for offset 25 and paging is shown only when needed', async () => {
+  const offsets: string[] = [];
+  server.use(
+    http.get('/api/documents', ({ request }) => {
+      offsets.push(new URL(request.url).searchParams.get('offset') ?? '');
+      return page(summaries, 30);
+    }),
+  );
+  renderRoute('/?page=2');
+  expect(await screen.findByRole('navigation', { name: 'pagination navigation' })).toBeInTheDocument();
+  expect(offsets).toEqual(['25']);
+});
+
+test('no paging when everything fits on one page', async () => {
+  renderRoute('/');
+  await screen.findAllByRole('listitem');
+  expect(screen.queryByRole('navigation', { name: 'pagination navigation' })).not.toBeInTheDocument();
+});
+
+test('clicking a page number moves to that page', async () => {
+  server.use(http.get('/api/documents', () => page(summaries, 30)));
+  const { router } = renderRoute('/');
+  await userEvent.click(await screen.findByRole('button', { name: 'Go to page 2' }));
+  await waitFor(() => expect(router.state.location.search).toEqual({ page: 2 }));
+});
+
+test('an invalid page number shows the first page', async () => {
+  const offsets: string[] = [];
+  server.use(
+    http.get('/api/documents', ({ request }) => {
+      offsets.push(new URL(request.url).searchParams.get('offset') ?? '');
+      return page(summaries);
+    }),
+  );
+  renderRoute('/?page=abc');
+  await screen.findAllByRole('listitem');
+  expect(offsets).toEqual(['0']);
+});
+
+test('a load error shows an alert, and Retry before any success shows loading again', async () => {
+  server.use(http.get('/api/documents', () => new HttpResponse(null, { status: 500 })));
+  renderRoute('/');
+  expect(await screen.findByText(/Couldn't load articles \(500\)/)).toBeInTheDocument();
 
   server.use(
-    http.get('/api/health', async () => {
+    http.get('/api/documents', async () => {
       await delay(50); // long enough to see the retry's loading state
-      return HttpResponse.json({ ok: true, database: true } satisfies Schemas['HealthResponse']);
+      return page(summaries);
     }),
   );
   await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
-  expect(await screen.findByRole('status', { name: 'Checking backend' })).toBeInTheDocument();
-  expect(await screen.findByText('Backend OK, database connected')).toBeInTheDocument();
+  expect(await screen.findByRole('status', { name: 'Loading articles' })).toBeInTheDocument();
+  expect(await screen.findAllByRole('listitem')).toHaveLength(2);
 });
 
 test('a refetch failing after a success keeps the error and shows Retrying… while it retries', async () => {
-  renderWithProviders(<HomePage />);
-  expect(await screen.findByText('Backend OK, database connected')).toBeInTheDocument();
+  renderRoute('/');
+  await screen.findAllByRole('listitem');
 
-  server.use(
-    http.get('/api/health', () =>
-      HttpResponse.json({ ok: false, database: false } satisfies Schemas['HealthResponse'], { status: 503 }),
-    ),
-  );
+  server.use(http.get('/api/documents', () => new HttpResponse(null, { status: 503 })));
   // Switching back to the tab refetches a stale query.
   act(() => {
     focusManager.setFocused(false);
     focusManager.setFocused(true);
   });
-  expect(await screen.findByText(/Backend unavailable \(503\)/)).toBeInTheDocument();
+  expect(await screen.findByText(/Couldn't load articles \(503\)/)).toBeInTheDocument();
 
   server.use(
-    http.get('/api/health', async () => {
+    http.get('/api/documents', async () => {
       await delay(50);
-      return HttpResponse.json({ ok: true, database: true } satisfies Schemas['HealthResponse']);
+      return page(summaries);
     }),
   );
   await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(await screen.findByRole('button', { name: 'Retrying…' })).toBeDisabled();
-  expect(await screen.findByText('Backend OK, database connected')).toBeInTheDocument();
+  expect(await screen.findAllByRole('listitem')).toHaveLength(2);
   focusManager.setFocused(undefined);
+});
+
+const result = (r: Partial<Schemas['RefreshResponse']>): Schemas['RefreshResponse'] => ({
+  feed_id: 1,
+  feed_title: 'Metadata',
+  status: 'ok',
+  new: 0,
+  updated: 0,
+  error: null,
+  ...r,
+});
+
+test('Refresh is disabled while it runs, then reloads the list on page 1 and reports new articles', async () => {
+  let refreshed = false;
+  server.use(
+    http.post('/api/feeds/refresh', async () => {
+      await delay(50);
+      refreshed = true;
+      return HttpResponse.json([result({ new: 2 }), result({ feed_id: 2, new: 1 })]);
+    }),
+    http.get('/api/documents', () =>
+      refreshed ? page([{ ...summaries[0]!, id: 9, title: 'Fresh post' }], 30) : page(summaries, 30),
+    ),
+  );
+  const { router } = renderRoute('/?page=2');
+  await screen.findAllByRole('listitem');
+
+  await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  expect(screen.getByRole('button', { name: 'Refreshing…' })).toBeDisabled();
+
+  expect(await screen.findByRole('link', { name: 'Fresh post' })).toBeInTheDocument();
+  expect(router.state.location.search).toEqual({});
+  expect(screen.getByRole('alert')).toHaveTextContent('3 new articles');
+});
+
+test('Refresh names each feed that failed', async () => {
+  server.use(
+    http.post('/api/feeds/refresh', () =>
+      HttpResponse.json([
+        result({ new: 1 }),
+        result({ feed_id: 2, feed_title: 'Hamel', status: 'error', error: 'HTTP 503' }),
+      ]),
+    ),
+  );
+  renderRoute('/');
+  await screen.findAllByRole('listitem');
+  await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent('1 new article');
+  expect(alert).toHaveTextContent('Failed: Hamel');
+});
+
+test('Refresh with nothing new says so', async () => {
+  server.use(http.post('/api/feeds/refresh', () => HttpResponse.json([result({})])));
+  renderRoute('/');
+  await screen.findAllByRole('listitem');
+  await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('No new articles');
+});
+
+test('a failed Refresh request shows an error and keeps the list', async () => {
+  server.use(http.post('/api/feeds/refresh', () => new HttpResponse(null, { status: 500 })));
+  renderRoute('/');
+  await screen.findAllByRole('listitem');
+  await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Refresh failed (500)');
+  expect(screen.getAllByRole('listitem')).toHaveLength(2);
+  expect(screen.getByRole('button', { name: 'Refresh' })).toBeEnabled();
+});
+
+test('Refresh with no active feeds says there was nothing to refresh', async () => {
+  renderRoute('/');
+  await screen.findAllByRole('listitem');
+  await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('No active feeds to refresh');
+});
+
+test('the refresh message keeps its text while it closes', async () => {
+  server.use(http.post('/api/feeds/refresh', () => HttpResponse.json([result({})])));
+  renderRoute('/');
+  await screen.findAllByRole('listitem');
+  await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  const alert = await screen.findByRole('alert');
+  await userEvent.click(within(alert).getByRole('button', { name: 'Close' }));
+  expect(alert).toHaveTextContent('No new articles');
+});
+
+test('the list is marked busy while the next page loads', async () => {
+  server.use(
+    http.get('/api/documents', async ({ request }) => {
+      if (new URL(request.url).searchParams.get('offset') === '25') await delay(100);
+      return page(summaries, 30);
+    }),
+  );
+  renderRoute('/');
+  await screen.findAllByRole('listitem');
+  await userEvent.click(screen.getByRole('button', { name: 'Go to page 2' }));
+  expect(screen.getAllByRole('list')[0]).toHaveAttribute('aria-busy', 'true');
+  await waitFor(() => expect(screen.getAllByRole('list')[0]).toHaveAttribute('aria-busy', 'false'));
 });

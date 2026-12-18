@@ -1,9 +1,45 @@
 import { http, HttpResponse } from 'msw';
 import type { Schemas } from '../api/client';
 
+const first: Schemas['DocumentSummary'] = {
+  id: 1,
+  feed_id: 1,
+  feed_title: 'Metadata',
+  title: 'Best of metadata in 2026',
+  url: 'https://example.com/best-of-2026',
+  author: 'Murat',
+  published_at: '2026-12-01T10:00:00Z',
+  excerpt: 'A look back at the year.',
+  word_count: 1200,
+  content_status: 'full',
+};
+
+export const summaries: Schemas['DocumentSummary'][] = [
+  first,
+  {
+    id: 2,
+    feed_id: 2,
+    feed_title: 'Hamel',
+    title: null,
+    url: 'https://example.com/untitled',
+    author: null,
+    published_at: null,
+    excerpt: null,
+    word_count: null,
+    content_status: 'stub',
+  },
+];
+
+export const detail: Schemas['DocumentDetail'] = {
+  ...first,
+  content_html: '<p>Hello <a href="https://example.com/x">there</a>.</p>',
+};
+
 // Default happy-path handlers. Tests override with server.use(...) for error and empty cases.
 export const handlers = [
-  http.get('/api/health', () =>
-    HttpResponse.json({ ok: true, database: true } satisfies Schemas['HealthResponse']),
+  http.get('/api/documents', () =>
+    HttpResponse.json({ items: summaries, total: summaries.length } satisfies Schemas['DocumentPage']),
   ),
+  http.get('/api/documents/:id', () => HttpResponse.json(detail satisfies Schemas['DocumentDetail'])),
+  http.post('/api/feeds/refresh', () => HttpResponse.json([] satisfies Schemas['RefreshResponse'][])),
 ];

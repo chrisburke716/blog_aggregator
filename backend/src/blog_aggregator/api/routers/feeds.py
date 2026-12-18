@@ -11,6 +11,12 @@ from blog_aggregator.services.ingestion import (
 router = APIRouter(tags=["feeds"])
 
 
+@router.post("/feeds/refresh", response_model=list[RefreshResponse])
+def refresh_all_feeds(service: IngestionServiceDep) -> list[RefreshResponse]:
+    """Refreshes every active feed. Always 200: a feed's failure is in its item's `status`."""
+    return [RefreshResponse.model_validate(r) for r in service.refresh_all()]
+
+
 @router.post(
     "/feeds/{feed_id}/refresh",
     response_model=RefreshResponse,
