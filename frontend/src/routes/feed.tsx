@@ -10,6 +10,7 @@ import { useFeeds } from '../api/feeds';
 import { NavLink } from '../components/NavLink';
 import { ArticlesView } from '../features/articles/ArticlesView';
 import { RefreshButton } from '../features/articles/RefreshButton';
+import { RemoveFeedButton } from '../features/feeds/RemoveFeedButton';
 import { feedName } from '../format';
 import { feedsLayoutRoute, validatePageSearch } from './feeds';
 
@@ -74,7 +75,10 @@ function FeedView({ feed }: { feed: Schemas['FeedResponse'] }) {
             </Link>
           )}
         </Stack>
-        <RefreshButton onRefreshed={() => goToPage(1)} />
+        <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
+          <RemoveFeedButton feed={feed} />
+          <RefreshButton onRefreshed={() => goToPage(1)} />
+        </Stack>
       </Stack>
       {feed.last_fetch_status === 'error' && (
         <Alert severity="warning">Last fetch failed: {feed.last_fetch_error ?? 'unknown error'}</Alert>

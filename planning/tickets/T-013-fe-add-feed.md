@@ -130,3 +130,10 @@ malformed id all show "You don't follow this feed".
 starts empty), and a snackbar ("Following X" / "Already following X") that lives in the sidebar, so it survives
 the navigation to the feed's page. Added beyond the plan: Add is disabled while the field is empty, and a test that
 reopening starts empty. No `autoFocus` on the field: `jsx-a11y/no-autofocus` forbids it (MUI focuses the dialog).
+
+**Step 5** Remove feed. Red: `RemoveFeedButton.test.tsx` (4) failed with no "Remove feed" button. Green with
+`features/feeds/RemoveFeedButton.tsx` beside Refresh on the feed page; the confirm dialog's body unmounts on close,
+so an old error doesn't come back. Deviation: no "Stopped following" snackbar. The button lives on the feed page,
+which unmounts when it navigates to All feeds, so the snackbar would need to move up to the layout; the feed
+leaving the sidebar and the landing on All feeds already show it worked. Articles leaving the list comes from the
+same invalidation (`feeds` + `documents`) the sidebar test proves for feeds; there's no separate test for it.
