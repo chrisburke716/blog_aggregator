@@ -2,7 +2,7 @@
 id: T-012
 title: "Feed service + API: add / list / remove"
 milestone: M3
-status: in-progress
+status: done
 blocked_by: [T-009]
 ---
 

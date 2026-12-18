@@ -44,6 +44,7 @@ backend/
     services/
     clients/                    # feed.py: FeedClient over httpx2
     ingestion/
+      discovery.py              # feed links from a page's <link rel="alternate"> (adding feeds)
       adapters/                 # generic.py (feedparser); blogger.py, sitemap.py later (T-017)
       types.py                  # EntryData, FeedData: what adapters return
       dedupe.py                 # dedupe key: guid -> normalized link -> hash
@@ -189,10 +190,11 @@ scheduler tick / POST /feeds/{id}/refresh / POST /feeds/refresh (all active) / a
   QA stack). `POST /api/feeds/refresh` (T-011, the UI's Refresh button) refreshes every `active` feed one after
   another and always returns 200 with one result per feed, failures included. A process-wide lock serializes refreshes. Stubs stay `stub`; extraction and Blogger backfill are
   T-017.
-- **Adding feeds (T-012):** `FeedService.add` fetches the URL; if it isn't a feed, it follows the page's first
-  `<link rel="alternate">` RSS/Atom link (`ingestion/discovery.py`), checks that parses, then creates the feed
-  and runs a normal refresh (so the URL is fetched twice). URLs match existing feeds exactly. `make seed` still
-  adds the murat feed for dev.
+- **Adding feeds (T-012):** `FeedService.add` fetches the URL; if it isn't a feed, it tries the page's
+  `<link rel="alternate">` RSS/Atom links in order (`ingestion/discovery.py`, resolved against the page's URL
+  after redirects, normalized with pydantic `HttpUrl`) and takes the first that parses. It then looks the feed
+  URL up again (an existing feed is returned, not duplicated), creates the feed and runs a normal refresh (so the
+  URL is fetched twice). URLs match existing feeds exactly. `make seed` still adds the murat feed for dev.
 - **HTTP:** one `FeedClient` over `httpx2` per app (also Starlette's TestClient dependency, so one HTTP
   library), with conditional GET (ETag / Last-Modified).
 

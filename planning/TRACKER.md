@@ -18,7 +18,7 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | M0 | Planning: tech stack, architecture, tracking | done | Stack (T-002), architecture (T-004), testing approach ([docs/testing.md](../docs/testing.md)) |
 | M1 | Project setup: scaffolding, tooling, Claude context | done | Backend (T-005) and frontend (T-006) scaffolds, Claude context (T-007), CI (T-014) and the `/qa` skill (T-015) |
 | M2 | POC: pull articles from 1 RSS feed and display | done | DB (T-008), ingestion (T-009), read API (T-010), article list + page with Refresh (T-011). Q-01/Q-07 to revisit now that the POC runs |
-| M3 | Add feeds manually | in-progress | |
+| M3 | Add feeds manually | in-progress | Feeds API done (T-012): add by feed or homepage URL, list, soft remove. UI in T-013 |
 | M4 | Summaries ("why I'd care") | todo | First LLM feature — settles D-05/D-06 |
 | M5 | Scoring / rating | todo | Blocked on Q-04, Q-05 |
 | M6 | Suggestions (from feeds) | todo | Blocked on Q-01, Q-02 |
@@ -45,10 +45,10 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | [T-009](tickets/T-009-rss-ingestion.md) | RSS → DB ingestion (single feed) | M2 | done | — |
 | [T-010](tickets/T-010-document-read-api.md) | Document read: repo + service + API | M2 | done | — |
 | [T-011](tickets/T-011-fe-feed-view.md) | FE: article list + article page | M2 | done | — |
-| [T-012](tickets/T-012-feed-api.md) | Feed service + API (add/list/remove feeds) | M3 | in-progress | — |
-| [T-013](tickets/T-013-fe-add-feed.md) | FE: manage feeds + filter by feed | M3 | todo | T-012 |
+| [T-012](tickets/T-012-feed-api.md) | Feed service + API (add/list/remove feeds) | M3 | done | — |
+| [T-013](tickets/T-013-fe-add-feed.md) | FE: manage feeds + filter by feed | M3 | todo | — |
 | [T-017](tickets/T-017-second-feed-quirks.md) | Second feed: hamel stubs extraction + Blogger backfill | M3 | todo | — |
-| [T-018](tickets/T-018-opml-import.md) | OPML import | M3 | todo | T-012 |
+| [T-018](tickets/T-018-opml-import.md) | OPML import | M3 | todo | — |
 | [T-019](tickets/T-019-scheduled-polling.md) | Scheduled polling + parallel refresh | M3 | todo | — |
 
 M2 is done (2026-12-17): write M4+ tickets after revisiting Q-01/Q-07 with the running POC.
@@ -93,7 +93,7 @@ M2 is done (2026-12-17): write M4+ tickets after revisiting Q-01/Q-07 with the r
 
 | Date | ID | Decision | Notes |
 |------|----|----------|-------|
-| 2026-12-17 | T-012 | Adding a feed URL that already exists is idempotent: 200 with the feed (201 for new); `removed`/`paused`/`candidate` flip to `active` and refresh. `GET /api/feeds` lists followed feeds (not removed, not candidates). OPML import split to T-018; scheduled polling and parallel refresh to T-019 | [T-012](tickets/T-012-feed-api.md) |
+| 2026-12-17 | T-012 | Adding a feed URL that already exists is idempotent: 200 with the feed (201 for new); `removed`/`paused`/`candidate` flip to `active` and refresh. `GET /api/feeds` lists followed feeds (not removed, not candidates), unpaginated (exception in architecture.md). Discovery uses `<link rel="alternate">` only. OPML import split to T-018; scheduled polling and parallel refresh to T-019 | [T-012](tickets/T-012-feed-api.md) |
 | 2026-12-17 | T-011 | `POST /api/feeds/refresh` refreshes all `active` feeds (paused and removed skipped), always 200 with per-feed results. Article list pages by `?page=` (25 per page); Refresh returns to page 1, which settles the T-010 shifting-pages carry-over without a cursor. Articles open an in-app page linking to the original. Home page health placeholder removed. `react/no-danger` misses MUI components, so article HTML sits on a plain `<div>` | [T-011](tickets/T-011-fe-feed-view.md) |
 | 2026-12-17 | Workflow | After `/qa` and before the user's manual QA, the agent makes an HTML explainer of the PR with the `explain-diff-html` skill (from Geoffrey Litt's gist), saved outside the repo in `~/explainers/`; `/orchestrate` checks for an `Explainer:` line in the ticket | CLAUDE.md step 6, `.claude/skills/orchestrate/` |
 | 2026-12-17 | T-010 | `GET /api/documents` returns `{items, total}`, newest first by `published_at` (falling back to `created_at`), then `id`; documents of `removed` feeds are hidden from the list and `feed_id` filter but still open by id. Detail exposes only the sanitized `content_html` | [T-010](tickets/T-010-document-read-api.md) |
