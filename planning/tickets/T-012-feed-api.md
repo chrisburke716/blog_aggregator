@@ -85,3 +85,5 @@ Decided here (one clear answer, not open points):
    *Settled 2026-12-17: (a).* Moved to T-019.
 
 No architecture exceptions needed. `blocked_by` T-009 is done.
+
+*Go-ahead 2026-12-17*
