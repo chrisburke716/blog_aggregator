@@ -130,3 +130,33 @@ Dropped:
 - Discovery deserved a "redirected homepage" case in the plan: the fake transport didn't follow redirects, so
   the tests couldn't see the bug. Fakes should mirror the real client's settings (`follow_redirects=True`).
 - Overriding a status in FastAPI `responses=` replaces its schema; give every declared error a `model`.
+
+## Manual QA
+API only (no UI until T-013). Run against `make dev` (:8000); `/docs` shows the three endpoints.
+
+### Walkthrough
+- [ ] `curl -s localhost:8000/api/feeds` → a JSON list with the murat feed (after `make seed`), `status: "active"`.
+- [ ] Add a real blog by its homepage: `curl -s -i -X POST localhost:8000/api/feeds -H 'content-type: application/json'
+      -d '{"url":"https://hamel.dev/"}'` → `201`, `feed_url` is the site's feed (not the homepage), a `title`,
+      `last_fetch_status: "ok"`; its articles appear on the home page at :5173.
+- [ ] Run the same POST again → `200`, the same `id`.
+- [ ] `curl -s -i -X DELETE localhost:8000/api/feeds/<id>` → `204`; the feed is gone from `GET /api/feeds` and
+      its articles from the home page.
+- [ ] POST it again → `200`, `status: "active"`, and the articles are back.
+
+### /qa checks
+Local "blog": `python3 -m http.server 8765` in a temp dir holding `feed.xml` (a fixture feed) and `index.html`
+(`<link rel="alternate" type="application/atom+xml" href="feed.xml">`), plus `redirect` → `/index.html` where
+the check needs one.
+- [ ] POST a direct feed URL (`http://localhost:8765/feed.xml`) → 201, `title` set, `last_fetch_status: "ok"`;
+      `GET /api/documents` shows its articles.
+- [ ] POST the homepage `http://localhost:8765/` → 200 with the same feed (discovered URL matches).
+- [ ] POST a page with no feed link → 422 `{"detail": "No feed found at ..."}`.
+- [ ] POST `ftp://example.com/x` → 422 with a validation-list `detail`.
+- [ ] POST `http://localhost:8799/` (nothing listening) → 502 `{"detail": "Could not fetch ...: ..."}`, quickly.
+- [ ] DELETE the feed → 204; again → 204; `DELETE /api/feeds/99999` → 404 `{"detail": "Feed not found"}`.
+- [ ] After DELETE: `GET /api/feeds` omits it, `GET /api/documents` omits its articles, `POST /api/feeds/refresh`
+      doesn't list it, `GET /api/documents/<one of its ids>` still 200.
+- [ ] With `make seed-fixtures`: `GET /api/feeds` includes the paused fixture feeds, ordered by id.
+- [ ] `/docs` and `/openapi.json`: the three endpoints, `FeedCreate`, `FeedResponse`, `ErrorDetail` on 404/422/502.
+- [ ] `api.log` has no tracebacks after the run.
