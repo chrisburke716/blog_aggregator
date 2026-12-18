@@ -34,7 +34,8 @@ frontend/src/
     client.ts           # the openapi-fetch client, `ensureOk`, `Schemas` type
     <resource>.ts       # query keys + hooks per resource: documents.ts, feeds.ts
   router.ts             # builds the route tree; register every new route here
-  routes/               # one file per route (code-based TanStack Router: createRoute), __root.tsx = shell
+  routes/               # one file per route (code-based TanStack Router: createRoute), __root.tsx = shell;
+                        # feeds.tsx = pathless layout (sidebar) around the article list pages; each layout sets its width
   components/           # shared presentational components
   features/<name>/      # components used by one feature only; promote to components/ when reused
   test/                 # setup.ts, server.ts + handlers.ts (MSW), render.tsx (renderWithProviders)

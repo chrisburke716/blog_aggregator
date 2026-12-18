@@ -2,7 +2,7 @@
 id: T-013
 title: "FE: manage feeds + filter by feed"
 milestone: M3
-status: in-progress
+status: done
 blocked_by: [T-011, T-012]
 ---
 
@@ -172,6 +172,12 @@ After review, from the user's walkthrough:
   ones included, and its response (now `active`) can't tell them apart. `useAddFeed` now treats a 200 as "already
   following" only if the feed was in the cached followed list before the add; with no cached list it trusts the
   status. Red first: a UI test re-adding a feed missing from the list expected "Following Simon".
+
+### Follow-ups
+- A "manage feeds" table (status, last fetch, remove) was declined for now; carried to T-018 in case an OPML
+  import makes the sidebar too long.
+- Not planned, on purpose (see Plan): per-feed refresh, pause/resume (no API), linking the article page's feed
+  name to its feed page. Re-adding a *paused* feed says "Already following" though the add reactivates it.
 
 ### Lessons
 - A test that only waits with `findBy…` can't catch a flash of a wrong state. When a page depends on a refetch

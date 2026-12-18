@@ -12,5 +12,7 @@ blocked_by: [T-012]
 - Parse the XML safely (untrusted upload).
 
 ## Carried over
+- From T-013: feeds are managed from the Feeds sidebar (add) and each feed's page (remove); T-013 declined a
+  separate "manage feeds" table. If an import makes the sidebar long, revisit that table here.
 - From T-012: split out of T-012's optional scope. Adding fetches each feed one after another (30s timeout), so a
   large import is slow until T-019 parallelizes fetching.
