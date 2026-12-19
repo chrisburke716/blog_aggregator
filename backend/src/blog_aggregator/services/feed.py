@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from pydantic import HttpUrl, TypeAdapter, ValidationError
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from blog_aggregator.clients.feed import FeedClient, FeedFetchError, FetchResult
@@ -14,6 +15,7 @@ from blog_aggregator.ingestion.types import FeedParseError
 from blog_aggregator.models import Feed, FeedStatus
 from blog_aggregator.repos.feed import FeedRepo
 from blog_aggregator.services.ingestion import FeedNotFoundError, IngestionService
+from blog_aggregator.services.parallel import map_in_sessions
 
 # Candidates are suggestions (M7), not feeds I follow.
 NOT_FOLLOWED = {FeedStatus.REMOVED, FeedStatus.CANDIDATE}
@@ -68,7 +70,13 @@ class FeedService:
             url = self._find_feed_url(url)
             feed = self._feeds.get_by_url(url)
         if feed is None:
-            feed, outcome = self._feeds.add(Feed(feed_url=url)), AddOutcome.CREATED
+            try:
+                feed, outcome = self._feeds.add(Feed(feed_url=url)), AddOutcome.CREATED
+            except IntegrityError:
+                # A parallel add of the same feed won (an OPML file listing a blog's homepage and
+                # its feed URL); the row exists now, so this second call finds it.
+                self._session.rollback()
+                return self.add(url)
         elif feed.status is FeedStatus.ACTIVE:
             return feed, AddOutcome.ALREADY_FOLLOWING
         else:
@@ -81,8 +89,11 @@ class FeedService:
 
     def import_opml(self, text: str) -> list[ImportRow]:
         """Adds every feed in an OPML file; one feed failing doesn't stop the rest."""
-        # shortcut: one feed after another in the request (30s timeout each); T-019 parallelizes.
-        return [self._import_one(url) for url in feed_urls(text)]
+        return map_in_sessions(
+            self._session,
+            feed_urls(text),
+            lambda session, url: FeedService(session, self._client)._import_one(url),
+        )
 
     def list_followed(self) -> list[Feed]:
         return self._feeds.list_excluding(NOT_FOLLOWED)

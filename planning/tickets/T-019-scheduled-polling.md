@@ -130,3 +130,10 @@ calling session's engine, so `IngestionService`, `FeedService` and `SeedService`
 steps 3 and 5 reuse it. `test_refresh_all_reports_an_unexpected_failure_and_continues` now patches the class (workers
 build their own service) and checks the failed feed's title is still readable after its session closed;
 `test_refresh_stale_...` expires the test session before asserting (the writes happen in worker sessions).
+
+**Step 3** (parallel OPML import). Red: `test_import_adds_feeds_in_parallel` failed (sequential adds broke the
+barrier). The homepage + feed URL test passed while the import ran sequentially. Once the import ran in parallel
+it failed with `IntegrityError: UNIQUE constraint failed: feed.feed_url` (the test holds both inserts until both
+lookups are done), and `FeedService.add` now rolls back and calls itself again on that error. Ran the threaded
+tests 20 times: no flakes. `test_import_reports_each_feed_in_file_order` compares feed ids instead of object
+identity (rows now carry worker-session objects).
