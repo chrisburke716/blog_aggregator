@@ -50,9 +50,10 @@ def test_entity_expansion_bomb_is_refused() -> None:
     entities = '<!ENTITY a "aaaaaaaaaa">' + "".join(
         f'<!ENTITY {chr(98 + i)} "{f"&{chr(97 + i)};" * 10}">' for i in range(9)
     )
-    bomb = f'<?xml version="1.0"?><!DOCTYPE opml [{entities}]>' + opml(
-        '<outline xmlUrl="https://a.example/&j;"/>'
-    ).split("?>", 1)[1]
+    bomb = (
+        f'<?xml version="1.0"?><!DOCTYPE opml [{entities}]>'
+        + opml('<outline xmlUrl="https://a.example/&j;"/>').split("?>", 1)[1]
+    )
     with pytest.raises(OpmlParseError):
         feed_urls(bomb)
 

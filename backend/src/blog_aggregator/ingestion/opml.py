@@ -8,8 +8,8 @@ class OpmlParseError(Exception):
 def feed_urls(text: str) -> list[str]:
     """The `xmlUrl` of every `<outline>` at any depth, stripped and de-duplicated, in file order.
 
-    Untrusted input: the stdlib parser (expat >= 2.4.1) refuses entity-expansion bombs and never loads
-    external entities, so no defusedxml.
+    Untrusted input: the stdlib parser (expat >= 2.4.1) refuses entity-expansion bombs and never
+    loads external entities, so no defusedxml.
     """
     try:
         root = ET.fromstring(text)
