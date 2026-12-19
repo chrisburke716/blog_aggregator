@@ -2,7 +2,7 @@
 id: T-019
 title: "Scheduled polling + parallel refresh"
 milestone: M3
-status: todo
+status: in-progress
 blocked_by: []
 ---
 
@@ -19,3 +19,92 @@ blocked_by: []
 - From T-018: `POST /api/feeds/import` adds feeds one after another inside the request (each a discovery fetch
   plus a refresh, 30s timeout each; `# shortcut:` in `services/feed.py`). Parallelize it with the same pool.
 - From T-017: extraction of new teaser stubs fetches each article page inside the refresh (30s timeout each).
+
+## Plan
+
+Backend only; nothing new in the UI. User-visible: new articles appear without pressing Refresh (the article
+list already refetches on window focus), Blogger feeds load their older posts on their own, and Refresh and
+OPML import get faster (bounded by the slowest feed instead of the sum). Resolves the Q-08 follow-up
+("scheduling in M3").
+
+**Why the writes change first.** Today one process-wide `_refresh_lock` serializes every refresh, so a pool
+would gain nothing. It also guards against SQLite: a refresh autoflushes its first insert and then holds the
+write lock while it fetches stub article pages (up to 30s each), so a second parallel writer would hit
+`busy_timeout` (5s) and fail with "database is locked". So: a refresh does all its network work with no SQL
+writes pending, and writes only at commit; the global lock becomes a per-feed lock.
+
+1. **Writes only at commit, per-feed lock** (`services/ingestion.py`).
+   `_refresh`/`backfill_by_id` run under `session.no_autoflush`; `_store` remembers the documents it added this
+   batch by dedupe key (so a key repeated inside one feed still updates instead of inserting twice).
+   `_refresh_lock` becomes a lock per feed id.
+   Tests (behaviors):
+   - a feed with the same entry twice stores one document (keeps today's behavior without autoflush).
+   - while one feed's refresh is stuck in a slow article-page fetch, another feed's refresh in another
+     thread completes and commits (fake client that blocks on an `Event` for one URL; fails today on the
+     global lock).
+   - two refreshes of the same feed in parallel threads store each document once (the race the lock exists for).
+2. **Parallel refresh on a thread pool** (`services/ingestion.py`, `api/deps.py`).
+   A module function `refresh_feeds(session_factory, client, feed_ids)` runs `refresh_by_id` for each feed in a
+   `ThreadPoolExecutor` (8 workers, module constant), one session per worker, results in the input order, an
+   unexpected exception in one feed becomes that feed's `error` result (as `_refresh_each` does now).
+   `refresh_all` and `refresh_stale` use it; `IngestionService` gets the session factory from a new
+   `get_session_factory` dep. `POST /api/feeds/refresh` keeps its shape: still answers when every feed is done.
+   Tests:
+   - refresh-all with two feeds whose fetches each wait for the other to start finishes (proves they overlap;
+     deadlocks, with a timeout, if sequential).
+   - one feed raising an unexpected error still returns OK results for the others, in feed order.
+   - the existing refresh-all API tests pass unchanged.
+3. **Parallel OPML import** (`services/feed.py`, `api/deps.py`).
+   `import_opml` runs `_import_one` per URL on the same pool, each in its own session/`FeedService`, rows in
+   file order. Two outlines resolving to one feed URL in parallel (homepage + feed URL) would collide on the
+   unique `feed_url`: on `IntegrityError`, roll back and add again once, which finds the feed (`already_following`).
+   Tests:
+   - import of two feeds overlaps their fetches (same overlap fake as step 2).
+   - a homepage and its feed URL in one file give one feed, one `added` and one `already_following` row.
+   - the existing import tests pass unchanged (order, failures, re-follow).
+4. **Poller replaces the startup catch-up** (`services/ingestion.py`, `main.py`, `config.py`, `.env.example`).
+   A daemon thread `poll_feeds(session_factory, client, interval, stop)`: every tick (5 min, module constant)
+   it refreshes active feeds not fetched within `interval` (via step 2), then runs unfinished backfills
+   (step 5), then `stop.wait(tick)`. The first tick runs at startup, which is the old catch-up; ticking more
+   often than the interval bounds staleness to interval + 5 min and recovers soon after the laptop wakes.
+   Settings: `BLOG_AGG_REFRESH_ON_STARTUP` becomes `BLOG_AGG_POLL_FEEDS` (bool, default true; off in tests and
+   the `/qa` stack) and `BLOG_AGG_POLL_INTERVAL_MINUTES` (default 60). `STALE_AFTER` goes. Shutdown sets `stop`;
+   the client is closed only if the poller thread has stopped (as now with the startup thread).
+   Tests:
+   - with polling on, a stale feed is fetched once at startup and a fresh one isn't.
+   - a feed goes stale and is fetched on a later tick (tick shortened in the test).
+   - with polling off, nothing is fetched.
+   - setting `stop` ends the thread.
+5. **Automatic Blogger backfill** (`services/ingestion.py`, `repos/feed.py` if a query is cleaner).
+   Each tick, after the refresh, every active feed with `adapter == blogger` and `backfill_state.done` unset
+   gets `backfill_by_id`, on the pool; a failed page is logged and retried on a later tick (the cursor already
+   resumes there). The manual endpoint stays.
+   Tests:
+   - a tick backfills an unfinished Blogger feed to the end; a finished one and a generic one fetch no pages.
+   - a failing page leaves earlier pages stored and the next tick resumes at it.
+6. **Docs and cleanup.** `docs/architecture.md` (Scheduling, "Now" paragraph, backfill, importing, the lock),
+   `CLAUDE.md` if commands change, `.claude/skills/qa/stack.sh` (env var rename), remove the three T-019
+   `# shortcut:` comments. Stub extraction stays sequential inside one feed: a slow page now holds only its own
+   feed's worker, so it keeps a `# shortcut:` and no carry-over. Verification: `make check`.
+
+### Open points
+
+1. **Scheduler: APScheduler or a plain thread loop?** `architecture.md` says "APScheduler interval job".
+   - APScheduler: new dependency; we'd use one interval job, no cron, no job store.
+   - A daemon thread with `Event.wait(tick)`: ~15 lines, stdlib, same behavior, easy to test.
+   **Recommend:** the thread loop. We need one fixed job; the dependency buys nothing yet. Changes the
+   architecture doc (decision-log row).
+2. **Poll interval: env setting only, or in the UI?**
+   **Recommend:** env only (`BLOG_AGG_POLL_INTERVAL_MINUTES`, default 60). Single user; a settings page is not
+   in any ticket.
+3. **When automatic backfill runs.** Options: every 5-min tick for any unfinished Blogger feed (a newly added
+   one starts within 5 min; a page that keeps failing is retried every 5 min, one request to one host); or only
+   when the feed's hourly refresh is due (a new feed waits up to an hour, failures retried hourly).
+   **Recommend:** every tick. Failing backfill pages have been rare (murat: 6 pages, none failed) and the cost of
+   a retry is one request.
+4. **Refresh and import stay synchronous.** The Refresh button and OPML import still wait for every feed
+   (now in parallel), so the UI keeps showing per-feed results. The alternative (return at once, run in the
+   background) needs polling or a status endpoint in the UI.
+   **Recommend:** stay synchronous; revisit if a big import is still too slow.
+
+No other architecture exceptions: layers, sync code, services owning commits and real-SQLite tests all hold.
