@@ -94,17 +94,23 @@ writes pending, and writes only at commit; the global lock becomes a per-feed lo
    - A daemon thread with `Event.wait(tick)`: ~15 lines, stdlib, same behavior, easy to test.
    **Recommend:** the thread loop. We need one fixed job; the dependency buys nothing yet. Changes the
    architecture doc (decision-log row).
+   *Settled 2026-12-18: thread loop.*
 2. **Poll interval: env setting only, or in the UI?**
    **Recommend:** env only (`BLOG_AGG_POLL_INTERVAL_MINUTES`, default 60). Single user; a settings page is not
    in any ticket.
+   *Settled 2026-12-18: env only.*
 3. **When automatic backfill runs.** Options: every 5-min tick for any unfinished Blogger feed (a newly added
    one starts within 5 min; a page that keeps failing is retried every 5 min, one request to one host); or only
    when the feed's hourly refresh is due (a new feed waits up to an hour, failures retried hourly).
    **Recommend:** every tick. Failing backfill pages have been rare (murat: 6 pages, none failed) and the cost of
    a retry is one request.
+   *Settled 2026-12-18: every tick.*
 4. **Refresh and import stay synchronous.** The Refresh button and OPML import still wait for every feed
    (now in parallel), so the UI keeps showing per-feed results. The alternative (return at once, run in the
    background) needs polling or a status endpoint in the UI.
    **Recommend:** stay synchronous; revisit if a big import is still too slow.
+   *Settled 2026-12-18: synchronous.*
 
 No other architecture exceptions: layers, sync code, services owning commits and real-SQLite tests all hold.
+
+*Go-ahead 2026-12-18*
