@@ -1,0 +1,26 @@
+---
+id: T-023
+title: "Criteria scores (self-promotion, sensationalism) in priority"
+milestone: M5
+status: todo
+blocked_by: [T-021]
+---
+
+## Goal
+Push down articles that are relevant but low quality, using cheap per-criterion judges on the T-021 plumbing.
+
+## Scope
+- New dimensions: `self_promotion` (selling something, product pitch) and `sensationalism`. One prompt file each,
+  scored automatically on new articles like topics.
+- Priority combines relevance and criteria in one service function (fixed formula, no weights config).
+- Backfill stays opt-in per dimension (T-021 command); criteria are cheap, so backfilling them is the expected use.
+- FE: criteria scores on the article page; the list indicator reflects the combined priority (T-022).
+
+## Out of scope
+- More criteria until these two have run for a while. Personalized relevance (after M8).
+
+## Open points (settle in /plan-ticket)
+- **Formula**: recommend priority = max topic relevance minus a penalty only when a criterion is clearly high
+  (e.g. above the scale's midpoint), so criteria demote rather than rank.
+- **Scope of scoring**: every article, or only articles above a relevance threshold? Recommend every article
+  while the cheap tier makes it trivial; revisit if cost shows up.
