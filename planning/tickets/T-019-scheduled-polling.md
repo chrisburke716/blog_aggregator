@@ -198,6 +198,7 @@ Nothing new on screen. What changes is when and how fast feeds load. The walkthr
 local server that serves the fixture feeds with a delay, with a second API that has polling on.
 
 ### Walkthrough
+*Skipped by the user 2026-12-19: hard to see on real data (no new articles to refresh, murat's backfill was already done); revisit if issues show up in use. The /qa checks cover the same behavior offline.*
 - [ ] Start `make dev` and watch its log. Within a few seconds of startup it prints `feed N: ok, …` lines for
       every feed not fetched in the last hour, several at once (the order is mixed, not 1, 2, 3, …). Then
       `feed N backfill: …` lines for Blogger feeds whose backfill isn't finished.
