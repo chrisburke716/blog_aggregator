@@ -136,7 +136,21 @@ detection and dispatch (step 4); the rest per open points 4-5.
    **Recommend:** as listed.
    *Settled 2026-12-18: as listed. T-020 created; T-018 and T-019 carry their items.*
 
-*Go-ahead 2026-12-18*
+6. **Site-URL stubs link only to the homepage** (raised in the walkthrough, 2026-12-18). hamel's 7 talk and notes
+   items ("Stop Saying RAG Is Dead", "Thoughts On A Month With Devin", …) have `link` and `guid` = `https://hamel.dev/`,
+   so "Open original" goes to the homepage. The homepage listing does link each one, e.g.
+   `<a href="./notes/llm/rag/not_dead.html" class="title listing-title">Stop Saying RAG Is Dead</a>`, and one points
+   off-site (Devin → answer.ai). The plan kept these as `stub` ("no article URL"), and so did architecture.md.
+   - (a) in T-017: when a refresh has site-URL stubs, fetch the site URL once and match each stub's title to a link
+     whose text is exactly that title (generic, not Quarto-specific). A match sets the document's `url`, and the stub
+     then goes through the normal extraction (`extracted`/`failed`). No match leaves it a site-URL stub as today. The
+     dedupe key stays the one computed from the feed (the title+date hash), so nothing duplicates. Cost: one homepage
+     fetch per refresh that has such stubs, plus one fetch per newly resolved article. Existing rows upgrade through
+     the stub reprocessing that is already in place.
+   - (b) carry it to a new ticket and merge T-017 as is: the summary shows, and the link goes to the homepage.
+   - (c) like (a), but match Quarto's `listing-title` class only: more precise, but only for Quarto blogs.
+   **Recommend (a):** it's the T-003 idea ("find it from the site listing page"), small, and reuses extraction.
+   Matching the exact title text keeps false links unlikely, and a miss changes nothing.
 
 ## Build log
 **Step 1** Red: `test_long_description_without_content_is_full` and
@@ -220,7 +234,7 @@ The walkthrough runs on your real DB (murat + hamel). The `/qa checks` run on an
       each one was fetched in full.
 - [ ] Open Hamel's Blog in the sidebar and click a recent post (e.g. "A Field Guide to Rapidly Improving AI
       Products"). The whole post shows on the article page, code blocks and images included, not one line of
-      summary. A talk item like "Stop Saying RAG Is Dead" still shows only its summary and a link to the site.
+      summary. A talk item like "Stop Saying RAG Is Dead" still shows only its summary and a link to the site. (User 2026-12-18: the full posts are fine, but "Stop Saying RAG Is Dead" links only to hamel.dev, not the article. Open point 6.)
 - [x] Find murat's feed id: `curl -s localhost:8000/api/feeds | jq '.[] | {id, title}'`. Then
       `curl -s -X POST localhost:8000/api/feeds/<id>/backfill`. After a few seconds it returns
       `{"feed_id": <id>, "new": ~828, "updated": 0}`.
