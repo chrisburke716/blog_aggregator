@@ -309,3 +309,24 @@ def test_import_of_text_that_is_not_opml_raises_and_adds_nothing(session: Sessio
     with pytest.raises(OpmlParseError):
         service(session, {FEED_URL: MURAT}).import_opml("<html>not opml</html>")
     assert counts(session) == (0, 0)
+
+
+def test_import_unexpected_error_is_a_failed_row_and_the_rest_continue(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real_refresh = IngestionService.refresh
+
+    def refresh(self: IngestionService, feed: Feed) -> object:
+        if feed.feed_url == OTHER_URL:
+            raise RuntimeError("boom")
+        return real_refresh(self, feed)
+
+    monkeypatch.setattr(IngestionService, "refresh", refresh)
+    rows = service(session, {OTHER_URL: MURAT, FEED_URL: MURAT}).import_opml(
+        opml(OTHER_URL, FEED_URL)
+    )
+
+    assert [(r.status, r.error) for r in rows] == [
+        (ImportStatus.FAILED, "unexpected error"),
+        (ImportStatus.ADDED, None),
+    ]

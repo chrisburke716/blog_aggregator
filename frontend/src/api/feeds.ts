@@ -36,12 +36,13 @@ export function useAddFeed() {
 export function useImportOpml() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (opml: string) => {
-      const result = await client.POST('/api/feeds/import', { body: { opml } });
+    mutationFn: async (file: File) => {
+      const result = await client.POST('/api/feeds/import', { body: { opml: await file.text() } });
       if (!result.data) throw new Error(importError(result.error, result.response.status));
       return result.data;
     },
-    onSuccess: () => invalidateFeedsAndDocuments(queryClient),
+    // Settled, not success: feeds commit one by one, so a failed import may still have added some.
+    onSettled: () => invalidateFeedsAndDocuments(queryClient),
   });
 }
 

@@ -43,7 +43,7 @@ export function ImportOpmlButton() {
             pending={importOpml.isPending}
             error={importOpml.error}
             onCancel={close}
-            onSubmit={(text) => importOpml.mutate(text)}
+            onSubmit={(file) => importOpml.mutate(file)}
           />
         )}
       </Dialog>
@@ -55,21 +55,21 @@ type FormProps = {
   pending: boolean;
   error: Error | null;
   onCancel: () => void;
-  onSubmit: (text: string) => void;
+  onSubmit: (file: File) => void;
 };
 
 function ImportForm({ pending, error, onCancel, onSubmit }: FormProps) {
   const [file, setFile] = useState<File | null>(null);
 
-  async function handleSubmit(event: FormEvent) {
+  function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    if (file) onSubmit(await file.text());
+    if (file) onSubmit(file);
   }
 
   return (
     <form onSubmit={handleSubmit}>
       <DialogContent sx={{ pt: 0 }}>
-        <DialogContentText sx={{ mb: 2 }}>
+        <DialogContentText sx={{ mb: 2 }} role="status">
           {pending
             ? 'Importing… Each feed is fetched in turn, so this can take a few minutes for many feeds.'
             : 'Choose a subscription export (.opml) from another feed reader.'}

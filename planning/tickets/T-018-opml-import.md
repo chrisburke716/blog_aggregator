@@ -27,8 +27,8 @@ Decided here (one clear answer, not open points):
 - **Upload as JSON, not multipart.** `POST /api/feeds/import` takes `{"opml": "<file text>"}` (`max_length`
   1,000,000 chars); the browser reads the file with `File.text()`. FastAPI's `UploadFile` needs the
   `python-multipart` dependency for nothing a string field can't do, and a JSON body stays typed in `schema.d.ts`.
-- **Safe parsing with the stdlib.** `xml.etree.ElementTree` on Python 3.14 (bundled expat >= 2.6) refuses entity
-  expansion bombs and never fetches external entities (Python docs, "XML vulnerabilities"), so no `defusedxml`.
+- **Safe parsing with the stdlib.** `xml.etree.ElementTree` on Python 3.14 (bundled expat 2.11) refuses entity
+  expansion bombs and never fetches external entities (expat >= 2.4.1; Python docs, "XML vulnerabilities"), so no `defusedxml`.
   Not lxml (installed via trafilatura): its parser resolves entities by default. The size cap bounds the rest.
 - **What counts as a feed:** every `<outline>` with an `xmlUrl` attribute, at any depth (folders/categories are
   flattened; we have no folders). URLs are stripped and de-duplicated in file order. A non-http(s) `xmlUrl` is a
@@ -129,3 +129,40 @@ No architecture exceptions needed. `blocked_by` T-012 is done.
   murat and hamel `added` with titles, the duplicate collapsed, example.com `failed` with "HTTP 404". A second
   import reported both feeds `already_following`; `<x/>` gave 422 "Not an OPML file". The browser check is part of
   Manual QA.
+
+## Review
+`/multi-review` on PR #15 (bugs, ponytail, spec, frontend). Verdict: ready after one fix.
+
+Fixed:
+- **An unexpected error stopped the whole import** (all four reviewers, `services/feed.py` `_import_one`): only the
+  two expected errors were caught, so e.g. an IntegrityError while storing a feed's articles gave a 500 with no
+  rows and skipped the rest of the file. Now caught like `_refresh_each`: roll back, log, `failed` row "unexpected
+  error". Test: a feed whose refresh raises is a failed row and the next feed is still added (red: `RuntimeError:
+  boom`).
+- **Sidebar stale after a failed import** (bugs, spec): `useImportOpml` invalidated on success only, but feeds commit
+  one by one. Now `onSettled`. Test: a 500 after a feed was saved still shows it in the sidebar (red without the
+  change).
+- **Double submit and a silent read failure** (bugs, frontend): the form awaited `file.text()` before `mutate`, so
+  Import stayed enabled during the read and a failed read showed nothing. The hook now takes the `File` and reads it
+  inside the mutation, so pending and error cover the read. Test: an unreadable file shows its error.
+- **Importing notice not announced** (frontend): `role="status"` on the dialog text. Test asserts the status role.
+- **Router imported `OpmlParseError` from `ingestion/`** (bugs; CLAUDE.md layers): re-exported from `services/feed.py`.
+- **Expat version** (spec): the plan said ">= 2.6", the docstring ">= 2.4.1" (the release that added the
+  amplification limit). The plan now agrees.
+
+Dropped:
+- **Focus to Close when results appear** (frontend): `autoFocus` is refused by `jsx-a11y/no-autofocus`, and an
+  effect for focus wasn't worth it. MUI's focus trap keeps focus inside the dialog.
+- **A re-followed feed whose refresh fails is reported `added`** (bugs): same as adding it by hand (it stays active
+  with `last_fetch_error` on its page). The user settled on "re-follow, reported as added".
+- **Duplicates counted by raw string, not normalized URL** (bugs, nit): a second spelling of the same feed reports
+  `already_following`, which is accurate.
+- **The cap is 1,000,000 characters, not bytes** (bugs, nit): close enough for a guard against huge pastes.
+
+### Lessons
+- Plan the "unexpected error" case whenever a loop promises "one failure doesn't stop the rest". The repo already
+  had the pattern (`_refresh_each`), and the plan only listed the expected errors.
+- For a mutation whose server work commits as it goes, invalidate in `onSettled`. Worth a line in the frontend
+  skill.
+- Doing async work (reading a file) before `mutate` opens a window that `isPending` doesn't cover. Put it inside
+  `mutationFn`.

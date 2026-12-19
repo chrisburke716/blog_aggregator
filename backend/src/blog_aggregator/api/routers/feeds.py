@@ -10,8 +10,12 @@ from blog_aggregator.api.schemas.feed import (
     OpmlImport,
     RefreshResponse,
 )
-from blog_aggregator.ingestion.opml import OpmlParseError
-from blog_aggregator.services.feed import AddOutcome, FeedUnreachableError, NoFeedFoundError
+from blog_aggregator.services.feed import (
+    AddOutcome,
+    FeedUnreachableError,
+    NoFeedFoundError,
+    OpmlParseError,
+)
 from blog_aggregator.services.ingestion import (
     BackfillFailedError,
     BackfillUnsupportedError,

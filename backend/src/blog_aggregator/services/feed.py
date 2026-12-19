@@ -1,3 +1,4 @@
+import logging
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -7,6 +8,7 @@ from sqlalchemy.orm import Session
 from blog_aggregator.clients.feed import FeedClient, FeedFetchError, FetchResult
 from blog_aggregator.ingestion.adapters.generic import parse
 from blog_aggregator.ingestion.discovery import feed_links
+from blog_aggregator.ingestion.opml import OpmlParseError as OpmlParseError  # for routers
 from blog_aggregator.ingestion.opml import feed_urls
 from blog_aggregator.ingestion.types import FeedParseError
 from blog_aggregator.models import Feed, FeedStatus
@@ -16,6 +18,8 @@ from blog_aggregator.services.ingestion import FeedNotFoundError, IngestionServi
 # Candidates are suggestions (M7), not feeds I follow.
 NOT_FOLLOWED = {FeedStatus.REMOVED, FeedStatus.CANDIDATE}
 _HTTP_URL = TypeAdapter(HttpUrl)
+
+log = logging.getLogger(__name__)
 
 
 class AddOutcome(StrEnum):
@@ -99,6 +103,10 @@ class FeedService:
             feed, outcome = self.add(url)
         except (NoFeedFoundError, FeedUnreachableError) as exc:
             return ImportRow(raw_url, ImportStatus.FAILED, error=str(exc))
+        except Exception:
+            self._session.rollback()
+            log.exception("import of %s failed", raw_url)
+            return ImportRow(raw_url, ImportStatus.FAILED, error="unexpected error")
         if outcome is AddOutcome.ALREADY_FOLLOWING:
             return ImportRow(raw_url, ImportStatus.ALREADY_FOLLOWING, feed)
         return ImportRow(raw_url, ImportStatus.ADDED, feed)

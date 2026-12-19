@@ -69,6 +69,9 @@ Tests sit next to the code: `ArticleList.tsx` + `ArticleList.test.tsx`.
 - Mutations report their outcome too, including the empty one ("nothing to refresh"), not only success
   and failure. A Snackbar or Dialog keeps its content in state separate from `open`, or it goes blank while
   it fades out; test that it still shows its text right after closing.
+- A mutation whose server work saves step by step (an import) invalidates in `onSettled`, not `onSuccess`: a
+  failure halfway still changed data. Async prep work (reading a `File`) goes inside `mutationFn`, so
+  `isPending` and `error` cover it.
 - A per-call `mutate(vars, { onSuccess })` callback is dropped if its component unmounts first. Keep the
   mutation in a component that outlives the dialog, and don't let the dialog close while it is pending.
 - When a mutation's caller navigates to a page that reads the invalidated query, return the invalidation

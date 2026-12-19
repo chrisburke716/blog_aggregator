@@ -150,3 +150,49 @@ test('the results stay readable right after closing, and reopening starts fresh'
   expect(within(again).getByLabelText('OPML file')).toBeInTheDocument();
   expect(within(again).queryByText('1 added')).not.toBeInTheDocument();
 });
+
+test('a failed import still refreshes the sidebar, since feeds before the failure were saved', async () => {
+  let followed = feeds;
+  server.use(
+    http.get('/api/feeds', () => HttpResponse.json(followed)),
+    http.post('/api/feeds/import', () => {
+      followed = [...feeds, newFeed];
+      return new HttpResponse(null, { status: 500 });
+    }),
+  );
+  renderRoute('/');
+  const dialog = await importFile();
+  expect(await within(dialog).findByText("Couldn't import the file (500)")).toBeInTheDocument();
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  const nav = screen.getByRole('navigation', { name: 'Feeds' });
+  expect(await within(nav).findByRole('link', { name: 'New Blog' })).toBeInTheDocument();
+});
+
+test('a file that cannot be read shows an error instead of nothing', async () => {
+  renderRoute('/');
+  const dialog = await openDialog();
+  const file = new File(['x'], 'subs.opml');
+  file.text = () => Promise.reject(new Error('NotReadableError'));
+  await userEvent.upload(within(dialog).getByLabelText('OPML file'), file);
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Import' }));
+  expect(await within(dialog).findByText('NotReadableError')).toBeInTheDocument();
+});
+
+test('the importing notice is announced', async () => {
+  let release = () => {};
+  server.use(
+    http.post(
+      '/api/feeds/import',
+      () =>
+        new Promise<Response>((resolve) => {
+          release = () => resolve(HttpResponse.json([row('https://new.example/feed', 'added', newFeed)]));
+        }),
+    ),
+  );
+  renderRoute('/');
+  const dialog = await importFile();
+  expect(await within(dialog).findByRole('status')).toHaveTextContent(/can take a few minutes/);
+  release();
+  expect(await within(dialog).findByText('1 added')).toBeInTheDocument();
+});
