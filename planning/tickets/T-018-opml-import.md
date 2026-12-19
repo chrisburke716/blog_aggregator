@@ -172,15 +172,18 @@ Run `make dev` + `make dev-fe` and open http://localhost:5173. Sample file:
 `backend/tests/fixtures/opml/reader_export.opml` (murat and hamel, a duplicate murat, and a dead example.com URL).
 
 ### Walkthrough
-- [ ] In the Feeds sidebar, under "Add feed", click **Import OPML**. A dialog opens with an "OPML file" picker and
+- [x] In the Feeds sidebar, under "Add feed", click **Import OPML**. A dialog opens with an "OPML file" picker and
       Import disabled.
-- [ ] Choose `reader_export.opml` and click **Import**. The button says "Importing…", the text warns it can take a
+- [x] Choose `reader_export.opml` and click **Import**. The button says "Importing…", the text warns it can take a
       few minutes, and Cancel and Escape don't close it.
-- [ ] When it finishes, the dialog shows a summary such as "1 added, 1 already following, 1 failed" (depending on
+- [x] When it finishes, the dialog shows a summary such as "1 added, 1 already following, 1 failed" (depending on
       which feeds you already follow) and lists `https://example.com/feed.xml` with "Could not fetch …: HTTP 404".
-- [ ] Click **Close**. The sidebar now lists Metadata and Hamel's Blog, and their articles are in the list.
-- [ ] Import the same file again. It says "1 already following" plus the failure, or "Nothing new: 2 already
+- [x] Click **Close**. The sidebar now lists Metadata and Hamel's Blog, and their articles are in the list.
+- [x] Import the same file again. It says "1 already following" plus the failure, or "Nothing new: 2 already
       following" if you remove the dead line first.
+
+User walkthrough 2026-12-18: all steps pass. Also imported the OPML export from their usual reader into
+`data/app.db` (many feeds); worked fine.
 
 ### /qa checks
 /qa run 2026-12-18 at 39daf67: all 8 pass.
