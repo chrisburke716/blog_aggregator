@@ -299,4 +299,4 @@ The walkthrough runs on your real DB (murat + hamel). The `/qa checks` run on an
       `https://hamel.example.com/` and show their summary: the fixture homepage can't be fetched, and that doesn't
       break the seed or the page. (QA at 5479845: seed logged `site page https://hamel.example.com/: HTTP 404` and finished `ok`; docs 3 and 4 are `stub` with url `https://hamel.example.com/` and their excerpts; the RAG page's "Open original" href is `https://hamel.example.com/`, no console errors. `/var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa/screens/8-rag-offline.png`)
 
-Explainer: ~/explainers/2026-12-18-T-017-second-feed-quirks.html at 869acda
+Explainer: ~/explainers/2026-12-18-T-017-second-feed-quirks.html at 5479845
