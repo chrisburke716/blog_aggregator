@@ -198,3 +198,5 @@ Run `make dev` + `make dev-fe` and open http://localhost:5173. Sample file:
 - [x] UI layout: the Import OPML button matches the Add feed button's width and style; the results dialog wraps
       long failed URLs; no console errors during an import. (QA: both buttons 240 px wide at x=64, same outlined style; a 150-char failed URL wraps, no horizontal overflow in the 600 px dialog; the only console line is the browser logging the deliberate 422 of the previous check. `/var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa/screens/7-buttons.png`, `7-results.png`)
 - [x] `POST /api/feeds` still returns 201 for a new feed and 200 for one already followed (the `AddOutcome` change). (QA: new simonwillison.net feed → 201; hamel already followed → 200)
+
+Explainer: ~/explainers/2026-12-18-T-018-opml-import.html at f687269
