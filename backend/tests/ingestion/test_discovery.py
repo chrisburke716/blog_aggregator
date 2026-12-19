@@ -1,4 +1,4 @@
-from blog_aggregator.ingestion.discovery import feed_links
+from blog_aggregator.ingestion.discovery import feed_links, title_links
 
 PAGE = "https://example.com/blog/"
 
@@ -39,3 +39,17 @@ def test_matches_rel_and_type_case_insensitively() -> None:
 
 def test_page_without_feed_links_gives_empty_list() -> None:
     assert links("<title>No feeds</title>") == []
+
+
+def test_title_links_maps_exact_anchor_text_to_absolute_urls() -> None:
+    page = (
+        b'<a href="./notes/a.html">Stop  Saying\n RAG</a>'
+        b'<a href="https://other.example.org/b">Devin</a>'
+        b'<a href="./tags/rag.html">Stop Saying RAG</a>'
+        b"<a>No href</a>"
+        b'<a href="mailto:h@example.com">Email</a><a href="javascript:void(0)">Menu</a>'
+    )
+    assert title_links(page, "https://hamel.example.com/") == {
+        "Stop Saying RAG": "https://hamel.example.com/notes/a.html",
+        "Devin": "https://other.example.org/b",
+    }

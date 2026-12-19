@@ -38,3 +38,11 @@ class RefreshResponse(BaseModel):
     new: int
     updated: int
     error: str | None
+
+
+class BackfillResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    feed_id: int
+    new: int
+    updated: int

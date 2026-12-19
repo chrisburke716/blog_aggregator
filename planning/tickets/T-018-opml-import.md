@@ -16,3 +16,5 @@ blocked_by: [T-012]
   separate "manage feeds" table. If an import makes the sidebar long, revisit that table here.
 - From T-012: split out of T-012's optional scope. Adding fetches each feed one after another (30s timeout), so a
   large import is slow until T-019 parallelizes fetching.
+- From T-017 (via T-009): link-out stubs in a feed with no channel `<link>` all get a hash key, so stubs with the same
+  title and date collapse. No followed feed hits this; imported feeds might.

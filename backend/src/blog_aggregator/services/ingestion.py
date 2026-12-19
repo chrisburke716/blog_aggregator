@@ -1,17 +1,20 @@
 import logging
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import timedelta
 from enum import StrEnum
 
 from sqlalchemy.orm import Session, sessionmaker
 
 from blog_aggregator.clients.feed import FeedClient, FeedFetchError
+from blog_aggregator.ingestion.adapters import blogger
 from blog_aggregator.ingestion.adapters.generic import parse
-from blog_aggregator.ingestion.content import process
-from blog_aggregator.ingestion.dedupe import dedupe_key
+from blog_aggregator.ingestion.content import ProcessedContent, process
+from blog_aggregator.ingestion.dedupe import dedupe_key, normalize_url
+from blog_aggregator.ingestion.discovery import title_links
+from blog_aggregator.ingestion.extract import extract
 from blog_aggregator.ingestion.types import EntryData, FeedParseError
-from blog_aggregator.models import Document, DocumentSource, Feed, FeedStatus
+from blog_aggregator.models import ContentStatus, Document, DocumentSource, Feed, FeedStatus
 from blog_aggregator.models.base import utcnow
 from blog_aggregator.repos.document import DocumentRepo
 from blog_aggregator.repos.feed import FeedRepo
@@ -30,6 +33,14 @@ class FeedNotFoundError(Exception):
 
 
 class FeedRemovedError(Exception):
+    pass
+
+
+class BackfillUnsupportedError(Exception):
+    pass
+
+
+class BackfillFailedError(Exception):
     pass
 
 
@@ -52,6 +63,17 @@ class RefreshResult:
         return self.feed.id
 
 
+@dataclass(frozen=True)
+class BackfillResult:
+    feed: Feed
+    new: int
+    updated: int
+
+    @property
+    def feed_id(self) -> int:
+        return self.feed.id
+
+
 class IngestionService:
     def __init__(self, session: Session, client: FeedClient) -> None:
         self._session = session
@@ -60,13 +82,45 @@ class IngestionService:
         self._documents = DocumentRepo(session)
 
     def refresh_by_id(self, feed_id: int) -> RefreshResult:
+        return self.refresh(self._get_not_removed(feed_id))
+
+    def backfill_by_id(self, feed_id: int) -> BackfillResult:
+        """Fetches the feed's older pages until the end, committing after each page.
+
+        Raises BackfillFailedError for a failed page; earlier pages stay stored and the next call
+        resumes at the failed page.
+        """
+        feed = self._get_not_removed(feed_id)
+        if feed.adapter != blogger.NAME:
+            raise BackfillUnsupportedError(feed_id)
+        new = updated = 0
+        with _refresh_lock:
+            self._session.refresh(feed)
+            while not feed.backfill_state.get("done"):
+                start = feed.backfill_state.get("next_start", 1)
+                try:
+                    fetched = self._client.fetch(blogger.page_url(feed.feed_url, start))
+                    assert fetched.content is not None
+                    entries = parse(fetched.content).entries
+                except (FeedFetchError, FeedParseError) as exc:
+                    raise BackfillFailedError(str(exc) or type(exc).__name__) from exc
+                page_new, page_updated = self._store(feed, entries)
+                new, updated = new + page_new, updated + page_updated
+                # Advance by what came back, in case a blog pages smaller than asked. A page with
+                # nothing new means the end, or a server ignoring start-index (would loop forever).
+                feed.backfill_state = {"next_start": start + len(entries), "done": page_new == 0}
+                self._session.commit()
+        log.info("feed %s backfill: %d new, %d updated", feed.id, new, updated)
+        return BackfillResult(feed, new, updated)
+
+    def _get_not_removed(self, feed_id: int) -> Feed:
         feed = self._feeds.get(feed_id)
         if feed is None:
             raise FeedNotFoundError(feed_id)
-        # Only removed is refused: refreshing a paused or candidate feed is an explicit ask.
+        # Only removed is refused: a paused or candidate feed is an explicit ask.
         if feed.status is FeedStatus.REMOVED:
             raise FeedRemovedError(feed_id)
-        return self.refresh(feed)
+        return feed
 
     def refresh_all(self) -> list[RefreshResult]:
         # shortcut: one feed after another inside the request (30s timeout each), so dead
@@ -114,29 +168,97 @@ class IngestionService:
         if fetched.not_modified:
             return RefreshResult(feed, RefreshStatus.NOT_MODIFIED)
         assert fetched.content is not None
-        # shortcut: always the generic adapter, dispatch on feed.adapter when blogger lands (T-017).
         data = parse(fetched.content)
+        # never set back to generic: a blog moving off Blogger keeps its stored backfill state.
+        if blogger.is_blogger(data):
+            feed.adapter = blogger.NAME
         feed.etag, feed.last_modified = fetched.etag, fetched.last_modified
         feed.title = feed.title or data.title
         feed.site_url = feed.site_url or data.site_url
-        new = updated = 0
-        for entry in data.entries:
-            key = dedupe_key(feed.id, feed.site_url, entry)
-            existing = self._documents.get_by_dedupe_key(feed.id, key)
-            if existing is None:
-                document = Document(feed_id=feed.id, source=DocumentSource.FEED, dedupe_key=key)
-                _fill(document, entry)
-                self._documents.add(document)
-                new += 1
-            # Rewrite only on a changed `updated` date; RSS entries without one stay as first seen.
-            elif entry.source_updated_at and entry.source_updated_at != existing.source_updated_at:
-                _fill(existing, entry)
-                updated += 1
+        new, updated = self._store(feed, data.entries)
         return RefreshResult(feed, RefreshStatus.OK, new=new, updated=updated)
 
+    def _store(self, feed: Feed, entries: list[EntryData]) -> tuple[int, int]:
+        """Upserts entries by dedupe key; returns (new, updated)."""
+        new = updated = 0
+        site_links: dict[str, str] | None = None
+        for entry in entries:
+            key = dedupe_key(feed.id, feed.site_url, entry)
+            existing = self._documents.get_by_dedupe_key(feed.id, key)
+            # Rewrite on a changed `updated` date (RSS entries without one stay as first seen), or
+            # when a stored stub would now get content.
+            edited = (
+                existing is not None
+                and bool(entry.source_updated_at)
+                and (entry.source_updated_at != existing.source_updated_at)
+            )
+            stub = existing is not None and existing.content_status is ContentStatus.STUB
+            if (
+                (existing is None or edited or stub)
+                and feed.site_url
+                and _is_site_url(entry.url, feed.site_url)
+            ):
+                # Link-out stubs (hamel's talks) only carry the site URL; the site's listing page
+                # links the article under the same title. The key stays the feed's: no duplicate.
+                # shortcut: refetches the site page each refresh while a stub stays unmatched;
+                # remember misses if that gets costly.
+                if site_links is None:
+                    site_links = self._site_links(feed.site_url)
+                url = site_links.get(" ".join((entry.title or "").split()))
+                if not url or _is_site_url(url, feed.site_url):
+                    url = existing.url if existing else None  # keep a URL resolved earlier
+                if url and not _is_site_url(url, feed.site_url):
+                    entry = replace(entry, url=url)
+            if existing is None:
+                document = Document(feed_id=feed.id, source=DocumentSource.FEED, dedupe_key=key)
+                _fill(document, entry, self._content(entry, feed.site_url))
+                self._documents.add(document)
+                new += 1
+                continue
+            if edited or stub:
+                content = self._content(entry, feed.site_url)
+                if edited or content.status is not ContentStatus.STUB:
+                    _fill(existing, entry, content)
+                    updated += 1
+        return new, updated
 
-def _fill(document: Document, entry: EntryData) -> None:
-    content = process(entry)
+    def _site_links(self, site_url: str) -> dict[str, str]:
+        try:
+            fetched = self._client.fetch(site_url)
+        except FeedFetchError as exc:
+            log.warning("site page %s: %s", site_url, exc)
+            return {}
+        return title_links(fetched.content or b"", fetched.url or site_url)
+
+    def _content(self, entry: EntryData, site_url: str | None) -> ProcessedContent:
+        """Feed content, else the article extracted from its page when the entry has a real URL."""
+        content = process(entry)
+        if content.status is not ContentStatus.STUB or (
+            site_url and _is_site_url(entry.url, site_url)
+        ):
+            return content
+        # shortcut: one try per article, no retry of `failed`; add one if transient errors show up.
+        try:
+            page = self._client.fetch(entry.url).content
+        except FeedFetchError as exc:
+            log.warning("article %s: %s", entry.url, exc)
+            page = None
+        try:
+            extracted = extract(page, entry.url) if page else None
+        # A third-party parser on an arbitrary page: one bad article mustn't fail every refresh.
+        except Exception:
+            log.exception("article %s: extraction failed", entry.url)
+            extracted = None
+        if extracted is None:
+            return replace(content, status=ContentStatus.FAILED)
+        return replace(extracted, excerpt=content.excerpt or extracted.excerpt)
+
+
+def _is_site_url(url: str, site_url: str) -> bool:
+    return normalize_url(url) == normalize_url(site_url)
+
+
+def _fill(document: Document, entry: EntryData, content: ProcessedContent) -> None:
     document.guid = entry.guid
     document.url = entry.url
     document.title = entry.title

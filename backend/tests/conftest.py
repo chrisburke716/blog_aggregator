@@ -3,6 +3,7 @@ from itertools import count
 from pathlib import Path
 from typing import Any
 
+import httpx2 as httpx
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
@@ -79,5 +80,46 @@ def make_document(session: Session, make_feed: Callable[..., Feed]) -> Callable[
         session.add(doc)
         session.flush()
         return doc
+
+    return make
+
+
+BloggerHandler = Callable[[httpx.Request], httpx.Response]
+
+
+@pytest.fixture
+def blogger_archive() -> Callable[..., BloggerHandler]:
+    """A fake Blogger feed with `total` posts, paged by start-index/max-results like the real one.
+
+    Requests whose start-index is in `fail_at` get a 503; `seen` collects requested start-indexes.
+    """
+
+    def make(
+        total: int, fail_at: set[int] | None = None, seen: list[int] | None = None
+    ) -> BloggerHandler:
+        def handle(request: httpx.Request) -> httpx.Response:
+            start = int(request.url.params.get("start-index", "1"))
+            size = int(request.url.params.get("max-results", "25"))
+            if seen is not None:
+                seen.append(start)
+            if start in (fail_at or set()):
+                return httpx.Response(503)
+            entries = "".join(
+                f"<entry><id>tag:blogger.com,1999:blog-1.post-{i}</id>"
+                f"<published>2020-01-01T00:00:00Z</published><title>Post {i}</title>"
+                f"<link rel='alternate' href='https://x.blogspot.com/p/{i}.html'/>"
+                f"<content type='html'>&lt;p&gt;Body {i}&lt;/p&gt;</content></entry>"
+                for i in range(start, min(start + size, total + 1))
+            )
+            body = (
+                "<?xml version='1.0' encoding='UTF-8'?><feed xmlns='http://www.w3.org/2005/Atom'>"
+                "<id>tag:blogger.com,1999:blog-1</id><title>X</title>"
+                "<link rel='alternate' href='https://x.blogspot.com/'/>"
+                f"<generator version='7.00' uri='http://www.blogger.com'>Blogger</generator>{entries}"
+                "</feed>"
+            )
+            return httpx.Response(200, content=body.encode())
+
+        return handle
 
     return make

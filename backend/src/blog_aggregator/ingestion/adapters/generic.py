@@ -16,6 +16,7 @@ def parse(content: bytes) -> FeedData:
     return FeedData(
         title=parsed.feed.get("title"),
         site_url=parsed.feed.get("link"),
+        generator=parsed.feed.get("generator"),
         entries=[entry for e in parsed.entries if (entry := _entry(e))],
     )
 

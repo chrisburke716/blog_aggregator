@@ -10,6 +10,8 @@ from sqlalchemy.orm import Session
 from blog_aggregator.clients.feed import FeedClient
 from blog_aggregator.models import ContentStatus, Document, DocumentSource, Feed, FeedStatus
 from blog_aggregator.services.ingestion import (
+    BackfillFailedError,
+    BackfillUnsupportedError,
     FeedNotFoundError,
     FeedRemovedError,
     IngestionService,
@@ -20,12 +22,31 @@ from blog_aggregator.services.ingestion import (
 FEEDS = Path(__file__).parent.parent / "fixtures" / "feeds"
 MURAT = (FEEDS / "murat_atom.xml").read_bytes()
 HAMEL = (FEEDS / "hamel_style_rss.xml").read_bytes()
+HAMEL_DESC = (FEEDS / "hamel_description_rss.xml").read_bytes()
+JUDGES_PAGE = (FEEDS.parent / "pages" / "hamel_judges.html").read_bytes()
+FEED_URL = "https://hamel.example.com/index.xml"
+JUDGES_URL = "https://hamel.example.com/blog/posts/judges/"
+HOME_URL = "https://hamel.example.com/"
+HOME_PAGE = (FEEDS.parent / "pages" / "hamel_home.html").read_bytes()
+RAG_URL = "https://hamel.example.com/notes/llm/rag/not_dead.html"
 
 Handler = Callable[[httpx.Request], httpx.Response]
 
 
 def serve(body: bytes, headers: dict[str, str] | None = None) -> Handler:
     return lambda _: httpx.Response(200, content=body, headers=headers or {})
+
+
+def route(pages: dict[str, bytes], seen: list[str] | None = None) -> Handler:
+    """Serves each URL's body, 404 for any other URL; records requested URLs in `seen`."""
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if seen is not None:
+            seen.append(str(request.url))
+        body = pages.get(str(request.url))
+        return httpx.Response(200, content=body) if body is not None else httpx.Response(404)
+
+    return handle
 
 
 def service(session: Session, handler: Handler) -> IngestionService:
@@ -75,6 +96,149 @@ def test_link_out_stubs_sharing_the_site_url_are_kept_apart_and_not_duplicated(
 
     statuses = sorted(d.content_status for d in session.scalars(select(Document)))
     assert statuses == [ContentStatus.FULL, ContentStatus.STUB, ContentStatus.STUB]
+
+
+def test_feed_with_whole_posts_in_descriptions_stores_them_full(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    service(session, serve(HAMEL_DESC)).refresh(make_feed())
+
+    docs = {d.title: d for d in session.scalars(select(Document))}
+    assert len(docs) == 5
+    full = {t for t, d in docs.items() if d.content_status is ContentStatus.FULL}
+    assert full == {"A Field Guide to Evals", "Why Benchmarks Mislead"}
+    guide = docs["A Field Guide to Evals"]
+    assert guide.content_html is not None and "<pre>" in guide.content_html
+    assert guide.word_count is not None and guide.word_count > 150
+    assert docs["Stop Saying RAG Is Dead"].content_status is ContentStatus.STUB
+
+
+def test_stub_stored_before_now_becomes_full_on_the_next_refresh(
+    session: Session, make_feed: Callable[..., Feed], make_document: Callable[..., Document]
+) -> None:
+    feed = make_feed()
+    url = "https://hamel.example.com/blog/posts/field-guide/"
+    stub = make_document(feed, dedupe_key=url, url=url, content_status=ContentStatus.STUB)
+
+    result = service(session, serve(HAMEL_DESC)).refresh(feed)
+
+    assert result.updated == 1
+    assert stub.content_status is ContentStatus.FULL
+    assert stub.content_text is not None and stub.word_count is not None
+    assert doc_count(session) == 5
+
+
+def test_site_url_stubs_are_not_reprocessed_on_every_refresh(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    feed = make_feed()
+    svc = service(session, serve(HAMEL_DESC))
+    svc.refresh(feed)
+    result = svc.refresh(feed)
+
+    assert (result.new, result.updated) == (0, 0)
+
+
+def test_teaser_with_an_article_url_is_extracted_from_the_page(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    feed = make_feed(feed_url=FEED_URL)
+    service(session, route({FEED_URL: HAMEL_DESC, JUDGES_URL: JUDGES_PAGE})).refresh(feed)
+
+    doc = session.scalars(select(Document).where(Document.url == JUDGES_URL)).one()
+    assert doc.content_status is ContentStatus.EXTRACTED
+    assert doc.content_text is not None and "held-out set" in doc.content_text
+    assert "About Hamel" not in doc.content_text
+    assert doc.excerpt == "A short teaser for a post that lives on the site."
+
+
+def test_article_page_that_fails_leaves_the_document_failed_and_the_refresh_ok(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    feed = make_feed(feed_url=FEED_URL)
+    result = service(session, route({FEED_URL: HAMEL_DESC})).refresh(feed)
+
+    assert result.status is RefreshStatus.OK
+    doc = session.scalars(select(Document).where(Document.url == JUDGES_URL)).one()
+    assert doc.content_status is ContentStatus.FAILED
+    assert doc.excerpt == "A short teaser for a post that lives on the site."
+    assert doc.content_html is None
+
+
+def test_site_url_is_fetched_once_per_refresh_and_extracted_pages_not_again(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    feed = make_feed(feed_url=FEED_URL)
+    seen: list[str] = []
+    svc = service(session, route({FEED_URL: HAMEL_DESC, JUDGES_URL: JUDGES_PAGE}, seen))
+    svc.refresh(feed)
+    svc.refresh(feed)
+
+    # The two site-URL stubs share one homepage fetch (a 404 here); they stay stubs, so the next
+    # refresh looks again.
+    assert seen == [FEED_URL, HOME_URL, JUDGES_URL, FEED_URL, HOME_URL]
+
+
+def test_site_url_stub_gets_its_article_url_from_the_homepage(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    feed = make_feed(feed_url=FEED_URL)
+    pages = {FEED_URL: HAMEL_DESC, HOME_URL: HOME_PAGE, RAG_URL: JUDGES_PAGE}
+    result = service(session, route(pages)).refresh(feed)
+
+    assert result.status is RefreshStatus.OK
+    docs = {d.title: d for d in session.scalars(select(Document))}
+    rag = docs["Stop Saying RAG Is Dead"]
+    assert (rag.url, rag.content_status) == (RAG_URL, ContentStatus.EXTRACTED)
+    assert (
+        rag.excerpt == "Why the future of RAG lies in better retrieval, not bigger context windows."
+    )
+    inspect = docs["Inspect AI, An OSS Python Library"]
+    assert (inspect.url, inspect.content_status) == (HOME_URL, ContentStatus.STUB)
+
+
+def test_homepage_that_fails_leaves_site_url_stubs_as_stubs(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    feed = make_feed(feed_url=FEED_URL)
+    result = service(session, route({FEED_URL: HAMEL_DESC})).refresh(feed)
+
+    assert result.status is RefreshStatus.OK
+    rag = session.scalars(select(Document).where(Document.title == "Stop Saying RAG Is Dead")).one()
+    assert (rag.url, rag.content_status) == (HOME_URL, ContentStatus.STUB)
+
+
+def test_feed_without_site_url_stubs_never_fetches_the_homepage(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    seen: list[str] = []
+    service(session, route({FEED_URL: MURAT}, seen)).refresh(make_feed(feed_url=FEED_URL))
+
+    assert seen == [FEED_URL]
+
+
+def test_stored_site_url_stub_is_upgraded_once_the_homepage_links_it(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    feed = make_feed(feed_url=FEED_URL)
+    service(session, route({FEED_URL: HAMEL_DESC})).refresh(feed)
+    pages = {FEED_URL: HAMEL_DESC, HOME_URL: HOME_PAGE, RAG_URL: JUDGES_PAGE}
+    result = service(session, route(pages)).refresh(feed)
+
+    assert result.updated == 1
+    assert doc_count(session) == 5
+    rag = session.scalars(select(Document).where(Document.title == "Stop Saying RAG Is Dead")).one()
+    assert (rag.url, rag.content_status) == (RAG_URL, ContentStatus.EXTRACTED)
+
+
+def test_refresh_detects_blogger_feeds_from_the_generator(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    murat, hamel = make_feed(), make_feed()
+    service(session, serve(MURAT)).refresh(murat)
+    service(session, serve(HAMEL)).refresh(hamel)
+
+    assert (murat.adapter, hamel.adapter) == ("blogger", "generic")
 
 
 def test_entry_with_newer_updated_date_is_updated_in_place(
@@ -279,3 +443,114 @@ def test_refresh_all_reports_an_unexpected_failure_and_continues(
 
 def test_refresh_all_with_no_active_feeds_returns_nothing(session: Session) -> None:
     assert service(session, serve(MURAT)).refresh_all() == []
+
+
+def test_backfill_stores_every_page_and_marks_the_feed_done(
+    session: Session, make_feed: Callable[..., Feed], blogger_archive: Callable[..., Handler]
+) -> None:
+    feed = make_feed(adapter="blogger")
+    seen: list[int] = []
+    result = service(session, blogger_archive(320, seen=seen)).backfill_by_id(feed.id)
+
+    assert (result.new, result.updated) == (320, 0)
+    assert doc_count(session) == 320
+    assert seen == [1, 151, 301, 321]
+    assert feed.backfill_state == {"next_start": 321, "done": True}
+
+
+def test_backfill_failure_keeps_earlier_pages_and_resumes_where_it_stopped(
+    session: Session, make_feed: Callable[..., Feed], blogger_archive: Callable[..., Handler]
+) -> None:
+    feed = make_feed(adapter="blogger")
+    with pytest.raises(BackfillFailedError, match="HTTP 503"):
+        service(session, blogger_archive(320, fail_at={151})).backfill_by_id(feed.id)
+    session.rollback()
+
+    assert doc_count(session) == 150
+    assert feed.backfill_state == {"next_start": 151, "done": False}
+    seen: list[int] = []
+    result = service(session, blogger_archive(320, seen=seen)).backfill_by_id(feed.id)
+    assert seen[0] == 151
+    assert (result.new, doc_count(session)) == (170, 320)
+
+
+def test_backfill_overlapping_the_latest_entries_adds_no_duplicates(
+    session: Session, make_feed: Callable[..., Feed], blogger_archive: Callable[..., Handler]
+) -> None:
+    feed = make_feed(adapter="blogger")
+    svc = service(session, blogger_archive(30))
+    svc.refresh(feed)
+    result = svc.backfill_by_id(feed.id)
+
+    assert (result.new, doc_count(session)) == (5, 30)
+
+
+def test_backfill_stops_when_the_server_ignores_paging(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    feed = make_feed(adapter="blogger")
+    result = service(session, serve(MURAT)).backfill_by_id(feed.id)  # same page for any start-index
+
+    assert result.new == 3
+    assert feed.backfill_state["done"] is True
+
+
+def test_backfill_of_a_done_feed_fetches_nothing(
+    session: Session, make_feed: Callable[..., Feed], blogger_archive: Callable[..., Handler]
+) -> None:
+    feed = make_feed(adapter="blogger", backfill_state={"next_start": 321, "done": True})
+    seen: list[int] = []
+    result = service(session, blogger_archive(320, seen=seen)).backfill_by_id(feed.id)
+
+    assert (result.new, seen) == (0, [])
+
+
+def test_backfill_is_refused_for_unknown_removed_and_non_blogger_feeds(
+    session: Session, make_feed: Callable[..., Feed], blogger_archive: Callable[..., Handler]
+) -> None:
+    svc = service(session, blogger_archive(10))
+    with pytest.raises(FeedNotFoundError):
+        svc.backfill_by_id(9999)
+    with pytest.raises(FeedRemovedError):
+        svc.backfill_by_id(make_feed(adapter="blogger", status=FeedStatus.REMOVED).id)
+    with pytest.raises(BackfillUnsupportedError):
+        svc.backfill_by_id(make_feed().id)
+
+
+def test_extraction_that_raises_leaves_the_document_failed_and_the_refresh_ok(
+    session: Session, make_feed: Callable[..., Feed], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(page: bytes, url: str) -> None:
+        raise ValueError("bad page")
+
+    monkeypatch.setattr("blog_aggregator.services.ingestion.extract", broken)
+    feed = make_feed(feed_url=FEED_URL)
+    result = service(session, route({FEED_URL: HAMEL_DESC, JUDGES_URL: JUDGES_PAGE})).refresh(feed)
+
+    assert result.status is RefreshStatus.OK
+    doc = session.scalars(select(Document).where(Document.url == JUDGES_URL)).one()
+    assert doc.content_status is ContentStatus.FAILED
+
+
+def test_edited_site_url_entry_keeps_the_article_url_it_resolved(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    def atom(updated: str) -> bytes:
+        return f"""<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom"><title>H</title>
+<link rel="alternate" href="{HOME_URL}"/>
+<entry><title>Stop Saying RAG Is Dead</title><id>{HOME_URL}</id>
+<link rel="alternate" href="{HOME_URL}"/><updated>{updated}</updated>
+<summary>Why the future of RAG lies in better retrieval.</summary></entry></feed>""".encode()
+
+    feed = make_feed(feed_url=FEED_URL)
+    pages = {HOME_URL: HOME_PAGE, RAG_URL: JUDGES_PAGE}
+    service(session, route({**pages, FEED_URL: atom("2026-01-01T00:00:00Z")})).refresh(feed)
+    service(session, route({**pages, FEED_URL: atom("2026-02-01T00:00:00Z")})).refresh(feed)
+    doc = session.scalars(select(Document)).one()
+    assert (doc.url, doc.content_status) == (RAG_URL, ContentStatus.EXTRACTED)
+
+    # The homepage no longer answers: the stored article URL is reused, not lost.
+    no_home = {RAG_URL: JUDGES_PAGE, FEED_URL: atom("2026-03-01T00:00:00Z")}
+    service(session, route(no_home)).refresh(feed)
+    assert (doc.url, doc.content_status) == (RAG_URL, ContentStatus.EXTRACTED)

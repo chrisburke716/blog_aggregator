@@ -38,7 +38,11 @@ class SeedService:
             client.close()
 
 
+def _serve_fixture(request: httpx.Request) -> httpx.Response:
+    # Article pages linked from fixture feeds aren't served, so their stubs end up `failed`.
+    path = FIXTURE_FEEDS / request.url.host
+    return httpx.Response(200, content=path.read_bytes()) if path.is_file() else httpx.Response(404)
+
+
 # fixture:// URLs make the app's real client fail on these feeds instead of fetching anything.
-_fixtures = httpx.MockTransport(
-    lambda request: httpx.Response(200, content=(FIXTURE_FEEDS / request.url.host).read_bytes())
-)
+_fixtures = httpx.MockTransport(_serve_fixture)

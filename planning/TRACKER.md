@@ -18,7 +18,7 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | M0 | Planning: tech stack, architecture, tracking | done | Stack (T-002), architecture (T-004), testing approach ([docs/testing.md](../docs/testing.md)) |
 | M1 | Project setup: scaffolding, tooling, Claude context | done | Backend (T-005) and frontend (T-006) scaffolds, Claude context (T-007), CI (T-014) and the `/qa` skill (T-015) |
 | M2 | POC: pull articles from 1 RSS feed and display | done | DB (T-008), ingestion (T-009), read API (T-010), article list + page with Refresh (T-011). Q-01/Q-07 to revisit now that the POC runs |
-| M3 | Add feeds manually | in-progress | Feeds API (T-012): add by feed or homepage URL, list, soft remove. Feeds view UI (T-013): sidebar, per-feed pages, add and remove. Left: T-017, T-018, T-019 |
+| M3 | Add feeds manually | in-progress | Feeds API (T-012): add by feed or homepage URL, list, soft remove. Feeds view UI (T-013): sidebar, per-feed pages, add and remove. Second feed (T-017): hamel full posts and stub extraction, Blogger backfill endpoint. Left: T-018, T-019, T-020 |
 | M4 | Summaries ("why I'd care") | todo | First LLM feature — settles D-05/D-06 |
 | M5 | Scoring / rating | todo | Blocked on Q-04, Q-05 |
 | M6 | Suggestions (from feeds) | todo | Blocked on Q-02. Views and article states settled in [views-and-states.md](views-and-states.md) (`document_state`, Suggestions/Feeds/Library) |
@@ -47,9 +47,10 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | [T-011](tickets/T-011-fe-feed-view.md) | FE: article list + article page | M2 | done | — |
 | [T-012](tickets/T-012-feed-api.md) | Feed service + API (add/list/remove feeds) | M3 | done | — |
 | [T-013](tickets/T-013-fe-add-feed.md) | FE: manage feeds + filter by feed | M3 | done | — |
-| [T-017](tickets/T-017-second-feed-quirks.md) | Second feed: hamel stubs extraction + Blogger backfill | M3 | todo | — |
+| [T-017](tickets/T-017-second-feed-quirks.md) | Second feed: hamel stubs extraction + Blogger backfill | M3 | done | — |
 | [T-018](tickets/T-018-opml-import.md) | OPML import | M3 | todo | — |
 | [T-019](tickets/T-019-scheduled-polling.md) | Scheduled polling + parallel refresh | M3 | todo | — |
+| [T-020](tickets/T-020-article-rendering.md) | Article rendering: math and `<br>` runs | M3 | todo | — |
 
 M2 is done (2026-12-17): write M4+ tickets after revisiting Q-01/Q-07 with the running POC.
 
@@ -79,12 +80,12 @@ M2 is done (2026-12-17): write M4+ tickets after revisiting Q-01/Q-07 with the r
 | D-01 | ~~Database: SQLite vs MongoDB vs other~~ **Resolved (T-008):** implemented as leaned | T-004, T-008 | **SQLite + JSON columns** (see T-002 for tradeoffs) — single file, no server, flexible fields via JSON, FTS5 for search. Mongo would need a running server/container. |
 | D-02 | Run model: local processes vs docker-compose | T-005, Q-08 | Local processes (`uv` + Vite) to start; containerize only if needed |
 | D-03 | Python tooling: `uv`, `ruff`, `pytest`, `pyright`/`mypy` | T-005 | uv + ruff + pytest + pyright |
-| D-04 | Libraries: RSS parsing, full-text extraction, article rendering, FE routing | T-005, T-006, T-011 | feedparser; trafilatura (if feeds are truncated — T-003); sanitized HTML rendering (DOMPurify); TanStack Router |
+| D-04 | ~~Libraries: RSS parsing, full-text extraction, article rendering, FE routing~~ **Resolved (T-017):** all in use; trafilatura for stubs with a real URL | T-005, T-006, T-011 | feedparser; trafilatura (if feeds are truncated — T-003); sanitized HTML rendering (DOMPurify); TanStack Router |
 | D-05 | LangGraph vs plain LangChain / direct SDK for LLM features | M4 | Decide at M4; default to graph only where there's real branching |
 | D-06 | LangSmith for tracing/evals | M4 | Likely yes for tracing (sampled); evals in M9 |
 | D-07 | LLM provider + model tiers, cost budget per article | M4, M5 | Decide at M4 |
 | D-08 | ~~Stored content format: raw HTML, cleaned HTML, markdown, or several~~ **Resolved (T-008):** implemented as leaned | T-008 | Per T-003: raw HTML + sanitized display HTML + plain text (LLM/search). Max seen ~29k tokens. |
-| D-10 | Ingestion design for per-source quirks: pagination backfill (Blogger), sitemap backfill, link-out stubs with non-unique guid. **Partly done (T-009):** generic adapter and the dedupe fallback chain; backfill and stub extraction in T-017 | T-009, T-017 | Pluggable per-feed-type adapters; dedupe key falls back to hash(feed, title, date). See T-003 findings. |
+| D-10 | Ingestion design for per-source quirks: pagination backfill (Blogger), sitemap backfill, link-out stubs with non-unique guid. **Partly done (T-009):** generic adapter and the dedupe fallback chain; Blogger backfill (detected from `<generator>`) and stub extraction in T-017; sitemap backfill later | T-009, T-017 | Pluggable per-feed-type adapters; dedupe key falls back to hash(feed, title, date). See T-003 findings. |
 | D-09 | Ticket / tracking tool | everything | See T-001 |
 
 ---
@@ -93,6 +94,10 @@ M2 is done (2026-12-17): write M4+ tickets after revisiting Q-01/Q-07 with the r
 
 | Date | ID | Decision | Notes |
 |------|----|----------|-------|
+| 2026-12-18 | T-017 | A stub whose feed URL is only the site URL (hamel's talks and notes) gets its real URL from a link on the site page whose text is exactly the entry's title, then is extracted like any stub. No match: stays a stub | [T-017](tickets/T-017-second-feed-quirks.md) |
+| 2026-12-18 | T-017 | A feed item with no `content:encoded` whose description has 150+ words of text is stored as `full` (hamel.dev now puts whole posts in `<description>`); shorter descriptions stay stubs | [T-017](tickets/T-017-second-feed-quirks.md), architecture.md "Ingestion flow" |
+| 2026-12-18 | T-017 | Stubs with a real article URL are extracted with trafilatura during refresh (`extracted`/`failed`, no retry); site-URL stubs stay `stub`. Resolves D-04 | [T-017](tickets/T-017-second-feed-quirks.md) |
+| 2026-12-18 | T-017 | The adapter is detected at refresh from the feed's `<generator>` (Blogger), not from the URL pattern at add time. Backfill runs only via `POST /api/feeds/{id}/backfill`; automatic runs carried to T-019 | [T-017](tickets/T-017-second-feed-quirks.md), architecture.md |
 | 2026-12-18 | T-013 | Feeds view UI: one feed's articles live on a page per feed (`/feeds/$feedId`, same list component and endpoint, `?page=` stays a query param). "Add feed" sits in the Feeds sidebar, "Remove" on the feed's page behind a confirm dialog (no undo); no separate manage-feeds page. Nav "Home" → "Feeds", heading "All feeds". Article list pages widen to `lg` with a sidebar; the article page stays `md` | [T-013](tickets/T-013-fe-add-feed.md) |
 | 2026-12-18 | Q-03 | No favorite flag: "great" is a user rating (M8). Article triage `new` → `saved` \| `dismissed`, with unsave → new, dismiss allowed from saved, undo dismiss → new. Done is an independent flag (Library → Done includes unsaved articles). Untriaged articles never expire from Suggestions. Storage: `triage` enum + `triaged_at`, `done_at`, `opened_at`. Feeds view shows everything; an untriaged toggle is optional | [views-and-states.md](views-and-states.md) |
 | 2026-12-18 | Q-01, Q-07 | Hybrid views: Suggestions, Feeds, Library as presets over one list endpoint; filters in the URL; search is a filter. Followed-feed articles appear in Suggestions. "Read" splits into triaged (saved/dismissed), done (finished, what matters) and opened (signal only); the UI avoids "read". Triage is a small state machine, the others are independent flags. Landing: All feeds until M5, then Suggestions | [views-and-states.md](views-and-states.md) |

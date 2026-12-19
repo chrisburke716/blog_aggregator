@@ -180,3 +180,49 @@ def test_delete_feed_is_204_and_idempotent(
 
 def test_delete_unknown_feed_is_404(client: TestClient) -> None:
     assert client.delete("/api/feeds/999").status_code == 404
+
+
+def test_backfill_returns_counts_and_done(
+    client: TestClient,
+    session: Session,
+    make_feed: Callable[..., Feed],
+    blogger_archive: Callable[..., Callable[[httpx.Request], httpx.Response]],
+) -> None:
+    feed = make_feed(adapter="blogger")
+    session.commit()
+    use_feed(client, blogger_archive(160))
+
+    response = client.post(f"/api/feeds/{feed.id}/backfill")
+
+    assert response.status_code == 200
+    assert response.json() == {"feed_id": feed.id, "new": 160, "updated": 0}
+
+
+def test_backfill_fetch_failure_is_502_with_the_error(
+    client: TestClient,
+    session: Session,
+    make_feed: Callable[..., Feed],
+    blogger_archive: Callable[..., Callable[[httpx.Request], httpx.Response]],
+) -> None:
+    feed = make_feed(adapter="blogger")
+    session.commit()
+    use_feed(client, blogger_archive(160, fail_at={151}))
+
+    response = client.post(f"/api/feeds/{feed.id}/backfill")
+
+    assert response.status_code == 502
+    assert response.json() == {"detail": "HTTP 503"}
+
+
+def test_backfill_errors_are_404_and_409(
+    client: TestClient, session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    generic, removed = make_feed(), make_feed(adapter="blogger", status=FeedStatus.REMOVED)
+    session.commit()
+    use_feed(client, lambda _: httpx.Response(200, content=MURAT))
+
+    assert client.post("/api/feeds/9999/backfill").status_code == 404
+    assert client.post(f"/api/feeds/{removed.id}/backfill").status_code == 409
+    response = client.post(f"/api/feeds/{generic.id}/backfill")
+    assert response.status_code == 409
+    assert response.json() == {"detail": "Feed has no backfill"}

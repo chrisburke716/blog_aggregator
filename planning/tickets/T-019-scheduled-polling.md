@@ -14,3 +14,6 @@ blocked_by: []
 ## Carried over
 - From T-011 (via T-012): `POST /api/feeds/refresh` refreshes active feeds one after another inside the request
   (30s timeout each; `# shortcut:` in `services/ingestion.py`).
+- From T-017: Blogger backfill (`POST /api/feeds/{id}/backfill`) is started by hand only. Run unfinished
+  backfills (`backfill_state.done` not set) automatically, outside the normal refresh.
+- From T-017: extraction of new teaser stubs fetches each article page inside the refresh (30s timeout each).
