@@ -228,18 +228,19 @@ The walkthrough runs on your real DB (murat + hamel). The `/qa checks` run on an
       are from the blog's early years, about 850 in total. Running the backfill again returns `"new": 0` at once.
 
 ### /qa checks
-- [ ] Fixture "Hamel's Blog (descriptions)": "A Field Guide to Evals" and "Why Benchmarks Mislead" open as full
-      articles, each with a code block. "Stop Saying RAG Is Dead" shows its one-line summary only.
-- [ ] Fixture teaser "Judges That Agree With Humans" (its article page can't be fetched offline) has
+/qa run 2026-12-18 at 811bd6f:
+- [x] Fixture "Hamel's Blog (descriptions)": "A Field Guide to Evals" and "Why Benchmarks Mislead" open as full
+      articles, each with a code block. "Stop Saying RAG Is Dead" shows its one-line summary only. (QA: docs 1 and 2 render the full body with one `<pre>` each; doc 3 shows only its summary, no `<pre>`. `/var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa/screens/1-field-guide.png`, `1-rag-stub.png`)
+- [x] Fixture teaser "Judges That Agree With Humans" (its article page can't be fetched offline) has
       `content_status: "failed"` in `GET /api/documents/<id>`, and its page shows the excerpt "A short teaser for
-      a post that lives on the site." with no error.
-- [ ] After seeding, the murat fixture feed has `adapter` `blogger` and both hamel fixture feeds `generic` (check
-      the temp DB with `sqlite3`; the API doesn't expose `adapter`).
-- [ ] `POST /api/feeds/<hamel fixture id>/backfill` → 409 `{"detail": "Feed has no backfill"}`;
-      `/api/feeds/99999/backfill` → 404; a removed feed → 409 "Feed was removed".
-- [ ] `POST /api/feeds/<murat fixture id>/backfill` → 502 with an error `detail` (the real client can't fetch
-      `fixture://` URLs), and the feed's `backfill_state` is still empty, so nothing was half-saved.
-- [ ] `/docs` lists `POST /api/feeds/{feed_id}/backfill` with its 200 body (`feed_id`, `new`, `updated`) and its
-      404/409/502 responses.
-- [ ] Layout: on a full hamel fixture article, the code block stays inside the reading column (scrolls rather than
-      overflowing), with no console errors or warnings.
+      a post that lives on the site." with no error. (QA: API `content_status: failed`, `content_html: null`, excerpt as expected; the page shows the excerpt and "Read the full article on the site", no error text. `/var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa/screens/2-failed-teaser.png`)
+- [x] After seeding, the murat fixture feed has `adapter` `blogger` and both hamel fixture feeds `generic` (check
+      the temp DB with `sqlite3`; the API doesn't expose `adapter`).  (QA: sqlite: feed 3 murat `blogger`; feeds 1 and 2 hamel `generic`)
+- [x] `POST /api/feeds/<hamel fixture id>/backfill` → 409 `{"detail": "Feed has no backfill"}`;
+      `/api/feeds/99999/backfill` → 404; a removed feed → 409 "Feed was removed". (QA: 409 `{"detail":"Feed has no backfill"}`; 404 `{"detail":"Feed not found"}`; removed feed 2 → 409 `{"detail":"Feed was removed"}`)
+- [x] `POST /api/feeds/<murat fixture id>/backfill` → 502 with an error `detail` (the real client can't fetch
+      `fixture://` URLs), and the feed's `backfill_state` is still empty, so nothing was half-saved. (QA: 502 `{"detail":"UnsupportedProtocol: Request URL has an unsupported protocol 'fixture://'."}`; `backfill_state` still `{}`)
+- [x] `/docs` lists `POST /api/feeds/{feed_id}/backfill` with its 200 body (`feed_id`, `new`, `updated`) and its
+      404/409/502 responses.  (QA: openapi lists 200/404/409/422/502; `BackfillResponse` has `feed_id`, `new`, `updated`)
+- [x] Layout: on a full hamel fixture article, the code block stays inside the reading column (scrolls rather than
+      overflowing), with no console errors or warnings. (QA: at 1440px the `<pre>` right edge is 1146 = the column's right edge, `overflow-x: auto`, page scrollWidth 1440 = viewport; console only Vite debug and the React DevTools hint. `/var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa/screens/7-pre-layout.png`)
