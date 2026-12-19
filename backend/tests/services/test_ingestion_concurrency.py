@@ -8,7 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from blog_aggregator.clients.feed import FeedClient
-from blog_aggregator.models import Document, Feed
+from blog_aggregator.models import Document, Feed, FeedStatus
 from blog_aggregator.services.ingestion import IngestionService, RefreshStatus
 
 FEEDS = Path(__file__).parent.parent / "fixtures" / "feeds"
@@ -18,6 +18,7 @@ HAMEL_FEED = "https://hamel.example.com/index.xml"
 JUDGES_URL = "https://hamel.example.com/blog/posts/judges/"
 MURAT_FEED = "https://murat.example.com/feeds/posts/default"
 WAIT = 10
+Handler = Callable[[httpx.Request], httpx.Response]
 
 
 def docs_of(session: Session, feed: Feed) -> int:
@@ -114,3 +115,89 @@ def test_refresh_all_fetches_feeds_in_parallel(
     results = IngestionService(session, client).refresh_all()
 
     assert [(r.feed_id, r.status) for r in results] == [(f.id, RefreshStatus.OK) for f in feeds]
+
+
+def blogger_feed(session: Session, make_feed: Callable[..., Feed]) -> Feed:
+    feed = make_feed(adapter="blogger")
+    session.commit()
+    return feed
+
+
+def test_a_backfill_stops_between_pages_when_asked(
+    session: Session, make_feed: Callable[..., Feed], blogger_archive: Callable[..., Handler]
+) -> None:
+    feed = blogger_feed(session, make_feed)
+    stop = threading.Event()
+    archive = blogger_archive(320)
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        stop.set()
+        return archive(request)
+
+    client = FeedClient(httpx.Client(transport=httpx.MockTransport(handle)))
+    IngestionService(session, client).backfill_by_id(feed.id, stop)
+
+    assert feed.backfill_state == {"next_start": 151, "done": False}
+
+
+def test_a_backfill_stops_when_its_feed_is_removed(
+    session: Session,
+    session_factory: sessionmaker[Session],
+    make_feed: Callable[..., Feed],
+    blogger_archive: Callable[..., Handler],
+) -> None:
+    feed = blogger_feed(session, make_feed)
+    archive = blogger_archive(320)
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        with session_factory() as other:
+            other.get_one(Feed, feed.id).status = FeedStatus.REMOVED
+            other.commit()
+        return archive(request)
+
+    client = FeedClient(httpx.Client(transport=httpx.MockTransport(handle)))
+    IngestionService(session, client).backfill_by_id(feed.id)
+
+    assert docs_of(session, feed) == 150
+
+
+def test_a_refresh_does_not_wait_for_a_backfill_page_being_fetched(
+    session: Session,
+    session_factory: sessionmaker[Session],
+    make_feed: Callable[..., Feed],
+    blogger_archive: Callable[..., Handler],
+) -> None:
+    feed = blogger_feed(session, make_feed)
+    archive = blogger_archive(320)
+    stuck, release = threading.Event(), threading.Event()
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if "start-index=151" in str(request.url):
+            stuck.set()
+            release.wait(WAIT)
+        return archive(request)
+
+    client = FeedClient(httpx.Client(transport=httpx.MockTransport(handle)))
+
+    def backfill() -> None:
+        with session_factory() as own:
+            IngestionService(own, client).backfill_by_id(feed.id)
+
+    backfilling = threading.Thread(target=backfill)
+    backfilling.start()
+    refreshed: list[RefreshStatus] = []
+    try:
+        assert stuck.wait(WAIT)
+        refreshing = threading.Thread(
+            target=lambda: refreshed.append(
+                IngestionService(session_factory(), client).refresh_by_id(feed.id).status
+            )
+        )
+        refreshing.start()
+        refreshing.join(WAIT)
+        assert refreshed == [RefreshStatus.OK]
+    finally:
+        release.set()
+        backfilling.join(WAIT)
+
+    assert docs_of(session, feed) == 320

@@ -151,3 +151,43 @@ is logged and retried on the next tick (`test_a_failed_backfill_page_is_retried_
 **Step 6** (docs and cleanup). `docs/architecture.md`: Scheduling, Manual refresh and Concurrency replace the "Now
 (T-009)" paragraph; backfill and import updated. `.env.example` and `.claude/skills/qa/stack.sh` use
 `BLOG_AGG_POLL_FEEDS`. All three T-019 `# shortcut:` comments are gone. `make check` green.
+
+## Review
+
+`/multi-review` on PR #16 (bugs, ponytail, spec; frontend skipped, no frontend changes). Each fix was written
+test-first, and every new test failed before its fix. The threaded tests ran 20 times with no flakes.
+
+**Fixed**
+- Connection pool: file SQLite engines kept SQLAlchemy's default cap of 5 + 10 connections. Pool workers hold a
+  connection through network waits, so a poll overlapping Refresh all could wait 30s and then fail. Now
+  `max_overflow=-1` (`tests/test_db.py`). _[bugs]_
+- Shutdown hang: Python joins thread-pool workers at exit after they drain the queue, so stopping the server
+  waited for a whole tick, multi-page backfills included. `map_in_sessions` takes `stop` and skips items not yet
+  started (`StoppedError`, which ends the poller); `backfill_by_id` checks `stop` between pages. _[ponytail]_
+- `FeedService.add` called itself with no limit on `IntegrityError`. It now retries only if the feed row exists,
+  and otherwise re-raises. _[bugs, ponytail, spec]_
+- An unexpected refresh error rolled back `last_fetched_at`, so the poller fetched the feed every 5 min. `refresh()`
+  now catches it, rolls back and records `error` / "unexpected error" like a fetch error. `_refresh_one` lost its
+  try, together with the `session.refresh` that could itself raise and fail all of Refresh all. A single
+  `POST /feeds/{id}/refresh` that hits an unexpected error is now a 502 with "unexpected error", not a 500.
+  _[ponytail, bugs]_
+- Guard comment on `DocumentRepo.add` (no flush). _[spec]_
+- A backfill took the feed lock for its whole run. It now takes it per page, after the fetch, and skips a page a
+  parallel backfill already stored. _[bugs]_
+- A backfill now stops when its feed is removed. _[bugs]_
+- Restored the `# shortcut:` for article pages fetched one after another within one feed, which plan step 6
+  promised. _[spec]_
+
+**Dropped**
+- A long backfill delays later refreshes in that tick: it happens once per feed and takes minutes at most.
+- A page that keeps failing is retried every tick: settled at the plan gate (open point 3).
+- `defaultdict` lock creation is unsafe without the GIL: we run standard CPython.
+- `get_one` outside the try in `_refresh_one`: it fails only if the DB itself fails (feeds are never deleted).
+
+### Lessons
+- The plan named the SQLite write lock but not the connection pool cap or Python's executor join at exit. A plan
+  that adds threads should check pool sizes and shutdown, not only locks.
+- "Set `stop` before calling = run one tick" was a test shortcut, and the real shutdown fix broke it. Test
+  helpers shouldn't depend on edge semantics that production code may change.
+- The spec reviewer caught a `# shortcut:` that the plan promised and the build dropped. The build log should
+  tick off each promise in a plan step, not only its tests.

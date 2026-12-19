@@ -6,6 +6,7 @@ from pathlib import Path
 import httpx2 as httpx
 import pytest
 from sqlalchemy import Engine, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from blog_aggregator.clients.feed import FeedClient
@@ -372,3 +373,15 @@ def test_import_of_a_homepage_and_its_feed_url_adds_one_feed(
     assert rows[0].feed is not None and rows[1].feed is not None
     assert rows[0].feed.id == rows[1].feed.id
     assert counts(session)[0] == 1
+
+
+def test_an_insert_error_that_is_not_a_parallel_add_is_raised(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def add(self: FeedRepo, feed: Feed) -> Feed:
+        raise IntegrityError("INSERT", {}, Exception("CHECK constraint failed"))
+
+    monkeypatch.setattr(FeedRepo, "add", add)
+
+    with pytest.raises(IntegrityError):
+        service(session, {FEED_URL: MURAT}).add(FEED_URL)

@@ -194,7 +194,7 @@ poller tick (if stale) / POST /feeds/{id}/refresh / POST /feeds/refresh (all act
   backfill. `sitemap` (backfill from sitemap.xml, e.g. hamel) comes later.
 - **Backfill** is a separate, resumable operation that never runs inside a normal refresh:
   `POST /api/feeds/{id}/backfill` (Blogger only, else 409) fetches `start-index`/`max-results=150` pages from
-  `backfill_state.next_start` until a page adds no new documents (the end, or a server ignoring `start-index`), upserting like a refresh and committing the cursor after each
+  `backfill_state.next_start` until a page adds no new documents (or the feed is removed) (the end, or a server ignoring `start-index`), upserting like a refresh and committing the cursor after each
   page. It runs inside the request (murat: 6 pages); a failed page is a 502, and the next call resumes there.
   Once `done`, it fetches nothing. The poller also continues every unfinished `active` Blogger feed's backfill
   each tick (after its refreshes), so a new Blogger feed loads its archive within 5 min and a failed page is
@@ -204,7 +204,8 @@ poller tick (if stale) / POST /feeds/{id}/refresh / POST /feeds/refresh (all act
   within `BLOG_AGG_POLL_INTERVAL_MINUTES` (default 60), then continues backfills. A plain thread, not APScheduler:
   one fixed job needs no scheduler. Ticking more often than the interval keeps a feed at most interval + 5 min
   old and catches up soon after the laptop wakes. While the laptop is off nothing runs, so a feed with a short
-  window (hamel: 20 items) can miss posts if we stay offline long enough. Acceptable. Shutdown sets a stop event.
+  window (hamel: 20 items) can miss posts if we stay offline long enough. Acceptable. Shutdown sets a stop event:
+  feeds and backfill pages not yet started are skipped, so exit waits at most for the fetches in flight.
   `make dev` runs one worker, so one poller.
 - **Manual refresh:** `POST /api/feeds/{id}/refresh` (409 for `removed` feeds, 502 when the fetch or parse fails,
   with the error stored on the feed). `POST /api/feeds/refresh` (the UI's Refresh button) refreshes every
@@ -214,7 +215,11 @@ poller tick (if stale) / POST /feeds/{id}/refresh / POST /feeds/refresh (all act
   engine). SQLite allows one writer, so a refresh runs with `no_autoflush` and `DocumentRepo.add` doesn't flush:
   nothing is written until its commit, never while it waits on the network (article pages, 30s timeout each),
   which would hold the write lock and make other writers fail after `busy_timeout` (5s). A per-feed lock keeps
-  two refreshes or backfills of one feed from racing on the `(feed_id, dedupe_key)` insert.
+  two refreshes or backfills of one feed from racing on the `(feed_id, dedupe_key)` insert; a backfill takes it
+  per page, after the fetch, so a refresh of that feed never waits for a whole backfill. File SQLite engines have
+  no connection cap (`max_overflow=-1`): every worker holds a connection through its network waits. An
+  unexpected error in a refresh is rolled back and still recorded on the feed (`last_fetched_at`, `error`), so
+  the poller doesn't retry it every tick.
 - **Adding feeds (T-012):** `FeedService.add` fetches the URL; if it isn't a feed, it tries the page's
   `<link rel="alternate">` RSS/Atom links in order (`ingestion/discovery.py`, resolved against the page's URL
   after redirects, normalized with pydantic `HttpUrl`) and takes the first that parses. It then looks the feed

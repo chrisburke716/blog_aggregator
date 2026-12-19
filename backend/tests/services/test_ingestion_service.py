@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from blog_aggregator.clients.feed import FeedClient
 from blog_aggregator.models import ContentStatus, Document, DocumentSource, Feed, FeedStatus
+from blog_aggregator.services import ingestion
 from blog_aggregator.services.ingestion import (
     BackfillFailedError,
     BackfillUnsupportedError,
@@ -439,20 +440,38 @@ def test_refresh_all_reports_an_unexpected_failure_and_continues(
     first = make_feed(title="First")
     second = make_feed()
     session.commit()
-    real_refresh = IngestionService.refresh
+    real_refresh = IngestionService._refresh
 
-    def refresh(self: IngestionService, feed: Feed) -> RefreshResult:
+    def _refresh(self: IngestionService, feed: Feed) -> RefreshResult:
         if feed.id == first.id:
             raise RuntimeError("boom")
         return real_refresh(self, feed)
 
-    monkeypatch.setattr(IngestionService, "refresh", refresh)
+    monkeypatch.setattr(IngestionService, "_refresh", _refresh)
     results = service(session, serve(MURAT)).refresh_all()
 
-    assert [(r.feed_id, r.status, r.feed.title) for r in results] == [
-        (first.id, RefreshStatus.ERROR, "First"),
-        (second.id, RefreshStatus.OK, "Metadata"),
+    assert [(r.feed_id, r.status, r.error, r.feed.title) for r in results] == [
+        (first.id, RefreshStatus.ERROR, "unexpected error", "First"),
+        (second.id, RefreshStatus.OK, None, "Metadata"),
     ]
+
+
+def test_an_unexpected_failure_is_recorded_so_the_feed_waits_for_the_next_interval(
+    session: Session, make_feed: Callable[..., Feed], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    feed = make_feed()
+    session.commit()
+
+    def explode(_: bytes) -> object:
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(ingestion, "parse", explode)
+    result = service(session, serve(MURAT)).refresh(feed)
+
+    assert result.status is RefreshStatus.ERROR
+    assert (feed.last_fetch_status, feed.last_fetch_error) == ("error", "unexpected error")
+    assert feed.last_fetched_at is not None
+    assert doc_count(session) == 0
 
 
 def test_refresh_all_with_no_active_feeds_returns_nothing(session: Session) -> None:

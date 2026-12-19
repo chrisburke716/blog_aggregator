@@ -23,9 +23,13 @@ def _set_sqlite_pragmas(dbapi_conn: Any, _record: Any) -> None:
 
 def create_db_engine(database_url: str) -> Engine:
     url = make_url(database_url)
-    if url.get_backend_name() == "sqlite" and url.database and url.database != ":memory:":
+    if url.get_backend_name() != "sqlite" or url.database in (None, "", ":memory:"):
+        engine = create_engine(database_url)
+    else:
         Path(url.database).parent.mkdir(parents=True, exist_ok=True)
-    engine = create_engine(database_url)
+        # No cap: pool workers keep their connection through network waits, and a poll overlapping
+        # Refresh all would exceed the default 5 + 10. SQLite connections are cheap file handles.
+        engine = create_engine(database_url, max_overflow=-1)
     event.listen(engine, "connect", _set_sqlite_pragmas)
     return engine
 

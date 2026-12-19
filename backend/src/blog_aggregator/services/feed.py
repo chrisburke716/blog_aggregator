@@ -74,8 +74,10 @@ class FeedService:
                 feed, outcome = self._feeds.add(Feed(feed_url=url)), AddOutcome.CREATED
             except IntegrityError:
                 # A parallel add of the same feed won (an OPML file listing a blog's homepage and
-                # its feed URL); the row exists now, so this second call finds it.
+                # its feed URL).
                 self._session.rollback()
+                if self._feeds.get_by_url(url) is None:
+                    raise
                 return self.add(url)
         elif feed.status is FeedStatus.ACTIVE:
             return feed, AddOutcome.ALREADY_FOLLOWING

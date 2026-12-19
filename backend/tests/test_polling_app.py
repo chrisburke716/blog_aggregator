@@ -1,5 +1,6 @@
 from collections.abc import Callable
 from pathlib import Path
+from time import sleep
 
 import httpx2 as httpx
 from fastapi.testclient import TestClient
@@ -30,11 +31,14 @@ def test_polling_refreshes_stale_feeds_at_startup(
     app = create_app(settings.model_copy(update={"poll_feeds": True}), counting_client(calls))
 
     with TestClient(app):
-        pass
-    app.state.poller.join(timeout=5)  # shutdown stops it after the first tick
+        session.refresh(feed)
+        for _ in range(50):
+            if feed.last_fetch_status:
+                break
+            sleep(0.1)
+            session.refresh(feed)
 
-    assert calls[0] == feed.feed_url  # then its backfill: murat is a Blogger feed
-    session.refresh(feed)
+    assert calls[0] == feed.feed_url
     assert feed.last_fetch_status == "ok"
 
 

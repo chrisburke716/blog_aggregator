@@ -4,6 +4,7 @@ from collections import defaultdict
 from dataclasses import dataclass, replace
 from datetime import timedelta
 from enum import StrEnum
+from functools import partial
 
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -19,7 +20,7 @@ from blog_aggregator.models import ContentStatus, Document, DocumentSource, Feed
 from blog_aggregator.models.base import utcnow
 from blog_aggregator.repos.document import DocumentRepo
 from blog_aggregator.repos.feed import FeedRepo
-from blog_aggregator.services.parallel import map_in_sessions
+from blog_aggregator.services.parallel import StoppedError, map_in_sessions
 
 log = logging.getLogger(__name__)
 
@@ -87,47 +88,59 @@ class IngestionService:
     def refresh_by_id(self, feed_id: int) -> RefreshResult:
         return self.refresh(self._get_not_removed(feed_id))
 
-    def backfill_by_id(self, feed_id: int) -> BackfillResult:
+    def backfill_by_id(self, feed_id: int, stop: threading.Event | None = None) -> BackfillResult:
         """Fetches the feed's older pages until the end, committing after each page.
 
         Raises BackfillFailedError for a failed page; earlier pages stay stored and the next call
-        resumes at the failed page.
+        resumes at the failed page. Stops early when `stop` is set or the feed is removed.
         """
         feed = self._get_not_removed(feed_id)
         if feed.adapter != blogger.NAME:
             raise BackfillUnsupportedError(feed_id)
         new = updated = 0
-        with _feed_locks[feed.id], self._session.no_autoflush:
-            self._session.refresh(feed)
-            while not feed.backfill_state.get("done"):
+        with self._session.no_autoflush:
+            while not (stop is not None and stop.is_set()):
+                self._session.refresh(feed)
+                if feed.status is FeedStatus.REMOVED or feed.backfill_state.get("done"):
+                    break
                 start = feed.backfill_state.get("next_start", 1)
+                # Fetched outside the feed lock, so a refresh of this feed waits for one store,
+                # not for a whole multi-page backfill.
                 try:
                     fetched = self._client.fetch(blogger.page_url(feed.feed_url, start))
                     assert fetched.content is not None
                     entries = parse(fetched.content).entries
                 except (FeedFetchError, FeedParseError) as exc:
                     raise BackfillFailedError(str(exc) or type(exc).__name__) from exc
-                page_new, page_updated = self._store(feed, entries)
-                new, updated = new + page_new, updated + page_updated
-                # Advance by what came back, in case a blog pages smaller than asked. A page with
-                # nothing new means the end, or a server ignoring start-index (would loop forever).
-                feed.backfill_state = {"next_start": start + len(entries), "done": page_new == 0}
-                self._session.commit()
+                with _feed_locks[feed.id]:
+                    self._session.refresh(feed)
+                    if feed.backfill_state.get("next_start", 1) != start:
+                        continue  # a parallel backfill stored this page meanwhile
+                    page_new, page_updated = self._store(feed, entries)
+                    new, updated = new + page_new, updated + page_updated
+                    # Advance by what came back, in case a blog pages smaller than asked. A page
+                    # with nothing new means the end, or a server ignoring start-index (would loop
+                    # forever).
+                    feed.backfill_state = {
+                        "next_start": start + len(entries),
+                        "done": page_new == 0,
+                    }
+                    self._session.commit()
         log.info("feed %s backfill: %d new, %d updated", feed.id, new, updated)
         return BackfillResult(feed, new, updated)
 
-    def backfill_unfinished(self) -> None:
+    def backfill_unfinished(self, stop: threading.Event | None = None) -> None:
         """Continues every active Blogger feed's backfill; a failed page is retried next time."""
         ids = [
             f.id
             for f in self._feeds.list_active()
             if f.adapter == blogger.NAME and not f.backfill_state.get("done")
         ]
-        map_in_sessions(self._session, ids, self._backfill_one)
+        map_in_sessions(self._session, ids, partial(self._backfill_one, stop=stop), stop)
 
-    def _backfill_one(self, session: Session, feed_id: int) -> None:
+    def _backfill_one(self, session: Session, feed_id: int, stop: threading.Event | None) -> None:
         try:
-            IngestionService(session, self._client).backfill_by_id(feed_id)
+            IngestionService(session, self._client).backfill_by_id(feed_id, stop)
         except BackfillFailedError as exc:
             log.warning("feed %s backfill: %s", feed_id, exc)
         except Exception:
@@ -146,21 +159,16 @@ class IngestionService:
     def refresh_all(self) -> list[RefreshResult]:
         return self._refresh_each(self._feeds.list_active())
 
-    def refresh_stale(self, max_age: timedelta) -> None:
-        self._refresh_each(self._feeds.list_stale(utcnow() - max_age))
+    def refresh_stale(self, max_age: timedelta, stop: threading.Event | None = None) -> None:
+        self._refresh_each(self._feeds.list_stale(utcnow() - max_age), stop)
 
-    def _refresh_each(self, feeds: list[Feed]) -> list[RefreshResult]:
-        return map_in_sessions(self._session, [f.id for f in feeds], self._refresh_one)
+    def _refresh_each(
+        self, feeds: list[Feed], stop: threading.Event | None = None
+    ) -> list[RefreshResult]:
+        return map_in_sessions(self._session, [f.id for f in feeds], self._refresh_one, stop)
 
     def _refresh_one(self, session: Session, feed_id: int) -> RefreshResult:
-        feed = session.get_one(Feed, feed_id)
-        try:
-            return IngestionService(session, self._client).refresh(feed)
-        except Exception:
-            session.rollback()
-            session.refresh(feed)  # the response reads the feed after this session closes
-            log.exception("refresh of feed %s failed", feed_id)
-            return RefreshResult(feed, RefreshStatus.ERROR, error="unexpected error")
+        return IngestionService(session, self._client).refresh(session.get_one(Feed, feed_id))
 
     def refresh(self, feed: Feed) -> RefreshResult:
         # No autoflush: SQLite allows one writer, so a refresh writes only at commit, never while
@@ -176,6 +184,11 @@ class IngestionService:
                     feed, RefreshStatus.ERROR, error=str(exc) or type(exc).__name__
                 )
                 log.warning("feed %s (%s): %s", feed.id, feed.feed_url, result.error)
+            except Exception:
+                # Still recorded, or the poller would refetch this feed on every tick.
+                self._session.rollback()
+                log.exception("refresh of feed %s failed", feed.id)
+                result = RefreshResult(feed, RefreshStatus.ERROR, error="unexpected error")
             feed.last_fetched_at = utcnow()
             feed.last_fetch_status = result.status.value
             feed.last_fetch_error = result.error
@@ -262,6 +275,8 @@ class IngestionService:
         ):
             return content
         # shortcut: one try per article, no retry of `failed`; add one if transient errors show up.
+        # shortcut: one feed's article pages are fetched one after another; parallelize if a feed
+        # with many new stubs makes its refresh slow.
         try:
             page = self._client.fetch(entry.url).content
         except FeedFetchError as exc:
@@ -310,8 +325,10 @@ def poll_feeds(
         try:
             with session_factory() as session:
                 service = IngestionService(session, client)
-                service.refresh_stale(interval)
-                service.backfill_unfinished()
+                service.refresh_stale(interval, stop)
+                service.backfill_unfinished(stop)
+        except StoppedError:
+            return
         except Exception:
             log.exception("feed poll failed")
         if stop.wait(TICK.total_seconds()):

@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from blog_aggregator.clients.feed import FeedClient
 from blog_aggregator.models import Document, Feed, FeedStatus
-from blog_aggregator.services import ingestion
+from blog_aggregator.services import ingestion, parallel
 from blog_aggregator.services.ingestion import poll_feeds
 
 Handler = Callable[[httpx.Request], httpx.Response]
@@ -17,12 +17,14 @@ HOUR = timedelta(hours=1)
 FULL_BACKFILL = {"next_start": 321, "done": True}
 
 
+class AfterOneTick(threading.Event):
+    def wait(self, timeout: float | None = None) -> bool:
+        return True
+
+
 def poll_once(factory: sessionmaker[Session], handler: Handler) -> None:
-    stop = threading.Event()
-    stop.set()  # one tick, then return
-    poll_feeds(
-        factory, FeedClient(httpx.Client(transport=httpx.MockTransport(handler))), HOUR, stop
-    )
+    client = FeedClient(httpx.Client(transport=httpx.MockTransport(handler)))
+    poll_feeds(factory, client, HOUR, AfterOneTick())
 
 
 def doc_count(session: Session) -> int:
@@ -130,3 +132,35 @@ def test_polling_runs_again_each_tick_until_stopped(
     poller.join(5)
 
     assert not poller.is_alive()
+
+
+def test_stopping_skips_the_feeds_not_yet_started(
+    session: Session,
+    session_factory: sessionmaker[Session],
+    make_feed: Callable[..., Feed],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for _ in range(3):
+        make_feed()
+    session.commit()
+    monkeypatch.setattr(parallel, "WORKERS", 1)
+    started, release = threading.Event(), threading.Event()
+    seen: list[str] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        started.set()
+        release.wait(5)
+        return httpx.Response(404)
+
+    client = FeedClient(httpx.Client(transport=httpx.MockTransport(handle)))
+    stop = threading.Event()
+    poller = threading.Thread(target=poll_feeds, args=(session_factory, client, HOUR, stop))
+    poller.start()
+    assert started.wait(5)
+    stop.set()
+    release.set()
+    poller.join(5)
+
+    assert not poller.is_alive()
+    assert len(seen) == 1
