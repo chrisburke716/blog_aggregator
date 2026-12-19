@@ -19,11 +19,11 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | M1 | Project setup: scaffolding, tooling, Claude context | done | Backend (T-005) and frontend (T-006) scaffolds, Claude context (T-007), CI (T-014) and the `/qa` skill (T-015) |
 | M2 | POC: pull articles from 1 RSS feed and display | done | DB (T-008), ingestion (T-009), read API (T-010), article list + page with Refresh (T-011). Q-01/Q-07 to revisit now that the POC runs |
 | M3 | Add feeds manually | in-progress | Feeds API (T-012): add by feed or homepage URL, list, soft remove. Feeds view UI (T-013): sidebar, per-feed pages, add and remove. Second feed (T-017): hamel full posts and stub extraction, Blogger backfill endpoint. OPML import (T-018): sidebar button, per-feed results. Polling (T-019): background poller every 5 min, parallel refresh and import, automatic Blogger backfill. Left: T-020 |
-| M4 | Summaries ("why I'd care") | todo | First LLM feature — settles D-05/D-06 |
-| M5 | Scoring / rating | todo | Blocked on Q-04, Q-05 |
+| M4 | Summaries ("why I'd care") | todo | Comes after M5's first signal: summaries help decide whether to read, not prioritize. T-024 |
+| M5 | Scoring / rating | todo | First LLM work (goes before M4). Topic relevance from a cheap model, priority = max over topics (T-021), shown and sortable (T-022), criteria scores demote (T-023). Scores versioned by `prompt_hash`; backfill opt-in per dimension |
 | M6 | Suggestions (from feeds) | todo | Blocked on Q-02. Views and article states settled in [views-and-states.md](views-and-states.md) (`document_state`, Suggestions/Feeds/Library) |
 | M7 | Suggestions from in-article links | todo | Needs link classification (is it an article?). From T-012: decide where `candidate` feeds and their articles show (feed list and article list hide only what T-012/T-010 say today). From T-008: feedless documents need the partial unique index and `feed_id=None` repo lookups in architecture.md "Sketched, not built". From Q-11: suggested feeds and declining them (not a blocklist, revisitable; status and threshold) |
-| M8 | Accepting feedback (my ratings) | todo | Blocked on Q-06. Includes a one-click "great" rating (replaces favorites, Q-03) |
+| M8 | Accepting feedback (my ratings) | todo | Blocked on Q-06. Includes a one-click "great" rating (replaces favorites, Q-03). Feedback later feeds a personalized relevance score (a profile built over time), on top of the topic scores |
 | M9 | Using feedback: prompt tuning + evals | todo | Wait for real feedback data, not synthetic |
 | M10 | Suggestions from web search | todo | Blocked on Q-10 |
 
@@ -51,8 +51,12 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | [T-018](tickets/T-018-opml-import.md) | OPML import | M3 | done | — |
 | [T-019](tickets/T-019-scheduled-polling.md) | Scheduled polling + parallel refresh | M3 | done | — |
 | [T-020](tickets/T-020-article-rendering.md) | Article rendering: math and `<br>` runs | M3 | todo | — |
+| [T-021](tickets/T-021-topic-relevance-scoring.md) | Topic relevance scoring (LLM plumbing + first signal) | M5 | todo | — |
+| [T-022](tickets/T-022-fe-scores-sort.md) | FE: show relevance scores, sort by priority | M5 | todo | T-021 |
+| [T-023](tickets/T-023-criteria-scores.md) | Criteria scores (self-promotion, sensationalism) in priority | M5 | todo | T-021 |
+| [T-024](tickets/T-024-summaries.md) | Summaries: decide whether to read | M4 | todo | T-021 |
 
-M2 is done (2026-12-17): write M4+ tickets after revisiting Q-01/Q-07 with the running POC.
+M5 and M4 tickets written 2026-12-19 (T-021..T-024); M6+ tickets still to write.
 
 ---
 
@@ -63,8 +67,8 @@ M2 is done (2026-12-17): write M4+ tickets after revisiting Q-01/Q-07 with the r
 | Q-01 | ~~Core framing: library vs feed aggregator vs hybrid. What are the top-level views?~~ **Resolved:** hybrid, three named views over one article list | M6, FE beyond POC | Suggestions (untriaged from all sources, followed feeds included, by score) · Feeds (all or per feed, newest first) · Library (saved queue, done). See [views-and-states.md](views-and-states.md) |
 | Q-02 | Accepting a suggestion: add article to library, or add its feed? | M6 | Separate actions: "save article" and "follow feed". |
 | Q-03 | ~~Save vs favorite: one concept or two?~~ **Resolved:** no favorite flag. Saved is a queue (saved and not done); "this was great" is a user rating (M8) | Library feature | Rating details at M8. See [views-and-states.md](views-and-states.md) |
-| Q-04 | Relevance — relevant to *what*? Per-topic scores, one topic collection, or a personal profile (evolving)? | M5 | Start with one fixed topic: building agents (evals, tooling, architecture). |
-| Q-05 | Which score dimensions, on what scale? (sensationalism, sales-pitch, relevance, …) | M5 | 1–5 per dimension, stored flexibly so dims can be added. Evals on the ratings stay binary. |
+| Q-04 | Relevance — relevant to *what*? Per-topic scores, one topic collection, or a personal profile (evolving)? | M5 | Per-topic scores for a handful of fixed topics (agent building, LLM evals, agentic SDLC); priority = max over topics. Personalized profile later, from M8 feedback. See T-021 |
+| Q-05 | Which score dimensions, on what scale? (sensationalism, sales-pitch, relevance, …) | M5 | Topic relevance + criteria (self-promotion, sensationalism), stored flexibly so dims can be added. Scale per the chosen cheap model (1–5 or a probability), settled in T-021. Evals on the ratings stay binary. |
 | Q-06 | Do I need "mark irrelevant"? Separate projects/topics? | M8 | Undecided — may fold into Q-04 |
 | Q-07 | ~~Page structure: landing page? Separate feed vs suggestions pages? Per-feed detail page?~~ **Resolved:** named views (Q-01), filters in the URL, search as a header box over all articles, per-feed pages | FE beyond POC | Landing on All feeds until scoring (M5), then Suggestions |
 | Q-08 | ~~When does ingestion happen? On refresh, on schedule? What if the app/laptop is off?~~ **Resolved for the POC (T-009):** as leaned | T-009 (partial), M3 | POC: manual "refresh" endpoint + refresh-on-startup. Scheduling done in T-019 (poller, hourly by default). |
@@ -73,6 +77,7 @@ M2 is done (2026-12-17): write M4+ tickets after revisiting Q-01/Q-07 with the r
 | Q-11 | LLM feed features: feed profiles (topics, quality) and suggested feeds (a `candidate` feed I keep saving articles from) | Post-M5, M7 | Keep room, build later. Suggested feed = a query over candidate feeds. Declining one is not a blocklist and must be revisitable; status and threshold decided in M7 |
 | Q-12 | ~~"jev filter?"~~ **Resolved:** use a cheap classifier tier (Jev or a similar model from another provider) as a pre-filter before full LLM scoring | M5 cost planning | Two tiers: cheap classifier triages everything (especially web/link suggestions), full LLM only for survivors. Benchmark against the full LLM on my feedback data (M9). |
 | Q-13 | How far back should backfill go? Today it takes a feed's whole history (one feed goes back to 2007); my interest is mostly AI developments, so ~2-3 years may be enough. A cutoff saves fetch time, storage and LLM scoring cost, but older classics would only arrive via search or links | M5 cost planning, D-10 | Undecided. Lean: a cutoff date (e.g. 3 years), decided before LLM scoring makes old articles costly. Since T-019 the poller backfills every Blogger feed's full history automatically, so a cutoff would also go there. |
+| Q-14 | Topic tags: my own fixed labels, or LLM-suggested tags I accept? | Post-M5 | Defer. Fixed labels overlap topic relevance; automated tags only as suggestions I accept, and only if cheap enough to backfill |
 
 ## Open questions — technical
 
@@ -82,9 +87,9 @@ M2 is done (2026-12-17): write M4+ tickets after revisiting Q-01/Q-07 with the r
 | D-02 | Run model: local processes vs docker-compose | T-005, Q-08 | Local processes (`uv` + Vite) to start; containerize only if needed |
 | D-03 | Python tooling: `uv`, `ruff`, `pytest`, `pyright`/`mypy` | T-005 | uv + ruff + pytest + pyright |
 | D-04 | ~~Libraries: RSS parsing, full-text extraction, article rendering, FE routing~~ **Resolved (T-017):** all in use; trafilatura for stubs with a real URL | T-005, T-006, T-011 | feedparser; trafilatura (if feeds are truncated — T-003); sanitized HTML rendering (DOMPurify); TanStack Router |
-| D-05 | LangGraph vs plain LangChain / direct SDK for LLM features | M4 | Decide at M4; default to graph only where there's real branching |
-| D-06 | LangSmith for tracing/evals | M4 | Likely yes for tracing (sampled); evals in M9 |
-| D-07 | LLM provider + model tiers, cost budget per article | M4, M5 | Decide at M4 |
+| D-05 | ~~LangGraph vs plain LangChain / direct SDK for LLM features~~ **Resolved:** direct provider SDK behind our own client | M5 | Services call an `LLMClient` in `clients/`, never the SDK, so a second provider or a later switch to LangChain is one adapter. LangGraph only where a feature has real branching (M7 link classification is a candidate) |
+| D-06 | LangSmith for tracing/evals | M9 | Defer: no evals until real failure modes and feedback exist |
+| D-07 | LLM provider + model tiers, cost budget per article | M5, M4 | Cheap tier (Jev or similar) in T-021, mid tier for summaries in T-024 |
 | D-08 | ~~Stored content format: raw HTML, cleaned HTML, markdown, or several~~ **Resolved (T-008):** implemented as leaned | T-008 | Per T-003: raw HTML + sanitized display HTML + plain text (LLM/search). Max seen ~29k tokens. |
 | D-10 | Ingestion design for per-source quirks: pagination backfill (Blogger), sitemap backfill, link-out stubs with non-unique guid. **Partly done (T-009):** generic adapter and the dedupe fallback chain; Blogger backfill (detected from `<generator>`) and stub extraction in T-017; sitemap backfill later | T-009, T-017 | Pluggable per-feed-type adapters; dedupe key falls back to hash(feed, title, date). See T-003 findings. |
 | D-09 | Ticket / tracking tool | everything | See T-001 |
@@ -95,6 +100,7 @@ M2 is done (2026-12-17): write M4+ tickets after revisiting Q-01/Q-07 with the r
 
 | Date | ID | Decision | Notes |
 |------|----|----------|-------|
+| 2026-12-19 | D-05 | LLM features use the provider SDK directly, behind a thin `LLMClient` in `clients/`; no LangChain. Low risk: the client/service boundary keeps a switch to one adapter. Structured output via the SDK's JSON schema support; LangSmith (D-06) can still trace plain SDK calls | [architecture.md](../docs/architecture.md) |
 | 2026-12-18 | T-019 | Polling is a stdlib daemon thread (no APScheduler): every 5 min it refreshes active feeds older than `BLOG_AGG_POLL_INTERVAL_MINUTES` (env only, default 60), then continues unfinished Blogger backfills. Refresh all and OPML import run feeds in parallel on a thread pool but stay synchronous. Refreshes write only at commit, under a per-feed lock instead of one process-wide lock | [T-019](tickets/T-019-scheduled-polling.md) |
 | 2026-12-18 | T-018 | OPML import: `POST /api/feeds/import` takes the file text as JSON (no multipart), parsed with stdlib ElementTree; each `xmlUrl` goes through the add flow inside the request (slow until T-019), removed feeds are re-followed like a manual add, per-feed `added`/`already_following`/`failed` results; UI is an "Import OPML" button in the sidebar | [T-018](tickets/T-018-opml-import.md) |
 | 2026-12-18 | T-017 | A stub whose feed URL is only the site URL (hamel's talks and notes) gets its real URL from a link on the site page whose text is exactly the entry's title, then is extracted like any stub. No match: stays a stub | [T-017](tickets/T-017-second-feed-quirks.md) |

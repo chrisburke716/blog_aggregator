@@ -16,7 +16,7 @@ Frontend (React) ──HTTP/JSON──▶ API ──▶ Service ──▶ Repo �
 | **API** | `api/` | FastAPI routers, request/response Pydantic schemas, dependency wiring, HTTP errors | Touch repos or the DB session directly; business logic |
 | **Service** | `services/` | Business logic and orchestration; owns the transaction (`commit`); calls repos and clients | Build SQL; know about HTTP request/response shapes |
 | **Repo** | `repos/` | All DB reads and writes via SQLAlchemy; one repo per aggregate (feed, document, …) | Commit; call clients or LLMs; contain business rules |
-| **Client** | `clients/` | Thin wrappers around outside systems (feed HTTP fetch, article fetch, LLM later) | Touch the DB |
+| **Client** | `clients/` | Thin wrappers around outside systems (feed HTTP fetch, article fetch, LLM). LLM calls use the provider SDK directly (no LangChain, D-05); services see only our client | Touch the DB |
 | **Ingestion adapters** | `ingestion/adapters/` | Feed-type-specific parsing and backfill (see below) | Touch the DB. They return plain data objects |
 
 Rules:
