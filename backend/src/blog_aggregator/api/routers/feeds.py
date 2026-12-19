@@ -6,8 +6,11 @@ from blog_aggregator.api.schemas.feed import (
     ErrorDetail,
     FeedCreate,
     FeedResponse,
+    ImportResult,
+    OpmlImport,
     RefreshResponse,
 )
+from blog_aggregator.ingestion.opml import OpmlParseError
 from blog_aggregator.services.feed import AddOutcome, FeedUnreachableError, NoFeedFoundError
 from blog_aggregator.services.ingestion import (
     BackfillFailedError,
@@ -49,6 +52,23 @@ def add_feed(body: FeedCreate, service: FeedServiceDep, response: Response) -> F
     if outcome is not AddOutcome.CREATED:
         response.status_code = status.HTTP_200_OK
     return FeedResponse.model_validate(feed)
+
+
+@router.post(
+    "/feeds/import",
+    response_model=list[ImportResult],
+    responses={422: {"model": ErrorDetail, "description": "Not an OPML file, or over 1 MB"}},
+)
+def import_feeds(body: OpmlImport, service: FeedServiceDep) -> list[ImportResult]:
+    """Adds every feed in an OPML export, one after another (slow for big files).
+
+    Always 200 for OPML: a feed's failure is in its row's `status`.
+    """
+    try:
+        rows = service.import_opml(body.opml)
+    except OpmlParseError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+    return [ImportResult.model_validate(r) for r in rows]
 
 
 @router.delete(

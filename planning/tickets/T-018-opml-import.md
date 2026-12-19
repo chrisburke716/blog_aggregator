@@ -117,3 +117,5 @@ No architecture exceptions needed. `blocked_by` T-012 is done.
   `CREATED` → 201. Red: the 9 updated add tests failed on the old bool (`assert True is AddOutcome.CREATED`), the 5
   import tests on the `NotImplementedError` stub. Added a case beyond the plan: a homepage with no feed link is a
   `failed` row with the "No feed found" message. Green; full backend suite green.
+- **Step 3** `POST /api/feeds/import` (`OpmlImport`, `ImportResult`); `make gen-api`. Red: the 3 new API tests got
+  405 (no route). Green; backend suite and pyright green.
