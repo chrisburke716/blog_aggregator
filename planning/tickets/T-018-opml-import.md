@@ -113,3 +113,7 @@ No architecture exceptions needed. `blocked_by` T-012 is done.
 - **Step 1** OPML parser (`ingestion/opml.py`, stdlib ElementTree). Red: all 9 tests in `test_opml.py` failed on
   the `NotImplementedError` stub. One fixture file (a nested reader export) instead of a fixtures folder per case;
   the other cases are inline strings. Green.
+- **Step 2** `FeedService.add` returns `(feed, AddOutcome)`; `import_opml` + `ImportRow`/`ImportStatus`; router maps
+  `CREATED` → 201. Red: the 9 updated add tests failed on the old bool (`assert True is AddOutcome.CREATED`), the 5
+  import tests on the `NotImplementedError` stub. Added a case beyond the plan: a homepage with no feed link is a
+  `failed` row with the "No feed found" message. Green; full backend suite green.

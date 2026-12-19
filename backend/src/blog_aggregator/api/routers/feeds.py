@@ -8,7 +8,7 @@ from blog_aggregator.api.schemas.feed import (
     FeedResponse,
     RefreshResponse,
 )
-from blog_aggregator.services.feed import FeedUnreachableError, NoFeedFoundError
+from blog_aggregator.services.feed import AddOutcome, FeedUnreachableError, NoFeedFoundError
 from blog_aggregator.services.ingestion import (
     BackfillFailedError,
     BackfillUnsupportedError,
@@ -41,12 +41,12 @@ def list_feeds(service: FeedServiceDep) -> list[FeedResponse]:
 )
 def add_feed(body: FeedCreate, service: FeedServiceDep, response: Response) -> FeedResponse:
     try:
-        feed, created = service.add(str(body.url))
+        feed, outcome = service.add(str(body.url))
     except NoFeedFoundError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
     except FeedUnreachableError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from None
-    if not created:
+    if outcome is not AddOutcome.CREATED:
         response.status_code = status.HTTP_200_OK
     return FeedResponse.model_validate(feed)
 

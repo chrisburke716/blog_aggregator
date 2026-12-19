@@ -7,10 +7,17 @@ from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
 
 from blog_aggregator.clients.feed import FeedClient
+from blog_aggregator.ingestion.opml import OpmlParseError
 from blog_aggregator.models import Document, Feed, FeedStatus
 from blog_aggregator.repos.document import DocumentRepo
 from blog_aggregator.services.document import DocumentService
-from blog_aggregator.services.feed import FeedService, FeedUnreachableError, NoFeedFoundError
+from blog_aggregator.services.feed import (
+    AddOutcome,
+    FeedService,
+    FeedUnreachableError,
+    ImportStatus,
+    NoFeedFoundError,
+)
 from blog_aggregator.services.ingestion import FeedNotFoundError, IngestionService
 
 MURAT = (Path(__file__).parent.parent / "fixtures" / "feeds" / "murat_atom.xml").read_bytes()
@@ -48,9 +55,9 @@ def counts(session: Session) -> tuple[int, int]:
 
 
 def test_adding_a_feed_url_creates_an_active_feed_and_ingests_it(session: Session) -> None:
-    feed, created = service(session, {FEED_URL: MURAT}).add(FEED_URL)
+    feed, outcome = service(session, {FEED_URL: MURAT}).add(FEED_URL)
 
-    assert created
+    assert outcome is AddOutcome.CREATED
     assert feed.feed_url == FEED_URL
     assert feed.status is FeedStatus.ACTIVE
     assert feed.title == "Metadata"
@@ -59,9 +66,9 @@ def test_adding_a_feed_url_creates_an_active_feed_and_ingests_it(session: Sessio
 
 
 def test_adding_a_homepage_stores_the_discovered_feed_url(session: Session) -> None:
-    feed, created = service(session, {HOME: HOMEPAGE, FEED_URL: MURAT}).add(HOME)
+    feed, outcome = service(session, {HOME: HOMEPAGE, FEED_URL: MURAT}).add(HOME)
 
-    assert created
+    assert outcome is AddOutcome.CREATED
     assert feed.feed_url == FEED_URL
     assert counts(session) == (1, 3)
 
@@ -95,9 +102,9 @@ def test_discovered_url_is_normalized_and_matches_an_existing_feed(
     session.commit()
     page = b'<link rel="alternate" type="application/atom+xml" href="https://BLOG.example.com/feed.xml">'
 
-    feed, created = service(session, {HOME: page, FEED_URL: MURAT}).add(HOME)
+    feed, outcome = service(session, {HOME: page, FEED_URL: MURAT}).add(HOME)
 
-    assert (feed.id, created) == (existing.id, False)
+    assert (feed.id, outcome) == (existing.id, AddOutcome.ALREADY_FOLLOWING)
 
 
 def test_non_http_feed_link_is_no_feed_found(session: Session) -> None:
@@ -118,9 +125,9 @@ def test_same_feed_added_concurrently_returns_the_other_add(
         return httpx.Response(200, content=MURAT)
 
     racing = FeedClient(httpx.Client(transport=httpx.MockTransport(handle)))
-    feed, created = FeedService(session, racing).add(FEED_URL)
+    feed, outcome = FeedService(session, racing).add(FEED_URL)
 
-    assert not created
+    assert outcome is AddOutcome.ALREADY_FOLLOWING
     assert feed.feed_url == FEED_URL
     assert counts(session)[0] == 1
 
@@ -149,9 +156,9 @@ def test_readding_an_active_feed_returns_it_without_fetching(
     existing = make_feed(feed_url=FEED_URL)
     session.commit()
 
-    feed, created = service(session, {}).add(FEED_URL)
+    feed, outcome = service(session, {}).add(FEED_URL)
 
-    assert not created
+    assert outcome is AddOutcome.ALREADY_FOLLOWING
     assert feed.id == existing.id
     assert feed.last_fetched_at is None
     assert counts(session) == (1, 0)
@@ -164,9 +171,9 @@ def test_readding_an_inactive_feed_makes_it_active_and_refreshes_it(
     existing = make_feed(feed_url=FEED_URL, status=status)
     session.commit()
 
-    feed, created = service(session, {FEED_URL: MURAT}).add(FEED_URL)
+    feed, outcome = service(session, {FEED_URL: MURAT}).add(FEED_URL)
 
-    assert not created
+    assert outcome is AddOutcome.REFOLLOWED
     assert feed.id == existing.id
     assert feed.status is FeedStatus.ACTIVE
     assert counts(session) == (1, 3)
@@ -193,9 +200,9 @@ def test_homepage_whose_feed_already_exists_returns_the_existing_feed(
     existing = make_feed(feed_url=FEED_URL)
     session.commit()
 
-    feed, created = service(session, {HOME: HOMEPAGE, FEED_URL: MURAT}).add(HOME)
+    feed, outcome = service(session, {HOME: HOMEPAGE, FEED_URL: MURAT}).add(HOME)
 
-    assert not created
+    assert outcome is AddOutcome.ALREADY_FOLLOWING
     assert feed.id == existing.id
     assert counts(session) == (1, 0)
 
@@ -230,3 +237,75 @@ def test_list_shows_followed_feeds_not_removed_or_candidates(
     session.commit()
 
     assert [f.id for f in service(session, {}).list_followed()] == [active.id, paused.id]
+
+
+OTHER_URL = "https://other.example.com/feed.xml"
+DOWN_URL = "https://down.example.com/feed.xml"
+REMOVED_URL = "https://removed.example.com/feed.xml"
+
+
+def opml(*urls: str) -> str:
+    outlines = "".join(f'<outline type="rss" xmlUrl="{u}"/>' for u in urls)
+    return f'<?xml version="1.0"?><opml version="2.0"><body>{outlines}</body></opml>'
+
+
+def test_import_reports_each_feed_in_file_order(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    followed = make_feed(feed_url=FEED_URL)
+    removed = make_feed(feed_url=REMOVED_URL, status=FeedStatus.REMOVED)
+    session.commit()
+    pages: dict[str, bytes | str] = {OTHER_URL: MURAT, REMOVED_URL: MURAT}
+
+    rows = service(session, pages).import_opml(opml(OTHER_URL, FEED_URL, REMOVED_URL, DOWN_URL))
+
+    assert [(r.url, r.status) for r in rows] == [
+        (OTHER_URL, ImportStatus.ADDED),
+        (FEED_URL, ImportStatus.ALREADY_FOLLOWING),
+        (REMOVED_URL, ImportStatus.ADDED),
+        (DOWN_URL, ImportStatus.FAILED),
+    ]
+    assert all(type(r.status) is ImportStatus for r in rows)
+    assert rows[1].feed is followed
+    assert rows[2].feed is removed and removed.status is FeedStatus.ACTIVE
+    assert rows[3].feed is None
+    assert rows[3].error is not None and "HTTP 404" in rows[3].error
+    assert rows[0].error is None
+
+
+def test_import_failure_keeps_feeds_before_it_and_continues(
+    session: Session, engine: Engine
+) -> None:
+    rows = service(session, {OTHER_URL: MURAT, FEED_URL: MURAT}).import_opml(
+        opml(OTHER_URL, DOWN_URL, FEED_URL)
+    )
+    session.rollback()
+
+    assert [r.status for r in rows] == [ImportStatus.ADDED, ImportStatus.FAILED, ImportStatus.ADDED]
+    with Session(engine) as fresh:
+        assert set(fresh.scalars(select(Feed.feed_url))) == {OTHER_URL, FEED_URL}
+
+
+def test_import_no_feed_found_is_a_failed_row(session: Session) -> None:
+    rows = service(session, {HOME: b"<html>no feed</html>"}).import_opml(opml(HOME))
+
+    assert rows[0].status is ImportStatus.FAILED
+    assert rows[0].error == f"No feed found at {HOME}"
+
+
+def test_import_non_http_url_fails_without_fetching(session: Session) -> None:
+    def refuse(request: httpx.Request) -> httpx.Response:
+        raise AssertionError(f"fetched {request.url}")
+
+    refusing = FeedClient(httpx.Client(transport=httpx.MockTransport(refuse)))
+    rows = FeedService(session, refusing).import_opml(opml("ftp://example.com/feed.xml"))
+
+    assert [(r.url, r.status, r.error) for r in rows] == [
+        ("ftp://example.com/feed.xml", ImportStatus.FAILED, "Not an http(s) URL")
+    ]
+
+
+def test_import_of_text_that_is_not_opml_raises_and_adds_nothing(session: Session) -> None:
+    with pytest.raises(OpmlParseError):
+        service(session, {FEED_URL: MURAT}).import_opml("<html>not opml</html>")
+    assert counts(session) == (0, 0)
