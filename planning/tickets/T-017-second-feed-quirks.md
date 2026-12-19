@@ -267,8 +267,11 @@ The walkthrough runs on your real DB (murat + hamel). The `/qa checks` run on an
       Open http://localhost:5173 and press Refresh. Every feed reports `ok` (none says "not modified"), because
       each one was fetched in full.
 - [ ] Open Hamel's Blog in the sidebar and click a recent post (e.g. "A Field Guide to Rapidly Improving AI
-      Products"). The whole post shows on the article page, code blocks and images included, not one line of
-      summary. A talk item like "Stop Saying RAG Is Dead" still shows only its summary and a link to the site. (User 2026-12-18: the full posts are fine, but "Stop Saying RAG Is Dead" links only to hamel.dev, not the article. Open point 6.)
+      Products"). The whole post shows, code blocks and images included. Then open "Stop Saying RAG Is Dead": its
+      "Open original" link goes to `hamel.dev/notes/llm/rag/not_dead.html`, and the page shows the article text.
+      "Thoughts On A Month With Devin" links to answer.ai. "Do Automated Evals Work?" shows only its summary
+      (its page is a JavaScript redirect), but its link goes to parlance-labs.com.
+      (First run 2026-12-18: the RAG item linked only to hamel.dev, which became open point 6 and step 8. Re-check.)
 - [x] Find murat's feed id: `curl -s localhost:8000/api/feeds | jq '.[] | {id, title}'`. Then
       `curl -s -X POST localhost:8000/api/feeds/<id>/backfill`. After a few seconds it returns
       `{"feed_id": <id>, "new": ~828, "updated": 0}`.
@@ -276,7 +279,7 @@ The walkthrough runs on your real DB (murat + hamel). The `/qa checks` run on an
       are from the blog's early years, about 850 in total. Running the backfill again returns `"new": 0` at once.
 
 ### /qa checks
-/qa run 2026-12-18 at 811bd6f:
+/qa run 2026-12-18 at 5479845: re-run after step 8; all 8 pass (details below, new check last). Earlier run at 811bd6f:
 - [x] Fixture "Hamel's Blog (descriptions)": "A Field Guide to Evals" and "Why Benchmarks Mislead" open as full
       articles, each with a code block. "Stop Saying RAG Is Dead" shows its one-line summary only. (QA: docs 1 and 2 render the full body with one `<pre>` each; doc 3 shows only its summary, no `<pre>`. `/var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa/screens/1-field-guide.png`, `1-rag-stub.png`)
 - [x] Fixture teaser "Judges That Agree With Humans" (its article page can't be fetched offline) has
@@ -292,5 +295,8 @@ The walkthrough runs on your real DB (murat + hamel). The `/qa checks` run on an
       404/409/502 responses.  (QA: openapi lists 200/404/409/422/502; `BackfillResponse` has `feed_id`, `new`, `updated`)
 - [x] Layout: on a full hamel fixture article, the code block stays inside the reading column (scrolls rather than
       overflowing), with no console errors or warnings. (QA: at 1440px the `<pre>` right edge is 1146 = the column's right edge, `overflow-x: auto`, page scrollWidth 1440 = viewport; console only Vite debug and the React DevTools hint. `/var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa/screens/7-pre-layout.png`)
+- [x] Offline, the fixture site-URL stubs ("Stop Saying RAG Is Dead", "Inspect AI…") still link to
+      `https://hamel.example.com/` and show their summary: the fixture homepage can't be fetched, and that doesn't
+      break the seed or the page. (QA at 5479845: seed logged `site page https://hamel.example.com/: HTTP 404` and finished `ok`; docs 3 and 4 are `stub` with url `https://hamel.example.com/` and their excerpts; the RAG page's "Open original" href is `https://hamel.example.com/`, no console errors. `/var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa/screens/8-rag-offline.png`)
 
 Explainer: ~/explainers/2026-12-18-T-017-second-feed-quirks.html at 869acda
