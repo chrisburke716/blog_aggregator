@@ -106,12 +106,14 @@ detection and dispatch (step 4); the rest per open points 4-5.
    - (c) any description with block HTML (`<p>`, `<pre>`) → full (fragile: some teasers are one `<p>`)
    **Recommend (a):** clean split on both real feeds, uses the author's own HTML, no extra fetches. A teaser
    longer than 150 words would show as full but cut off; extraction catches the rest.
+   *Settled 2026-12-18: (a), 150+ words of description text is `full`.*
 2. **Build extraction now?** After point 1, neither murat nor hamel has an extractable stub, so step 3 serves feeds
    we don't follow yet.
    - (a) build it now (ticket scope; T-018's OPML import will bring teaser feeds)
    - (b) drop step 3, carry extraction to T-018
    **Recommend (a):** it's small and the ticket asks for it; the fixture tests keep it honest without a live user.
    Cost: a refresh that finds new teasers fetches their pages inside the request (30s timeout each), until T-019.
+   *Settled 2026-12-18: (a), build extraction now.*
 3. **How is backfill triggered?** Architecture says it's a separate operation, never inside a refresh.
    - (a) `POST /api/feeds/{id}/backfill` only, run by hand (curl or `/docs`); T-019's scheduler later runs
      unfinished backfills on its own
@@ -119,9 +121,11 @@ detection and dispatch (step 4); the rest per open points 4-5.
    - (c) one page per normal refresh (breaks the architecture rule)
    - (d) (a) plus a "Load older posts" button on the feed page (frontend work)
    **Recommend (a):** smallest; murat needs it once; automatic runs belong with T-019's scheduler (carried there).
+   *Settled 2026-12-18: (a), endpoint only; automatic backfill carried to T-019.*
 4. **Adapter detection from `<generator>` instead of the URL pattern** (architecture.md says "by detecting the URL
    pattern", T-012 carried "in `FeedService.add`"). Detecting at refresh covers custom-domain Blogger blogs and the
    already-seeded murat feed without a migration. **Recommend:** detect from the feed, update architecture.md.
+   *Settled 2026-12-18: detect from `<generator>` at refresh; architecture.md updated in step 6.*
 5. **Out of scope, where to carry:**
    - murat math (LaTeX) and `<br>` runs on the article page (from T-011): display work, not ingestion → new ticket
      T-020 "Article rendering: math and `<br>` runs" (M3)
@@ -130,3 +134,6 @@ detection and dispatch (step 4); the rest per open points 4-5.
    - hamel posts older than its 20-item window (sitemap backfill, architecture.md "comes later") → a later ticket,
      not now
    **Recommend:** as listed.
+   *Settled 2026-12-18: as listed. T-020 created; T-018 and T-019 carry their items.*
+
+*Go-ahead 2026-12-18*
