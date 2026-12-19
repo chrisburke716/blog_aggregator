@@ -68,5 +68,10 @@ export const handlers = [
   http.post('/api/feeds/refresh', () => HttpResponse.json([] satisfies Schemas['RefreshResponse'][])),
   http.get('/api/feeds', () => HttpResponse.json(feeds satisfies Schemas['FeedResponse'][])),
   http.post('/api/feeds', () => HttpResponse.json(metadataFeed, { status: 201 })),
+  http.post('/api/feeds/import', () =>
+    HttpResponse.json([
+      { url: metadataFeed.feed_url, status: 'already_following', feed: metadataFeed, error: null },
+    ] satisfies Schemas['ImportResult'][]),
+  ),
   http.delete('/api/feeds/:id', () => new HttpResponse(null, { status: 204 })),
 ];

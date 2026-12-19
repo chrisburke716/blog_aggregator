@@ -119,3 +119,8 @@ No architecture exceptions needed. `blocked_by` T-012 is done.
   `failed` row with the "No feed found" message. Green; full backend suite green.
 - **Step 3** `POST /api/feeds/import` (`OpmlImport`, `ImportResult`); `make gen-api`. Red: the 3 new API tests got
   405 (no route). Green; backend suite and pyright green.
+- **Step 4** `useImportOpml` (invalidates feeds and documents), `ImportOpmlButton` under "Add feed" in the sidebar,
+  default MSW handler. Red: all 8 tests failed on "Unable to find role=button Import OPML". Two cases beyond the
+  plan: a body over the size cap shows "The file is over 1 MB" (FastAPI's list-shaped 422), and the results stay
+  shown while the dialog fades out, with a reopened dialog starting fresh. The mutation lives in the button, not
+  the dialog, per the frontend skill. Green; `make check` green.

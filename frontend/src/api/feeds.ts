@@ -33,6 +33,18 @@ export function useAddFeed() {
   });
 }
 
+export function useImportOpml() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (opml: string) => {
+      const result = await client.POST('/api/feeds/import', { body: { opml } });
+      if (!result.data) throw new Error(importError(result.error, result.response.status));
+      return result.data;
+    },
+    onSuccess: () => invalidateFeedsAndDocuments(queryClient),
+  });
+}
+
 export function useRemoveFeed() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -66,4 +78,12 @@ function addFeedError(error: unknown, status: number): string {
   if (typeof detail === 'string') return detail;
   if (Array.isArray(detail)) return 'Enter an http(s) URL';
   return `Couldn't add the feed (${status})`;
+}
+
+function importError(error: unknown, status: number): string {
+  const detail = (error as { detail?: unknown } | undefined)?.detail;
+  if (typeof detail === 'string') return detail;
+  // The only request validation on this body is the size cap.
+  if (Array.isArray(detail)) return 'The file is over 1 MB';
+  return `Couldn't import the file (${status})`;
 }
