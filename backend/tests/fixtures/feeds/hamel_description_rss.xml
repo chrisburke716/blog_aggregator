@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Hand-made, shaped like the live hamel.dev Quarto feed (checked 2026-12-18, T-017): no content:encoded;
+     whole posts in <description>, link-out stubs whose link and guid are the site URL, and a short teaser with
+     a real article URL. -->
+<rss version="2.0">
+  <channel>
+    <title>Hamel's Blog (descriptions)</title>
+    <link>https://hamel.example.com/</link>
+    <description>Notes on ML</description>
+    <item>
+      <title>A Field Guide to Evals</title>
+      <link>https://hamel.example.com/blog/posts/field-guide/</link>
+      <guid>https://hamel.example.com/blog/posts/field-guide/</guid>
+      <pubDate>Thu, 17 Dec 2026 00:00:00 GMT</pubDate>
+      <description>&lt;p&gt;Most teams look at the wrong &lt;b&gt;metrics&lt;/b&gt; when they start building evals for an AI product. Most teams look at the wrong &lt;b&gt;metrics&lt;/b&gt; when they start building evals for an AI product. Most teams look at the wrong &lt;b&gt;metrics&lt;/b&gt; when they start building evals for an AI product. Most teams look at the wrong &lt;b&gt;metrics&lt;/b&gt; when they start building evals for an AI product. Most teams look at the wrong &lt;b&gt;metrics&lt;/b&gt; when they start building evals for an AI product. Most teams look at the wrong &lt;b&gt;metrics&lt;/b&gt; when they start building evals for an AI product. &lt;/p&gt;&lt;p&gt;Read your traces before you write a single judge prompt. Read your traces before you write a single judge prompt. Read your traces before you write a single judge prompt. Read your traces before you write a single judge prompt. Read your traces before you write a single judge prompt. Read your traces before you write a single judge prompt. Read your traces before you write a single judge prompt. Read your traces before you write a single judge prompt. Read your traces before you write a single judge prompt. Read your traces before you write a single judge prompt. &lt;/p&gt;&lt;pre&gt;&lt;code&gt;def score(x):
+    return x&lt;/code&gt;&lt;/pre&gt;</description>
+    </item>
+    <item>
+      <title>Why Benchmarks Mislead</title>
+      <link>https://hamel.example.com/blog/posts/benchmarks/</link>
+      <guid>https://hamel.example.com/blog/posts/benchmarks/</guid>
+      <pubDate>Tue, 20 Oct 2026 00:00:00 GMT</pubDate>
+      <description>&lt;p&gt;Benchmarks tell you about the model, not about your product or your users. Benchmarks tell you about the model, not about your product or your users. Benchmarks tell you about the model, not about your product or your users. Benchmarks tell you about the model, not about your product or your users. Benchmarks tell you about the model, not about your product or your users. Benchmarks tell you about the model, not about your product or your users. Benchmarks tell you about the model, not about your product or your users. Benchmarks tell you about the model, not about your product or your users. &lt;/p&gt;&lt;p&gt;Error analysis on your own data beats any public leaderboard. Error analysis on your own data beats any public leaderboard. Error analysis on your own data beats any public leaderboard. Error analysis on your own data beats any public leaderboard. Error analysis on your own data beats any public leaderboard. Error analysis on your own data beats any public leaderboard. Error analysis on your own data beats any public leaderboard. Error analysis on your own data beats any public leaderboard. &lt;/p&gt;&lt;pre&gt;&lt;code&gt;def score(x):
+    return x&lt;/code&gt;&lt;/pre&gt;</description>
+    </item>
+    <item>
+      <title>Stop Saying RAG Is Dead</title>
+      <link>https://hamel.example.com/</link>
+      <guid>https://hamel.example.com/</guid>
+      <pubDate>Wed, 12 Aug 2026 00:00:00 GMT</pubDate>
+      <description>Why the future of RAG lies in better retrieval, not bigger context windows.</description>
+    </item>
+    <item>
+      <title>Inspect AI, An OSS Python Library</title>
+      <link>https://hamel.example.com/</link>
+      <guid>https://hamel.example.com/</guid>
+      <pubDate>Sat, 11 Jul 2026 00:00:00 GMT</pubDate>
+      <description>A look at Inspect AI with its creator.</description>
+    </item>
+    <item>
+      <title>Judges That Agree With Humans</title>
+      <link>https://hamel.example.com/blog/posts/judges/</link>
+      <guid>https://hamel.example.com/blog/posts/judges/</guid>
+      <pubDate>Mon, 29 Jun 2026 00:00:00 GMT</pubDate>
+      <description>&lt;p&gt;A short teaser for a post that lives on the site.&lt;/p&gt;</description>
+    </item>
+  </channel>
+</rss>

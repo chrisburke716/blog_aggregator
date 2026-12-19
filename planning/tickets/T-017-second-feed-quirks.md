@@ -137,3 +137,13 @@ detection and dispatch (step 4); the rest per open points 4-5.
    *Settled 2026-12-18: as listed. T-020 created; T-018 and T-019 carry their items.*
 
 *Go-ahead 2026-12-18*
+
+## Build log
+**Step 1** Red: `test_long_description_without_content_is_full` and
+`test_feed_with_whole_posts_in_descriptions_stores_them_full` failed with `stub` where `full` was expected. The
+under-threshold and `content:encoded`-wins tests passed first as guards. `content.process` now takes a 150+ word
+description as the content; the HTML-to-content part is split out as `from_html` for extraction (step 3). The
+new fixture joins `make seed-fixtures`, so the seed test now expects three feeds.
+**Step 2** Red: `test_stub_stored_before_now_becomes_full_on_the_next_refresh` failed with `updated == 0` (the
+stub was left alone). The site-URL "not reprocessed" test passed first as a guard. A refresh now also rewrites an
+existing `stub` when processing the entry gives content.

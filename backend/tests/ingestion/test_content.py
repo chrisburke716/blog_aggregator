@@ -40,3 +40,24 @@ def test_excerpt_is_short_plain_text_for_full_posts() -> None:
     assert result.excerpt is not None
     assert len(result.excerpt) <= 300
     assert "<" not in result.excerpt
+
+
+def test_long_description_without_content_is_full() -> None:
+    summary = "<p>" + "word " * 150 + "</p><pre>code</pre>"
+    result = process(_entry(summary_html=summary))
+    assert result.status is ContentStatus.FULL
+    assert result.raw_html == summary
+    assert result.html == "<p>" + "word " * 150 + "</p><pre>code</pre>"
+    assert result.word_count == 151
+    assert result.excerpt is not None and len(result.excerpt) <= 300
+
+
+def test_description_just_under_the_threshold_is_a_stub() -> None:
+    result = process(_entry(summary_html="word " * 149))
+    assert result.status is ContentStatus.STUB
+
+
+def test_content_encoded_wins_over_a_long_description() -> None:
+    result = process(_entry(content_html=HTML, summary_html="<p>" + "word " * 200 + "</p>"))
+    assert result.raw_html == HTML
+    assert result.word_count == 6

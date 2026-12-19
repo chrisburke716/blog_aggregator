@@ -8,6 +8,8 @@ from blog_aggregator.ingestion.types import EntryData
 from blog_aggregator.models import ContentStatus
 
 EXCERPT_CHARS = 300
+# hamel.dev puts whole posts (400+ words) in <description>; its link-out stubs are <=20 words.
+FULL_DESCRIPTION_WORDS = 150
 _BLOCK_TAGS = {
     "p", "div", "br", "li", "ul", "ol", "pre", "blockquote", "tr", "table", "section", "article",
     "h1", "h2", "h3", "h4", "h5", "h6", "figure", "hr",
@@ -27,14 +29,21 @@ class ProcessedContent:
 def process(entry: EntryData) -> ProcessedContent:
     summary = html_to_text(nh3.clean(entry.summary_html)) if entry.summary_html else None
     excerpt = _shorten(summary) if summary else None
-    if not entry.content_html:
+    raw = entry.content_html
+    if not raw and summary and len(summary.split()) >= FULL_DESCRIPTION_WORDS:
+        raw = entry.summary_html
+    if not raw:
         return ProcessedContent(ContentStatus.STUB, excerpt, None, None, None, None)
-    html = nh3.clean(entry.content_html)
+    return from_html(raw, ContentStatus.FULL, excerpt)
+
+
+def from_html(raw: str, status: ContentStatus, excerpt: str | None = None) -> ProcessedContent:
+    html = nh3.clean(raw)
     text = html_to_text(html)
     return ProcessedContent(
-        status=ContentStatus.FULL,
+        status=status,
         excerpt=excerpt or _shorten(text),
-        raw_html=entry.content_html,
+        raw_html=raw,
         html=html,
         text=text,
         word_count=len(text.split()),

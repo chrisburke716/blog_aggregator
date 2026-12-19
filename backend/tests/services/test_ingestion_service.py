@@ -20,6 +20,7 @@ from blog_aggregator.services.ingestion import (
 FEEDS = Path(__file__).parent.parent / "fixtures" / "feeds"
 MURAT = (FEEDS / "murat_atom.xml").read_bytes()
 HAMEL = (FEEDS / "hamel_style_rss.xml").read_bytes()
+HAMEL_DESC = (FEEDS / "hamel_description_rss.xml").read_bytes()
 
 Handler = Callable[[httpx.Request], httpx.Response]
 
@@ -75,6 +76,47 @@ def test_link_out_stubs_sharing_the_site_url_are_kept_apart_and_not_duplicated(
 
     statuses = sorted(d.content_status for d in session.scalars(select(Document)))
     assert statuses == [ContentStatus.FULL, ContentStatus.STUB, ContentStatus.STUB]
+
+
+def test_feed_with_whole_posts_in_descriptions_stores_them_full(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    service(session, serve(HAMEL_DESC)).refresh(make_feed())
+
+    docs = {d.title: d for d in session.scalars(select(Document))}
+    assert len(docs) == 5
+    full = {t for t, d in docs.items() if d.content_status is ContentStatus.FULL}
+    assert full == {"A Field Guide to Evals", "Why Benchmarks Mislead"}
+    guide = docs["A Field Guide to Evals"]
+    assert guide.content_html is not None and "<pre>" in guide.content_html
+    assert guide.word_count is not None and guide.word_count > 150
+    assert docs["Stop Saying RAG Is Dead"].content_status is ContentStatus.STUB
+
+
+def test_stub_stored_before_now_becomes_full_on_the_next_refresh(
+    session: Session, make_feed: Callable[..., Feed], make_document: Callable[..., Document]
+) -> None:
+    feed = make_feed()
+    url = "https://hamel.example.com/blog/posts/field-guide/"
+    stub = make_document(feed, dedupe_key=url, url=url, content_status=ContentStatus.STUB)
+
+    result = service(session, serve(HAMEL_DESC)).refresh(feed)
+
+    assert result.updated == 1
+    assert stub.content_status is ContentStatus.FULL
+    assert stub.content_text is not None and stub.word_count is not None
+    assert doc_count(session) == 5
+
+
+def test_site_url_stubs_are_not_reprocessed_on_every_refresh(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    feed = make_feed()
+    svc = service(session, serve(HAMEL_DESC))
+    svc.refresh(feed)
+    result = svc.refresh(feed)
+
+    assert (result.new, result.updated) == (0, 0)
 
 
 def test_entry_with_newer_updated_date_is_updated_in_place(

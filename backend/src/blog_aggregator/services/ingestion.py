@@ -11,7 +11,7 @@ from blog_aggregator.ingestion.adapters.generic import parse
 from blog_aggregator.ingestion.content import process
 from blog_aggregator.ingestion.dedupe import dedupe_key
 from blog_aggregator.ingestion.types import EntryData, FeedParseError
-from blog_aggregator.models import Document, DocumentSource, Feed, FeedStatus
+from blog_aggregator.models import ContentStatus, Document, DocumentSource, Feed, FeedStatus
 from blog_aggregator.models.base import utcnow
 from blog_aggregator.repos.document import DocumentRepo
 from blog_aggregator.repos.feed import FeedRepo
@@ -128,8 +128,14 @@ class IngestionService:
                 _fill(document, entry)
                 self._documents.add(document)
                 new += 1
-            # Rewrite only on a changed `updated` date; RSS entries without one stay as first seen.
-            elif entry.source_updated_at and entry.source_updated_at != existing.source_updated_at:
+            # Rewrite on a changed `updated` date (RSS entries without one stay as first seen), or
+            # when a stored stub would now get content.
+            elif (
+                entry.source_updated_at and entry.source_updated_at != existing.source_updated_at
+            ) or (
+                existing.content_status is ContentStatus.STUB
+                and process(entry).status is not ContentStatus.STUB
+            ):
                 _fill(existing, entry)
                 updated += 1
         return RefreshResult(feed, RefreshStatus.OK, new=new, updated=updated)
