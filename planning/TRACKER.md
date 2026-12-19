@@ -94,6 +94,7 @@ M2 is done (2026-12-17): write M4+ tickets after revisiting Q-01/Q-07 with the r
 
 | Date | ID | Decision | Notes |
 |------|----|----------|-------|
+| 2026-12-18 | T-017 | A stub whose feed URL is only the site URL (hamel's talks and notes) gets its real URL from a link on the site page whose text is exactly the entry's title, then is extracted like any stub. No match: stays a stub | [T-017](tickets/T-017-second-feed-quirks.md) |
 | 2026-12-18 | T-017 | A feed item with no `content:encoded` whose description has 150+ words of text is stored as `full` (hamel.dev now puts whole posts in `<description>`); shorter descriptions stay stubs | [T-017](tickets/T-017-second-feed-quirks.md), architecture.md "Ingestion flow" |
 | 2026-12-18 | T-017 | Stubs with a real article URL are extracted with trafilatura during refresh (`extracted`/`failed`, no retry); site-URL stubs stay `stub`. Resolves D-04 | [T-017](tickets/T-017-second-feed-quirks.md) |
 | 2026-12-18 | T-017 | The adapter is detected at refresh from the feed's `<generator>` (Blogger), not from the URL pattern at add time. Backfill runs only via `POST /api/feeds/{id}/backfill`; automatic runs carried to T-019 | [T-017](tickets/T-017-second-feed-quirks.md), architecture.md |

@@ -151,6 +151,22 @@ detection and dispatch (step 4); the rest per open points 4-5.
    - (c) like (a), but match Quarto's `listing-title` class only: more precise, but only for Quarto blogs.
    **Recommend (a):** it's the T-003 idea ("find it from the site listing page"), small, and reuses extraction.
    Matching the exact title text keeps false links unlikely, and a miss changes nothing.
+   *Settled 2026-12-18: (a). Built as step 8 below.*
+
+8. **Site-URL stubs find their article on the site's listing page.** `ingestion/discovery.py`: pure
+   `title_links(page, base_url) -> dict[str, str]` (anchor text, whitespace-collapsed → absolute href, first wins).
+   `services/ingestion.py`: while storing, a stub entry whose URL is the site URL gets its URL from the site page
+   (fetched at most once per refresh or backfill page, only when such a stub needs processing), then goes through
+   extraction. The dedupe key is computed from the feed entry before that, so it doesn't change.
+   Tests:
+   - `title_links` maps exact anchor text to absolute URLs, and the first of two equal titles wins
+   - a site-URL stub whose title is linked on the homepage gets that URL and is `extracted`
+   - a site-URL stub missing from the homepage stays a `stub` with the site URL; a failing homepage fetch does too,
+     and the refresh is `ok`
+   - a refresh with no site-URL stubs doesn't fetch the homepage
+   - a stored site-URL stub is upgraded on the next refresh, with no duplicate document
+
+*Go-ahead 2026-12-18*
 
 ## Build log
 **Step 1** Red: `test_long_description_without_content_is_full` and
