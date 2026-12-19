@@ -230,3 +230,8 @@ checks ran on extra APIs (:8101, :8102) against copies of the QA DB.
 - [x] SIGINT to the polling API while its first tick has 20 stale feeds whose server waits 5s each (8 in flight,
       12 queued): the process exits within 8s, and the 12 queued feeds were never fetched (server log). (QA: 8 requests in flight at SIGINT; exited after 4.7s; the server log still had 8 requests 6s later)
 - [x] `BLOG_AGG_REFRESH_ON_STARTUP=true` left in the environment: the API starts normally (the old name is ignored). (QA: the polling API on :8101 was started with it set; health 200 and polling ran)
+
+The only change after the /qa sha is deleting `PR_DESCRIPTION.md`, which the review commit added by mistake (7a4da6f).
+No code changed.
+
+Explainer: ~/explainers/2026-12-19-T-019-scheduled-polling.html at 7a4da6f
