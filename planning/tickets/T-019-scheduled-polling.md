@@ -122,3 +122,11 @@ failed (the fast feed's refresh never finished while the slow one sat in an arti
 repeated-entry and same-feed-in-parallel tests passed before the change, as intended: they guard the behavior
 the change could break. `DocumentRepo.add` no longer flushes (an explicit flush would take the write lock
 despite `no_autoflush`); nothing used the id before commit. Added a `session_factory` fixture to `conftest.py`.
+
+**Step 2** (parallel refresh). Red: `test_refresh_all_fetches_feeds_in_parallel` failed (feeds fetched one after
+another broke the barrier, both `error`). Deviation: no `get_session_factory` dep and no `refresh_feeds`
+module function. A helper `services/parallel.py::map_in_sessions(session, items, work)` opens worker sessions on the
+calling session's engine, so `IngestionService`, `FeedService` and `SeedService` keep their constructors and
+steps 3 and 5 reuse it. `test_refresh_all_reports_an_unexpected_failure_and_continues` now patches the class (workers
+build their own service) and checks the failed feed's title is still readable after its session closed;
+`test_refresh_stale_...` expires the test session before asserting (the writes happen in worker sessions).

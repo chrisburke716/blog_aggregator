@@ -372,6 +372,7 @@ def test_refresh_stale_skips_fresh_feeds_and_continues_past_failures(
         return httpx.Response(200, content=MURAT)
 
     service(session, handler).refresh_stale(max_age=timedelta(minutes=60))
+    session.expire_all()  # refreshed in the pool's own sessions
 
     assert broken.last_fetch_status == "error"
     assert good.last_fetch_status == "ok"
@@ -435,23 +436,22 @@ def test_refresh_all_refreshes_active_feeds_only_and_reports_each(
 def test_refresh_all_reports_an_unexpected_failure_and_continues(
     session: Session, make_feed: Callable[..., Feed], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    first = make_feed()
+    first = make_feed(title="First")
     second = make_feed()
     session.commit()
-    svc = service(session, serve(MURAT))
-    real_refresh = svc.refresh
+    real_refresh = IngestionService.refresh
 
-    def refresh(feed: Feed) -> RefreshResult:
+    def refresh(self: IngestionService, feed: Feed) -> RefreshResult:
         if feed.id == first.id:
             raise RuntimeError("boom")
-        return real_refresh(feed)
+        return real_refresh(self, feed)
 
-    monkeypatch.setattr(svc, "refresh", refresh)
-    results = svc.refresh_all()
+    monkeypatch.setattr(IngestionService, "refresh", refresh)
+    results = service(session, serve(MURAT)).refresh_all()
 
-    assert [(r.feed_id, r.status) for r in results] == [
-        (first.id, RefreshStatus.ERROR),
-        (second.id, RefreshStatus.OK),
+    assert [(r.feed_id, r.status, r.feed.title) for r in results] == [
+        (first.id, RefreshStatus.ERROR, "First"),
+        (second.id, RefreshStatus.OK, "Metadata"),
     ]
 
 

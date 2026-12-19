@@ -97,3 +97,20 @@ def test_parallel_refreshes_of_one_feed_store_each_document_once(
 
     assert errors == []
     assert docs_of(session, feed) == 3
+
+
+def test_refresh_all_fetches_feeds_in_parallel(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    feeds = [make_feed(), make_feed()]
+    session.commit()
+    both_fetching = threading.Barrier(2, timeout=2)  # breaks, failing the fetches, if sequential
+
+    def handle(_: httpx.Request) -> httpx.Response:
+        both_fetching.wait()
+        return httpx.Response(200, content=MURAT)
+
+    client = FeedClient(httpx.Client(transport=httpx.MockTransport(handle)))
+    results = IngestionService(session, client).refresh_all()
+
+    assert [(r.feed_id, r.status) for r in results] == [(f.id, RefreshStatus.OK) for f in feeds]

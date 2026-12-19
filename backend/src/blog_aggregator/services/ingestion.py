@@ -19,6 +19,7 @@ from blog_aggregator.models import ContentStatus, Document, DocumentSource, Feed
 from blog_aggregator.models.base import utcnow
 from blog_aggregator.repos.document import DocumentRepo
 from blog_aggregator.repos.feed import FeedRepo
+from blog_aggregator.services.parallel import map_in_sessions
 
 log = logging.getLogger(__name__)
 
@@ -124,24 +125,23 @@ class IngestionService:
         return feed
 
     def refresh_all(self) -> list[RefreshResult]:
-        # shortcut: one feed after another inside the request (30s timeout each), so dead
-        # feeds make Refresh slow; use the thread pool (architecture.md) once feeds grow.
         return self._refresh_each(self._feeds.list_active())
 
     def refresh_stale(self, max_age: timedelta) -> None:
         self._refresh_each(self._feeds.list_stale(utcnow() - max_age))
 
     def _refresh_each(self, feeds: list[Feed]) -> list[RefreshResult]:
-        results = []
-        for feed in feeds:
-            feed_id = feed.id
-            try:
-                results.append(self.refresh(feed))
-            except Exception:
-                self._session.rollback()
-                log.exception("refresh of feed %s failed", feed_id)
-                results.append(RefreshResult(feed, RefreshStatus.ERROR, error="unexpected error"))
-        return results
+        return map_in_sessions(self._session, [f.id for f in feeds], self._refresh_one)
+
+    def _refresh_one(self, session: Session, feed_id: int) -> RefreshResult:
+        feed = session.get_one(Feed, feed_id)
+        try:
+            return IngestionService(session, self._client).refresh(feed)
+        except Exception:
+            session.rollback()
+            session.refresh(feed)  # the response reads the feed after this session closes
+            log.exception("refresh of feed %s failed", feed_id)
+            return RefreshResult(feed, RefreshStatus.ERROR, error="unexpected error")
 
     def refresh(self, feed: Feed) -> RefreshResult:
         # No autoflush: SQLite allows one writer, so a refresh writes only at commit, never while
