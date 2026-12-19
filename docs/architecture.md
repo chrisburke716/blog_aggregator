@@ -45,6 +45,7 @@ backend/
     clients/                    # feed.py: FeedClient over httpx2
     ingestion/
       discovery.py              # feed links from a page's <link rel="alternate"> (adding feeds)
+      opml.py                   # feed URLs from an OPML export (stdlib ElementTree; importing feeds)
       adapters/                 # generic.py (feedparser); blogger.py (detection, page URLs); sitemap.py later
       types.py                  # EntryData, FeedData: what adapters return
       dedupe.py                 # dedupe key: guid -> normalized link -> hash
@@ -56,6 +57,7 @@ backend/
       schemas/
   tests/                        # mirrors src/ (see testing.md)
     fixtures/feeds/             # saved sample feeds: no network in unit tests (also make seed-fixtures)
+    fixtures/opml/              # a sample reader export (nested folders, a duplicate, a dead URL)
 frontend/                       # Vite + React + TS (layout and conventions: `.claude/skills/frontend/SKILL.md`)
 docs/
 planning/
@@ -209,6 +211,11 @@ scheduler tick / POST /feeds/{id}/refresh / POST /feeds/refresh (all active) / a
   after redirects, normalized with pydantic `HttpUrl`) and takes the first that parses. It then looks the feed
   URL up again (an existing feed is returned, not duplicated), creates the feed and runs a normal refresh (so the
   URL is fetched twice). URLs match existing feeds exactly. `make seed` still adds the murat feed for dev.
+- **Importing feeds (T-018):** `FeedService.import_opml` sends every `<outline xmlUrl>` (any depth, de-duplicated,
+  file order) through `add`, one after another inside the request, each committing on its own. A feed's failure
+  (not http(s), no feed found, fetch failed, or any unexpected error, rolled back) is a `failed` row and the rest
+  continue; removed feeds are re-followed like a manual add. The stdlib parser (expat >= 2.4.1) refuses entity
+  bombs and external entities, so no `defusedxml`.
 - **HTTP:** one `FeedClient` over `httpx2` per app (also Starlette's TestClient dependency, so one HTTP
   library), with conditional GET (ETag / Last-Modified).
 
@@ -231,6 +238,8 @@ which *database row* came from which prompt, though. So:
   Exception: `GET /api/feeds` is a plain unpaginated list (one user follows tens of feeds), the feeds I follow:
   not `removed`, not `candidate`. `POST /api/feeds` is 201 for a new feed, 200 for an existing one, 422 when
   no feed is found, 502 when the fetch fails; `DELETE /api/feeds/{id}` is a soft delete (204, idempotent).
+  `POST /api/feeds/import` takes `{"opml": "<file text>"}` (JSON, not multipart; 1,000,000 chars max) and
+  returns 200 with one `added`/`already_following`/`failed` row per feed, or 422 when the text isn't OPML.
 - Document detail exposes only the sanitized `content_html`; raw HTML and plain text stay internal.
 - The frontend gets a typed client generated from FastAPI's OpenAPI schema (`openapi-typescript` + `openapi-fetch`; see the frontend skill). `make gen-api` regenerates
   `frontend/src/api/schema.d.ts` from `create_app().openapi()` without a running server; the file is committed.

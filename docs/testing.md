@@ -40,6 +40,7 @@ One `tests/` folder (outside the package) mirroring `src/blog_aggregator/`:
 backend/tests/
   conftest.py          # shared fixtures: settings, engine, session, client, data helpers
   fixtures/feeds/      # saved sample feeds (real ones trimmed, or hand-made to a real feed's shape)
+  fixtures/opml/       # a sample OPML reader export
   fixtures/pages/      # web pages for extraction and site-page lookups (hand-made to a real site's shape)
   repos/  services/  api/  clients/  ingestion/  models/
 ```

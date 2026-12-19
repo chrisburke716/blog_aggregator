@@ -2,7 +2,7 @@
 id: T-018
 title: "OPML import: add feeds from another reader's export"
 milestone: M3
-status: in-progress
+status: done
 blocked_by: [T-012]
 ---
 
@@ -18,6 +18,13 @@ blocked_by: [T-012]
   large import is slow until T-019 parallelizes fetching.
 - From T-017 (via T-009): link-out stubs in a feed with no channel `<link>` all get a hash key, so stubs with the same
   title and date collapse. No followed feed hits this; imported feeds might.
+
+## Carried over: outcome
+- "Manage feeds" table: not built. The user imported their full export from another reader and raised
+  nothing; T-013's decision stands.
+- Hash-key stub collapse: no change. Not checked against the user's imported feeds; a real feed that hits it gets
+  its own ticket.
+- Sequential fetching: carried to T-019.
 
 ## Plan
 User-visible: an "Import OPML" button in the Feeds sidebar, under "Add feed", and `POST /api/feeds/import` (`/docs`,
