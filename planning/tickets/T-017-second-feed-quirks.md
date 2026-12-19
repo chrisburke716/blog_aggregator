@@ -244,3 +244,5 @@ The walkthrough runs on your real DB (murat + hamel). The `/qa checks` run on an
       404/409/502 responses.  (QA: openapi lists 200/404/409/422/502; `BackfillResponse` has `feed_id`, `new`, `updated`)
 - [x] Layout: on a full hamel fixture article, the code block stays inside the reading column (scrolls rather than
       overflowing), with no console errors or warnings. (QA: at 1440px the `<pre>` right edge is 1146 = the column's right edge, `overflow-x: auto`, page scrollWidth 1440 = viewport; console only Vite debug and the React DevTools hint. `/var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa/screens/7-pre-layout.png`)
+
+Explainer: ~/explainers/2026-12-18-T-017-second-feed-quirks.html at 869acda
