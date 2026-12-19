@@ -147,3 +147,9 @@ new fixture joins `make seed-fixtures`, so the seed test now expects three feeds
 **Step 2** Red: `test_stub_stored_before_now_becomes_full_on_the_next_refresh` failed with `updated == 0` (the
 stub was left alone). The site-URL "not reprocessed" test passed first as a guard. A refresh now also rewrites an
 existing `stub` when processing the entry gives content.
+**Step 3** trafilatura 2.4.0 installs and runs on Python 3.14. Red (with an `extract` placeholder returning None,
+so the failures were the missing behavior, not an import error): the article test got None; the teaser stayed
+`stub` instead of `extracted`/`failed`; the fetch log showed no article request. The empty-page test passed first
+as a guard. Deviations: the feed's own excerpt is kept over the extracted one (it's the author's summary).
+`make seed-fixtures` now answers 404 for article pages rather than raising, so the fixture teaser seeds as
+`failed`. trafilatura's import-time urllib3 SOCKS warning is filtered in pytest config.

@@ -11,6 +11,7 @@ dependencies = [
     "nh3>=0.3.8",
     "pydantic-settings>=2.16.4",
     "sqlalchemy>=2.1.10",
+    "trafilatura>=2.4.0",
     "uvicorn[standard]>=0.56.0",
 ]
 
@@ -39,3 +40,5 @@ typeCheckingMode = "standard"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
+# trafilatura imports urllib3's SOCKS support; we never fetch through trafilatura, so PySocks isn't needed.
+filterwarnings = ["ignore:SOCKS support:urllib3.exceptions.DependencyWarning"]

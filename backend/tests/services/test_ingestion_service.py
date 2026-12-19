@@ -21,12 +21,27 @@ FEEDS = Path(__file__).parent.parent / "fixtures" / "feeds"
 MURAT = (FEEDS / "murat_atom.xml").read_bytes()
 HAMEL = (FEEDS / "hamel_style_rss.xml").read_bytes()
 HAMEL_DESC = (FEEDS / "hamel_description_rss.xml").read_bytes()
+JUDGES_PAGE = (FEEDS.parent / "pages" / "hamel_judges.html").read_bytes()
+FEED_URL = "https://hamel.example.com/index.xml"
+JUDGES_URL = "https://hamel.example.com/blog/posts/judges/"
 
 Handler = Callable[[httpx.Request], httpx.Response]
 
 
 def serve(body: bytes, headers: dict[str, str] | None = None) -> Handler:
     return lambda _: httpx.Response(200, content=body, headers=headers or {})
+
+
+def route(pages: dict[str, bytes], seen: list[str] | None = None) -> Handler:
+    """Serves each URL's body, 404 for any other URL; records requested URLs in `seen`."""
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if seen is not None:
+            seen.append(str(request.url))
+        body = pages.get(str(request.url))
+        return httpx.Response(200, content=body) if body is not None else httpx.Response(404)
+
+    return handle
 
 
 def service(session: Session, handler: Handler) -> IngestionService:
@@ -117,6 +132,44 @@ def test_site_url_stubs_are_not_reprocessed_on_every_refresh(
     result = svc.refresh(feed)
 
     assert (result.new, result.updated) == (0, 0)
+
+
+def test_teaser_with_an_article_url_is_extracted_from_the_page(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    feed = make_feed(feed_url=FEED_URL)
+    service(session, route({FEED_URL: HAMEL_DESC, JUDGES_URL: JUDGES_PAGE})).refresh(feed)
+
+    doc = session.scalars(select(Document).where(Document.url == JUDGES_URL)).one()
+    assert doc.content_status is ContentStatus.EXTRACTED
+    assert doc.content_text is not None and "held-out set" in doc.content_text
+    assert "About Hamel" not in doc.content_text
+    assert doc.excerpt == "A short teaser for a post that lives on the site."
+
+
+def test_article_page_that_fails_leaves_the_document_failed_and_the_refresh_ok(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    feed = make_feed(feed_url=FEED_URL)
+    result = service(session, route({FEED_URL: HAMEL_DESC})).refresh(feed)
+
+    assert result.status is RefreshStatus.OK
+    doc = session.scalars(select(Document).where(Document.url == JUDGES_URL)).one()
+    assert doc.content_status is ContentStatus.FAILED
+    assert doc.excerpt == "A short teaser for a post that lives on the site."
+    assert doc.content_html is None
+
+
+def test_site_url_stubs_are_never_fetched_and_extracted_pages_not_fetched_again(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    feed = make_feed(feed_url=FEED_URL)
+    seen: list[str] = []
+    svc = service(session, route({FEED_URL: HAMEL_DESC, JUDGES_URL: JUDGES_PAGE}, seen))
+    svc.refresh(feed)
+    svc.refresh(feed)
+
+    assert seen == [FEED_URL, JUDGES_URL, FEED_URL]
 
 
 def test_entry_with_newer_updated_date_is_updated_in_place(

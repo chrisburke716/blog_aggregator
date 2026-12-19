@@ -1,6 +1,6 @@
 import logging
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import timedelta
 from enum import StrEnum
 
@@ -8,8 +8,9 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from blog_aggregator.clients.feed import FeedClient, FeedFetchError
 from blog_aggregator.ingestion.adapters.generic import parse
-from blog_aggregator.ingestion.content import process
-from blog_aggregator.ingestion.dedupe import dedupe_key
+from blog_aggregator.ingestion.content import ProcessedContent, process
+from blog_aggregator.ingestion.dedupe import dedupe_key, normalize_url
+from blog_aggregator.ingestion.extract import extract
 from blog_aggregator.ingestion.types import EntryData, FeedParseError
 from blog_aggregator.models import ContentStatus, Document, DocumentSource, Feed, FeedStatus
 from blog_aggregator.models.base import utcnow
@@ -125,24 +126,42 @@ class IngestionService:
             existing = self._documents.get_by_dedupe_key(feed.id, key)
             if existing is None:
                 document = Document(feed_id=feed.id, source=DocumentSource.FEED, dedupe_key=key)
-                _fill(document, entry)
+                _fill(document, entry, self._content(entry, feed.site_url))
                 self._documents.add(document)
                 new += 1
+                continue
             # Rewrite on a changed `updated` date (RSS entries without one stay as first seen), or
             # when a stored stub would now get content.
-            elif (
-                entry.source_updated_at and entry.source_updated_at != existing.source_updated_at
-            ) or (
-                existing.content_status is ContentStatus.STUB
-                and process(entry).status is not ContentStatus.STUB
-            ):
-                _fill(existing, entry)
-                updated += 1
+            edited = bool(entry.source_updated_at) and (
+                entry.source_updated_at != existing.source_updated_at
+            )
+            if edited or existing.content_status is ContentStatus.STUB:
+                content = self._content(entry, feed.site_url)
+                if edited or content.status is not ContentStatus.STUB:
+                    _fill(existing, entry, content)
+                    updated += 1
         return RefreshResult(feed, RefreshStatus.OK, new=new, updated=updated)
 
+    def _content(self, entry: EntryData, site_url: str | None) -> ProcessedContent:
+        """Feed content, else the article extracted from its page when the entry has a real URL."""
+        content = process(entry)
+        if content.status is not ContentStatus.STUB or (
+            site_url and normalize_url(entry.url) == normalize_url(site_url)
+        ):
+            return content
+        # shortcut: one try per article, no retry of `failed`; add one if transient errors show up.
+        try:
+            page = self._client.fetch(entry.url).content
+        except FeedFetchError as exc:
+            log.warning("article %s: %s", entry.url, exc)
+            page = None
+        extracted = extract(page, entry.url) if page else None
+        if extracted is None:
+            return replace(content, status=ContentStatus.FAILED)
+        return replace(extracted, excerpt=content.excerpt or extracted.excerpt)
 
-def _fill(document: Document, entry: EntryData) -> None:
-    content = process(entry)
+
+def _fill(document: Document, entry: EntryData, content: ProcessedContent) -> None:
     document.guid = entry.guid
     document.url = entry.url
     document.title = entry.title
