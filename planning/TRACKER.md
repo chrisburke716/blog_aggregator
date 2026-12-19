@@ -72,6 +72,7 @@ M2 is done (2026-12-17): write M4+ tickets after revisiting Q-01/Q-07 with the r
 | Q-10 | Web search: what sources? Cost controls given lower precision? | M10 | Defer |
 | Q-11 | LLM feed features: feed profiles (topics, quality) and suggested feeds (a `candidate` feed I keep saving articles from) | Post-M5, M7 | Keep room, build later. Suggested feed = a query over candidate feeds. Declining one is not a blocklist and must be revisitable; status and threshold decided in M7 |
 | Q-12 | ~~"jev filter?"~~ **Resolved:** use a cheap classifier tier (Jev or a similar model from another provider) as a pre-filter before full LLM scoring | M5 cost planning | Two tiers: cheap classifier triages everything (especially web/link suggestions), full LLM only for survivors. Benchmark against the full LLM on my feedback data (M9). |
+| Q-13 | How far back should backfill go? Today it takes a feed's whole history (one feed goes back to 2007); my interest is mostly AI developments, so ~2-3 years may be enough. A cutoff saves fetch time, storage and LLM scoring cost, but older classics would only arrive via search or links | M5 cost planning, D-10 | Undecided. Lean: a cutoff date (e.g. 3 years), decided before LLM scoring makes old articles costly |
 
 ## Open questions — technical
 
