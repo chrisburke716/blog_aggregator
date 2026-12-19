@@ -167,3 +167,9 @@ isn't cut off (one extra request at the end). The synthetic Blogger archive is a
 **Step 6** architecture.md: ingestion flow and its bullets (content rule, extraction, adapter detection, backfill
 endpoint), module map, and the `adapter`/`backfill_state` columns. Decision log rows and D-04/D-10 were updated at
 the plan gate. No new settings, so `.env.example` is unchanged.
+**Step 7** Live, temp DB, 2026-12-18. Adding `https://hamel.dev/` found `/index.xml`, adapter `generic`: 13 `full`,
+7 `stub` (the site-URL items), 0.6s. Adding `https://muratbuffalo.blogspot.com/` found `/feeds/posts/default`,
+adapter `blogger`, 25 `full`. Backfill: 828 new, 853 in total (= the feed's `totalResults`), cursor 854, done,
+3.6s for 7 requests. A second backfill fetched nothing. Extraction on real pages: hamel's field guide (6159 words)
+and a murat post (1669 words), text starting at the article, not the nav. trafilatura's urllib3 SOCKS warning
+prints once at process start (harmless; filtered only in pytest).
