@@ -91,15 +91,20 @@ Steps:
    - (b) Background job + progress polling endpoint now.
    **Recommend: (a).** Single user, imports are rare, T-019 brings the thread pool; (b) adds a job table or
    in-memory job state for a one-off action.
+   *Settled 2026-12-18: (a).* In the request, `# shortcut:` to T-019; the dialog warns it may take a while.
 2. **Feeds I removed that are in the file.** Adding by hand re-follows a removed feed (T-012). An old export from
    another reader may still list feeds removed here on purpose.
    - (a) Re-follow them, like adding by hand (reported as `added`).
    - (b) Skip them, reported as `previously_removed`; re-add by hand if wanted.
    **Recommend: (a).** Importing is an explicit "follow these"; one rule for both add paths, and removing again is
    one click.
+   *Settled 2026-12-18: (a).* Import re-follows removed feeds, reported as `added`.
 3. **UI in this ticket?**
    - (a) Yes: the "Import OPML" button and results dialog (step 4).
    - (b) API only; UI later.
    **Recommend: (a).** It's a user feature and the file picker is small next to T-013's dialog.
+   *Settled 2026-12-18: (a).* Button and results dialog are in this ticket.
 
 No architecture exceptions needed. `blocked_by` T-012 is done.
+
+*Go-ahead 2026-12-18*
