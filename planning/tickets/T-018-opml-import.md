@@ -124,3 +124,8 @@ No architecture exceptions needed. `blocked_by` T-012 is done.
   plan: a body over the size cap shows "The file is over 1 MB" (FastAPI's list-shaped 422), and the results stay
   shown while the dialog fades out, with a reopened dialog starting fresh. The mutation lives in the button, not
   the dialog, per the frontend skill. Green; `make check` green.
+- **Step 5** Verification: `make check` green. Against a running API on a temp DB, importing
+  `tests/fixtures/opml/reader_export.opml` (real murat and hamel feeds, a duplicate, one dead URL) took 1.9 s:
+  murat and hamel `added` with titles, the duplicate collapsed, example.com `failed` with "HTTP 404". A second
+  import reported both feeds `already_following`; `<x/>` gave 422 "Not an OPML file". The browser check is part of
+  Manual QA.
