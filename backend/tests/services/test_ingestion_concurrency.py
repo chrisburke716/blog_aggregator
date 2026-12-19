@@ -1,0 +1,99 @@
+import threading
+from collections.abc import Callable
+from contextlib import suppress
+from pathlib import Path
+
+import httpx2 as httpx
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session, sessionmaker
+
+from blog_aggregator.clients.feed import FeedClient
+from blog_aggregator.models import Document, Feed
+from blog_aggregator.services.ingestion import IngestionService, RefreshStatus
+
+FEEDS = Path(__file__).parent.parent / "fixtures" / "feeds"
+MURAT = (FEEDS / "murat_atom.xml").read_bytes()
+HAMEL_DESC = (FEEDS / "hamel_description_rss.xml").read_bytes()
+HAMEL_FEED = "https://hamel.example.com/index.xml"
+JUDGES_URL = "https://hamel.example.com/blog/posts/judges/"
+MURAT_FEED = "https://murat.example.com/feeds/posts/default"
+WAIT = 10
+
+
+def docs_of(session: Session, feed: Feed) -> int:
+    stmt = select(func.count()).select_from(Document).where(Document.feed_id == feed.id)
+    return session.scalar(stmt) or 0
+
+
+def test_a_slow_feed_does_not_hold_up_another_feeds_refresh(
+    session: Session, session_factory: sessionmaker[Session], make_feed: Callable[..., Feed]
+) -> None:
+    slow = make_feed(feed_url=HAMEL_FEED)
+    fast = make_feed(feed_url=MURAT_FEED)
+    session.commit()
+    stuck, release = threading.Event(), threading.Event()
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        if url == JUDGES_URL:  # an article page, fetched after the slow feed stored entries
+            stuck.set()
+            release.wait(WAIT)
+            return httpx.Response(404)
+        body = {HAMEL_FEED: HAMEL_DESC, MURAT_FEED: MURAT}.get(url)
+        return httpx.Response(200, content=body) if body else httpx.Response(404)
+
+    client = FeedClient(httpx.Client(transport=httpx.MockTransport(handle)))
+
+    def refresh(feed_id: int, results: list[RefreshStatus]) -> None:
+        with session_factory() as own:
+            results.append(IngestionService(own, client).refresh_by_id(feed_id).status)
+
+    slow_result: list[RefreshStatus] = []
+    fast_result: list[RefreshStatus] = []
+    slow_thread = threading.Thread(target=refresh, args=(slow.id, slow_result))
+    slow_thread.start()
+    try:
+        assert stuck.wait(WAIT)
+        fast_thread = threading.Thread(target=refresh, args=(fast.id, fast_result))
+        fast_thread.start()
+        fast_thread.join(WAIT)
+        assert fast_result == [RefreshStatus.OK]
+    finally:
+        release.set()
+        slow_thread.join(WAIT)
+
+    assert slow_result == [RefreshStatus.OK]
+    assert docs_of(session, fast) == 3
+    assert docs_of(session, slow) == 5
+
+
+def test_parallel_refreshes_of_one_feed_store_each_document_once(
+    session: Session, session_factory: sessionmaker[Session], make_feed: Callable[..., Feed]
+) -> None:
+    feed = make_feed(feed_url=MURAT_FEED)
+    session.commit()
+    both_fetching = threading.Barrier(2, timeout=1)
+
+    def handle(_: httpx.Request) -> httpx.Response:
+        with suppress(threading.BrokenBarrierError):
+            both_fetching.wait()  # overlaps the two refreshes when nothing serializes them
+        return httpx.Response(200, content=MURAT)
+
+    client = FeedClient(httpx.Client(transport=httpx.MockTransport(handle)))
+    errors: list[BaseException] = []
+
+    def refresh() -> None:
+        try:
+            with session_factory() as own:
+                IngestionService(own, client).refresh_by_id(feed.id)
+        except BaseException as exc:
+            errors.append(exc)
+
+    threads = [threading.Thread(target=refresh) for _ in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(WAIT)
+
+    assert errors == []
+    assert docs_of(session, feed) == 3

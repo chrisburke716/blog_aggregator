@@ -20,7 +20,6 @@ class DocumentRepo:
 
     def add(self, document: Document) -> Document:
         self._session.add(document)
-        self._session.flush()
         return document
 
     def get(self, document_id: int) -> Document | None:

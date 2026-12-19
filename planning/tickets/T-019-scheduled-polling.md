@@ -114,3 +114,11 @@ writes pending, and writes only at commit; the global lock becomes a per-feed lo
 No other architecture exceptions: layers, sync code, services owning commits and real-SQLite tests all hold.
 
 *Go-ahead 2026-12-18*
+
+## Build log
+
+**Step 1** (writes only at commit, per-feed lock). Red: `test_a_slow_feed_does_not_hold_up_another_feeds_refresh`
+failed (the fast feed's refresh never finished while the slow one sat in an article fetch: global lock). The
+repeated-entry and same-feed-in-parallel tests passed before the change, as intended: they guard the behavior
+the change could break. `DocumentRepo.add` no longer flushes (an explicit flush would take the write lock
+despite `no_autoflush`); nothing used the id before commit. Added a `session_factory` fixture to `conftest.py`.

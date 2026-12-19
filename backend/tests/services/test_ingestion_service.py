@@ -86,6 +86,20 @@ def test_second_refresh_creates_no_duplicates(
     assert doc_count(session) == 3
 
 
+def test_an_entry_repeated_within_one_feed_is_stored_once(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    item = (
+        b"<item><title>Post</title><link>https://dup.example.com/post</link>"
+        b"<guid>post-1</guid><description>Body</description></item>"
+    )
+    rss = b'<rss version="2.0"><channel><title>Dup</title>' + item * 2 + b"</channel></rss>"
+    result = service(session, serve(rss)).refresh(make_feed())
+
+    assert (result.status, result.new) == (RefreshStatus.OK, 1)
+    assert doc_count(session) == 1
+
+
 def test_link_out_stubs_sharing_the_site_url_are_kept_apart_and_not_duplicated(
     session: Session, make_feed: Callable[..., Feed]
 ) -> None:

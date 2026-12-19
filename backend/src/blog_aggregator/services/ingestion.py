@@ -1,5 +1,6 @@
 import logging
 import threading
+from collections import defaultdict
 from dataclasses import dataclass, replace
 from datetime import timedelta
 from enum import StrEnum
@@ -24,8 +25,8 @@ log = logging.getLogger(__name__)
 # shortcut: fixed staleness for the startup refresh, replace with the M3 scheduler interval.
 STALE_AFTER = timedelta(minutes=60)
 
-# Startup and manual refreshes of the same feed would race on the (feed_id, dedupe_key) insert.
-_refresh_lock = threading.Lock()
+# Two refreshes of one feed would race on the (feed_id, dedupe_key) insert.
+_feed_locks: defaultdict[int, threading.Lock] = defaultdict(threading.Lock)
 
 
 class FeedNotFoundError(Exception):
@@ -94,7 +95,7 @@ class IngestionService:
         if feed.adapter != blogger.NAME:
             raise BackfillUnsupportedError(feed_id)
         new = updated = 0
-        with _refresh_lock:
+        with _feed_locks[feed.id], self._session.no_autoflush:
             self._session.refresh(feed)
             while not feed.backfill_state.get("done"):
                 start = feed.backfill_state.get("next_start", 1)
@@ -143,7 +144,9 @@ class IngestionService:
         return results
 
     def refresh(self, feed: Feed) -> RefreshResult:
-        with _refresh_lock:
+        # No autoflush: SQLite allows one writer, so a refresh writes only at commit, never while
+        # it waits on the network (article pages, up to 30s each) holding the write lock.
+        with _feed_locks[feed.id], self._session.no_autoflush:
             # Another session may have refreshed it meanwhile (new etag): reload first.
             self._session.refresh(feed)
             try:
@@ -182,9 +185,10 @@ class IngestionService:
         """Upserts entries by dedupe key; returns (new, updated)."""
         new = updated = 0
         site_links: dict[str, str] | None = None
+        added: dict[str, Document] = {}  # unflushed, so the lookup below can't see them
         for entry in entries:
             key = dedupe_key(feed.id, feed.site_url, entry)
-            existing = self._documents.get_by_dedupe_key(feed.id, key)
+            existing = added.get(key) or self._documents.get_by_dedupe_key(feed.id, key)
             # Rewrite on a changed `updated` date (RSS entries without one stay as first seen), or
             # when a stored stub would now get content.
             edited = (
@@ -213,6 +217,7 @@ class IngestionService:
                 document = Document(feed_id=feed.id, source=DocumentSource.FEED, dedupe_key=key)
                 _fill(document, entry, self._content(entry, feed.site_url))
                 self._documents.add(document)
+                added[key] = document
                 new += 1
                 continue
             if edited or stub:
