@@ -20,8 +20,7 @@ class DocumentRepo:
 
     def add(self, document: Document) -> Document:
         self._session.add(document)
-        self._session.flush()
-        return document
+        return document  # no flush: it would take SQLite's write lock mid-refresh (see Concurrency)
 
     def get(self, document_id: int) -> Document | None:
         return self._session.get(Document, document_id)

@@ -2,6 +2,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # backend/ directory; the repo root is its parent.
@@ -19,7 +20,8 @@ class Settings(BaseSettings):
     database_url: str = f"sqlite:///{REPO_ROOT / 'data' / 'app.db'}"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     log_dir: Path = REPO_ROOT / "data" / "logs"
-    refresh_on_startup: bool = True
+    poll_feeds: bool = True
+    poll_interval_minutes: int = Field(default=60, gt=0)
 
 
 @lru_cache

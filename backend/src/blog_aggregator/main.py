@@ -1,6 +1,7 @@
 import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import timedelta
 
 from fastapi import FastAPI
 
@@ -9,7 +10,7 @@ from blog_aggregator.clients.feed import FeedClient, default_http_client
 from blog_aggregator.config import Settings, get_settings
 from blog_aggregator.db import create_db_engine, create_session_factory
 from blog_aggregator.logging_setup import configure_logging
-from blog_aggregator.services.ingestion import refresh_stale_feeds
+from blog_aggregator.services.ingestion import poll_feeds
 
 
 def create_app(settings: Settings | None = None, feed_client: FeedClient | None = None) -> FastAPI:
@@ -22,19 +23,28 @@ def create_app(settings: Settings | None = None, feed_client: FeedClient | None 
         app.state.engine = engine
         app.state.session_factory = create_session_factory(engine)
         app.state.feed_client = feed_client or FeedClient(default_http_client())
-        if settings.refresh_on_startup:
-            # A thread, so the API serves at once; daemon, so a slow feed doesn't block shutdown.
-            app.state.startup_refresh = threading.Thread(
-                target=refresh_stale_feeds,
-                args=(app.state.session_factory, app.state.feed_client),
-                name="startup-refresh",
+        stop = threading.Event()
+        poller = None
+        if settings.poll_feeds:
+            # Daemon, so a slow feed doesn't block shutdown.
+            poller = app.state.poller = threading.Thread(
+                target=poll_feeds,
+                args=(
+                    app.state.session_factory,
+                    app.state.feed_client,
+                    timedelta(minutes=settings.poll_interval_minutes),
+                    stop,
+                ),
+                name="feed-poller",
                 daemon=True,
             )
-            app.state.startup_refresh.start()
+            poller.start()
         yield
-        startup = getattr(app.state, "startup_refresh", None)
-        # Closing under a running startup refresh fails every remaining feed; exit reclaims it.
-        if startup is None or not startup.is_alive():
+        stop.set()
+        if poller is not None:
+            poller.join(timeout=1)
+        # Closing under a running poll fails every remaining feed; exit reclaims it.
+        if poller is None or not poller.is_alive():
             app.state.feed_client.close()
         engine.dispose()
 

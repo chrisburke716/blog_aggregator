@@ -12,7 +12,7 @@ QA_DIR="${TMPDIR:-/tmp}/blog-agg-qa"
 API_PORT=8100
 FE_PORT=5273
 export BLOG_AGG_DATABASE_URL="sqlite:///$QA_DIR/app.db"
-export BLOG_AGG_REFRESH_ON_STARTUP=false  # never fetch real feeds from a QA stack
+export BLOG_AGG_POLL_FEEDS=false  # never fetch real feeds from a QA stack
 export BLOG_AGG_LOG_DIR="$QA_DIR/logs"
 
 wait_for() { # url, name

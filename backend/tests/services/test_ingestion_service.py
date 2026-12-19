@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from blog_aggregator.clients.feed import FeedClient
 from blog_aggregator.models import ContentStatus, Document, DocumentSource, Feed, FeedStatus
+from blog_aggregator.services import ingestion
 from blog_aggregator.services.ingestion import (
     BackfillFailedError,
     BackfillUnsupportedError,
@@ -84,6 +85,20 @@ def test_second_refresh_creates_no_duplicates(
 
     assert (result.new, result.updated) == (0, 0)
     assert doc_count(session) == 3
+
+
+def test_an_entry_repeated_within_one_feed_is_stored_once(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    item = (
+        b"<item><title>Post</title><link>https://dup.example.com/post</link>"
+        b"<guid>post-1</guid><description>Body</description></item>"
+    )
+    rss = b'<rss version="2.0"><channel><title>Dup</title>' + item * 2 + b"</channel></rss>"
+    result = service(session, serve(rss)).refresh(make_feed())
+
+    assert (result.status, result.new) == (RefreshStatus.OK, 1)
+    assert doc_count(session) == 1
 
 
 def test_link_out_stubs_sharing_the_site_url_are_kept_apart_and_not_duplicated(
@@ -358,6 +373,7 @@ def test_refresh_stale_skips_fresh_feeds_and_continues_past_failures(
         return httpx.Response(200, content=MURAT)
 
     service(session, handler).refresh_stale(max_age=timedelta(minutes=60))
+    session.expire_all()  # refreshed in the pool's own sessions
 
     assert broken.last_fetch_status == "error"
     assert good.last_fetch_status == "ok"
@@ -421,24 +437,41 @@ def test_refresh_all_refreshes_active_feeds_only_and_reports_each(
 def test_refresh_all_reports_an_unexpected_failure_and_continues(
     session: Session, make_feed: Callable[..., Feed], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    first = make_feed()
+    first = make_feed(title="First")
     second = make_feed()
     session.commit()
-    svc = service(session, serve(MURAT))
-    real_refresh = svc.refresh
+    real_refresh = IngestionService._refresh
 
-    def refresh(feed: Feed) -> RefreshResult:
+    def _refresh(self: IngestionService, feed: Feed) -> RefreshResult:
         if feed.id == first.id:
             raise RuntimeError("boom")
-        return real_refresh(feed)
+        return real_refresh(self, feed)
 
-    monkeypatch.setattr(svc, "refresh", refresh)
-    results = svc.refresh_all()
+    monkeypatch.setattr(IngestionService, "_refresh", _refresh)
+    results = service(session, serve(MURAT)).refresh_all()
 
-    assert [(r.feed_id, r.status) for r in results] == [
-        (first.id, RefreshStatus.ERROR),
-        (second.id, RefreshStatus.OK),
+    assert [(r.feed_id, r.status, r.error, r.feed.title) for r in results] == [
+        (first.id, RefreshStatus.ERROR, "unexpected error", "First"),
+        (second.id, RefreshStatus.OK, None, "Metadata"),
     ]
+
+
+def test_an_unexpected_failure_is_recorded_so_the_feed_waits_for_the_next_interval(
+    session: Session, make_feed: Callable[..., Feed], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    feed = make_feed()
+    session.commit()
+
+    def explode(_: bytes) -> object:
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(ingestion, "parse", explode)
+    result = service(session, serve(MURAT)).refresh(feed)
+
+    assert result.status is RefreshStatus.ERROR
+    assert (feed.last_fetch_status, feed.last_fetch_error) == ("error", "unexpected error")
+    assert feed.last_fetched_at is not None
+    assert doc_count(session) == 0
 
 
 def test_refresh_all_with_no_active_feeds_returns_nothing(session: Session) -> None:

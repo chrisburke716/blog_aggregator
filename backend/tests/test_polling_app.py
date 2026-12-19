@@ -1,5 +1,6 @@
 from collections.abc import Callable
 from pathlib import Path
+from time import sleep
 
 import httpx2 as httpx
 from fastapi.testclient import TestClient
@@ -21,25 +22,27 @@ def counting_client(calls: list[str]) -> FeedClient:
     return FeedClient(httpx.Client(transport=httpx.MockTransport(handle)))
 
 
-def test_startup_refreshes_stale_feeds_when_enabled(
+def test_polling_refreshes_stale_feeds_at_startup(
     settings: Settings, session: Session, make_feed: Callable[..., Feed]
 ) -> None:
     feed = make_feed()
     session.commit()
     calls: list[str] = []
-    app = create_app(
-        settings.model_copy(update={"refresh_on_startup": True}), counting_client(calls)
-    )
+    app = create_app(settings.model_copy(update={"poll_feeds": True}), counting_client(calls))
 
     with TestClient(app):
-        app.state.startup_refresh.join(timeout=5)
+        session.refresh(feed)
+        for _ in range(50):
+            if feed.last_fetch_status:
+                break
+            sleep(0.1)
+            session.refresh(feed)
 
-    assert calls == [feed.feed_url]
-    session.refresh(feed)
+    assert calls[0] == feed.feed_url
     assert feed.last_fetch_status == "ok"
 
 
-def test_startup_makes_no_fetch_when_disabled(
+def test_no_fetch_when_polling_is_off(
     settings: Settings, session: Session, make_feed: Callable[..., Feed]
 ) -> None:
     make_feed()

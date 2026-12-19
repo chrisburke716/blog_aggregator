@@ -1,15 +1,19 @@
+import threading
 from collections.abc import Callable
+from contextlib import suppress
 from pathlib import Path
 
 import httpx2 as httpx
 import pytest
 from sqlalchemy import Engine, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from blog_aggregator.clients.feed import FeedClient
 from blog_aggregator.ingestion.opml import OpmlParseError
 from blog_aggregator.models import Document, Feed, FeedStatus
 from blog_aggregator.repos.document import DocumentRepo
+from blog_aggregator.repos.feed import FeedRepo
 from blog_aggregator.services.document import DocumentService
 from blog_aggregator.services.feed import (
     AddOutcome,
@@ -266,8 +270,10 @@ def test_import_reports_each_feed_in_file_order(
         (DOWN_URL, ImportStatus.FAILED),
     ]
     assert all(type(r.status) is ImportStatus for r in rows)
-    assert rows[1].feed is followed
-    assert rows[2].feed is removed and removed.status is FeedStatus.ACTIVE
+    session.expire_all()  # imported in the pool's own sessions
+    assert rows[1].feed is not None and rows[1].feed.id == followed.id
+    assert rows[2].feed is not None and rows[2].feed.id == removed.id
+    assert removed.status is FeedStatus.ACTIVE
     assert rows[3].feed is None
     assert rows[3].error is not None and "HTTP 404" in rows[3].error
     assert rows[0].error is None
@@ -330,3 +336,52 @@ def test_import_unexpected_error_is_a_failed_row_and_the_rest_continue(
         (ImportStatus.FAILED, "unexpected error"),
         (ImportStatus.ADDED, None),
     ]
+
+
+def test_import_adds_feeds_in_parallel(session: Session) -> None:
+    both_fetching = threading.Barrier(2, timeout=2)  # breaks, failing the adds, if sequential
+    fetched: set[str] = set()
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        if url not in fetched:  # only the first fetch of each; the refresh fetches again
+            fetched.add(url)
+            both_fetching.wait()
+        return httpx.Response(200, content=MURAT)
+
+    parallel = FeedClient(httpx.Client(transport=httpx.MockTransport(handle)))
+    rows = FeedService(session, parallel).import_opml(opml(OTHER_URL, FEED_URL))
+
+    assert [r.status for r in rows] == [ImportStatus.ADDED, ImportStatus.ADDED]
+
+
+def test_import_of_a_homepage_and_its_feed_url_adds_one_feed(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    both_inserting = threading.Barrier(2, timeout=2)
+    real_add = FeedRepo.add
+
+    def add(self: FeedRepo, feed: Feed) -> Feed:
+        with suppress(threading.BrokenBarrierError):
+            both_inserting.wait()  # both have looked the URL up and found nothing
+        return real_add(self, feed)
+
+    monkeypatch.setattr(FeedRepo, "add", add)
+    rows = service(session, {HOME: HOMEPAGE, FEED_URL: MURAT}).import_opml(opml(HOME, FEED_URL))
+
+    assert sorted(r.status for r in rows) == [ImportStatus.ADDED, ImportStatus.ALREADY_FOLLOWING]
+    assert rows[0].feed is not None and rows[1].feed is not None
+    assert rows[0].feed.id == rows[1].feed.id
+    assert counts(session)[0] == 1
+
+
+def test_an_insert_error_that_is_not_a_parallel_add_is_raised(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def add(self: FeedRepo, feed: Feed) -> Feed:
+        raise IntegrityError("INSERT", {}, Exception("CHECK constraint failed"))
+
+    monkeypatch.setattr(FeedRepo, "add", add)
+
+    with pytest.raises(IntegrityError):
+        service(session, {FEED_URL: MURAT}).add(FEED_URL)

@@ -18,7 +18,7 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | M0 | Planning: tech stack, architecture, tracking | done | Stack (T-002), architecture (T-004), testing approach ([docs/testing.md](../docs/testing.md)) |
 | M1 | Project setup: scaffolding, tooling, Claude context | done | Backend (T-005) and frontend (T-006) scaffolds, Claude context (T-007), CI (T-014) and the `/qa` skill (T-015) |
 | M2 | POC: pull articles from 1 RSS feed and display | done | DB (T-008), ingestion (T-009), read API (T-010), article list + page with Refresh (T-011). Q-01/Q-07 to revisit now that the POC runs |
-| M3 | Add feeds manually | in-progress | Feeds API (T-012): add by feed or homepage URL, list, soft remove. Feeds view UI (T-013): sidebar, per-feed pages, add and remove. Second feed (T-017): hamel full posts and stub extraction, Blogger backfill endpoint. OPML import (T-018): sidebar button, per-feed results. Left: T-019, T-020 |
+| M3 | Add feeds manually | in-progress | Feeds API (T-012): add by feed or homepage URL, list, soft remove. Feeds view UI (T-013): sidebar, per-feed pages, add and remove. Second feed (T-017): hamel full posts and stub extraction, Blogger backfill endpoint. OPML import (T-018): sidebar button, per-feed results. Polling (T-019): background poller every 5 min, parallel refresh and import, automatic Blogger backfill. Left: T-020 |
 | M4 | Summaries ("why I'd care") | todo | First LLM feature — settles D-05/D-06 |
 | M5 | Scoring / rating | todo | Blocked on Q-04, Q-05 |
 | M6 | Suggestions (from feeds) | todo | Blocked on Q-02. Views and article states settled in [views-and-states.md](views-and-states.md) (`document_state`, Suggestions/Feeds/Library) |
@@ -49,7 +49,7 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | [T-013](tickets/T-013-fe-add-feed.md) | FE: manage feeds + filter by feed | M3 | done | — |
 | [T-017](tickets/T-017-second-feed-quirks.md) | Second feed: hamel stubs extraction + Blogger backfill | M3 | done | — |
 | [T-018](tickets/T-018-opml-import.md) | OPML import | M3 | done | — |
-| [T-019](tickets/T-019-scheduled-polling.md) | Scheduled polling + parallel refresh | M3 | todo | — |
+| [T-019](tickets/T-019-scheduled-polling.md) | Scheduled polling + parallel refresh | M3 | done | — |
 | [T-020](tickets/T-020-article-rendering.md) | Article rendering: math and `<br>` runs | M3 | todo | — |
 
 M2 is done (2026-12-17): write M4+ tickets after revisiting Q-01/Q-07 with the running POC.
@@ -67,12 +67,12 @@ M2 is done (2026-12-17): write M4+ tickets after revisiting Q-01/Q-07 with the r
 | Q-05 | Which score dimensions, on what scale? (sensationalism, sales-pitch, relevance, …) | M5 | 1–5 per dimension, stored flexibly so dims can be added. Evals on the ratings stay binary. |
 | Q-06 | Do I need "mark irrelevant"? Separate projects/topics? | M8 | Undecided — may fold into Q-04 |
 | Q-07 | ~~Page structure: landing page? Separate feed vs suggestions pages? Per-feed detail page?~~ **Resolved:** named views (Q-01), filters in the URL, search as a header box over all articles, per-feed pages | FE beyond POC | Landing on All feeds until scoring (M5), then Suggestions |
-| Q-08 | ~~When does ingestion happen? On refresh, on schedule? What if the app/laptop is off?~~ **Resolved for the POC (T-009):** as leaned | T-009 (partial), M3 | POC: manual "refresh" endpoint + refresh-on-startup. Scheduling later. |
+| Q-08 | ~~When does ingestion happen? On refresh, on schedule? What if the app/laptop is off?~~ **Resolved for the POC (T-009):** as leaned | T-009 (partial), M3 | POC: manual "refresh" endpoint + refresh-on-startup. Scheduling done in T-019 (poller, hourly by default). |
 | Q-09 | Mobile access: export/sync library to an existing tool (Readwise, Instapaper, OPML/RSS-out)? | Post-M8 | Defer |
 | Q-10 | Web search: what sources? Cost controls given lower precision? | M10 | Defer |
 | Q-11 | LLM feed features: feed profiles (topics, quality) and suggested feeds (a `candidate` feed I keep saving articles from) | Post-M5, M7 | Keep room, build later. Suggested feed = a query over candidate feeds. Declining one is not a blocklist and must be revisitable; status and threshold decided in M7 |
 | Q-12 | ~~"jev filter?"~~ **Resolved:** use a cheap classifier tier (Jev or a similar model from another provider) as a pre-filter before full LLM scoring | M5 cost planning | Two tiers: cheap classifier triages everything (especially web/link suggestions), full LLM only for survivors. Benchmark against the full LLM on my feedback data (M9). |
-| Q-13 | How far back should backfill go? Today it takes a feed's whole history (one feed goes back to 2007); my interest is mostly AI developments, so ~2-3 years may be enough. A cutoff saves fetch time, storage and LLM scoring cost, but older classics would only arrive via search or links | M5 cost planning, D-10 | Undecided. Lean: a cutoff date (e.g. 3 years), decided before LLM scoring makes old articles costly |
+| Q-13 | How far back should backfill go? Today it takes a feed's whole history (one feed goes back to 2007); my interest is mostly AI developments, so ~2-3 years may be enough. A cutoff saves fetch time, storage and LLM scoring cost, but older classics would only arrive via search or links | M5 cost planning, D-10 | Undecided. Lean: a cutoff date (e.g. 3 years), decided before LLM scoring makes old articles costly. Since T-019 the poller backfills every Blogger feed's full history automatically, so a cutoff would also go there. |
 
 ## Open questions — technical
 
@@ -95,6 +95,7 @@ M2 is done (2026-12-17): write M4+ tickets after revisiting Q-01/Q-07 with the r
 
 | Date | ID | Decision | Notes |
 |------|----|----------|-------|
+| 2026-12-18 | T-019 | Polling is a stdlib daemon thread (no APScheduler): every 5 min it refreshes active feeds older than `BLOG_AGG_POLL_INTERVAL_MINUTES` (env only, default 60), then continues unfinished Blogger backfills. Refresh all and OPML import run feeds in parallel on a thread pool but stay synchronous. Refreshes write only at commit, under a per-feed lock instead of one process-wide lock | [T-019](tickets/T-019-scheduled-polling.md) |
 | 2026-12-18 | T-018 | OPML import: `POST /api/feeds/import` takes the file text as JSON (no multipart), parsed with stdlib ElementTree; each `xmlUrl` goes through the add flow inside the request (slow until T-019), removed feeds are re-followed like a manual add, per-feed `added`/`already_following`/`failed` results; UI is an "Import OPML" button in the sidebar | [T-018](tickets/T-018-opml-import.md) |
 | 2026-12-18 | T-017 | A stub whose feed URL is only the site URL (hamel's talks and notes) gets its real URL from a link on the site page whose text is exactly the entry's title, then is extracted like any stub. No match: stays a stub | [T-017](tickets/T-017-second-feed-quirks.md) |
 | 2026-12-18 | T-017 | A feed item with no `content:encoded` whose description has 150+ words of text is stored as `full` (hamel.dev now puts whole posts in `<description>`); shorter descriptions stay stubs | [T-017](tickets/T-017-second-feed-quirks.md), architecture.md "Ingestion flow" |
