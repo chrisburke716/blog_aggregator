@@ -35,6 +35,14 @@ class FeedRemovedError(Exception):
     pass
 
 
+class BackfillUnsupportedError(Exception):
+    pass
+
+
+class BackfillFailedError(Exception):
+    pass
+
+
 class RefreshStatus(StrEnum):
     OK = "ok"
     NOT_MODIFIED = "not_modified"
@@ -54,6 +62,18 @@ class RefreshResult:
         return self.feed.id
 
 
+@dataclass(frozen=True)
+class BackfillResult:
+    feed: Feed
+    new: int
+    updated: int
+    done: bool
+
+    @property
+    def feed_id(self) -> int:
+        return self.feed.id
+
+
 class IngestionService:
     def __init__(self, session: Session, client: FeedClient) -> None:
         self._session = session
@@ -62,13 +82,44 @@ class IngestionService:
         self._documents = DocumentRepo(session)
 
     def refresh_by_id(self, feed_id: int) -> RefreshResult:
+        return self.refresh(self._get_not_removed(feed_id))
+
+    def backfill_by_id(self, feed_id: int) -> BackfillResult:
+        """Fetches the feed's older pages until the end, committing after each page.
+
+        Raises BackfillFailedError for a failed page; earlier pages stay stored and the next call
+        resumes at the failed page.
+        """
+        feed = self._get_not_removed(feed_id)
+        if feed.adapter != blogger.NAME:
+            raise BackfillUnsupportedError(feed_id)
+        new = updated = 0
+        with _refresh_lock:
+            self._session.refresh(feed)
+            while not feed.backfill_state.get("done"):
+                start = feed.backfill_state.get("next_start", 1)
+                try:
+                    fetched = self._client.fetch(blogger.page_url(feed.feed_url, start))
+                    assert fetched.content is not None
+                    entries = parse(fetched.content).entries
+                except (FeedFetchError, FeedParseError) as exc:
+                    raise BackfillFailedError(str(exc) or type(exc).__name__) from exc
+                page_new, page_updated = self._store(feed, entries)
+                new, updated = new + page_new, updated + page_updated
+                # Advance by what came back and stop on an empty page, in case a blog pages smaller.
+                feed.backfill_state = {"next_start": start + len(entries), "done": not entries}
+                self._session.commit()
+        log.info("feed %s backfill: %d new, %d updated", feed.id, new, updated)
+        return BackfillResult(feed, new, updated, done=True)
+
+    def _get_not_removed(self, feed_id: int) -> Feed:
         feed = self._feeds.get(feed_id)
         if feed is None:
             raise FeedNotFoundError(feed_id)
-        # Only removed is refused: refreshing a paused or candidate feed is an explicit ask.
+        # Only removed is refused: a paused or candidate feed is an explicit ask.
         if feed.status is FeedStatus.REMOVED:
             raise FeedRemovedError(feed_id)
-        return self.refresh(feed)
+        return feed
 
     def refresh_all(self) -> list[RefreshResult]:
         # shortcut: one feed after another inside the request (30s timeout each), so dead
@@ -122,8 +173,13 @@ class IngestionService:
         feed.etag, feed.last_modified = fetched.etag, fetched.last_modified
         feed.title = feed.title or data.title
         feed.site_url = feed.site_url or data.site_url
+        new, updated = self._store(feed, data.entries)
+        return RefreshResult(feed, RefreshStatus.OK, new=new, updated=updated)
+
+    def _store(self, feed: Feed, entries: list[EntryData]) -> tuple[int, int]:
+        """Upserts entries by dedupe key; returns (new, updated)."""
         new = updated = 0
-        for entry in data.entries:
+        for entry in entries:
             key = dedupe_key(feed.id, feed.site_url, entry)
             existing = self._documents.get_by_dedupe_key(feed.id, key)
             if existing is None:
@@ -142,7 +198,7 @@ class IngestionService:
                 if edited or content.status is not ContentStatus.STUB:
                     _fill(existing, entry, content)
                     updated += 1
-        return RefreshResult(feed, RefreshStatus.OK, new=new, updated=updated)
+        return new, updated
 
     def _content(self, entry: EntryData, site_url: str | None) -> ProcessedContent:
         """Feed content, else the article extracted from its page when the entry has a real URL."""

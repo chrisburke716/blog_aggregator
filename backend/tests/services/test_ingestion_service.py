@@ -10,6 +10,8 @@ from sqlalchemy.orm import Session
 from blog_aggregator.clients.feed import FeedClient
 from blog_aggregator.models import ContentStatus, Document, DocumentSource, Feed, FeedStatus
 from blog_aggregator.services.ingestion import (
+    BackfillFailedError,
+    BackfillUnsupportedError,
     FeedNotFoundError,
     FeedRemovedError,
     IngestionService,
@@ -384,3 +386,65 @@ def test_refresh_all_reports_an_unexpected_failure_and_continues(
 
 def test_refresh_all_with_no_active_feeds_returns_nothing(session: Session) -> None:
     assert service(session, serve(MURAT)).refresh_all() == []
+
+
+def test_backfill_stores_every_page_and_marks_the_feed_done(
+    session: Session, make_feed: Callable[..., Feed], blogger_archive: Callable[..., Handler]
+) -> None:
+    feed = make_feed(adapter="blogger")
+    seen: list[int] = []
+    result = service(session, blogger_archive(320, seen=seen)).backfill_by_id(feed.id)
+
+    assert (result.new, result.updated, result.done) == (320, 0, True)
+    assert doc_count(session) == 320
+    assert seen == [1, 151, 301, 321]
+    assert feed.backfill_state == {"next_start": 321, "done": True}
+
+
+def test_backfill_failure_keeps_earlier_pages_and_resumes_where_it_stopped(
+    session: Session, make_feed: Callable[..., Feed], blogger_archive: Callable[..., Handler]
+) -> None:
+    feed = make_feed(adapter="blogger")
+    with pytest.raises(BackfillFailedError, match="HTTP 503"):
+        service(session, blogger_archive(320, fail_at={151})).backfill_by_id(feed.id)
+    session.rollback()
+
+    assert doc_count(session) == 150
+    assert feed.backfill_state == {"next_start": 151, "done": False}
+    seen: list[int] = []
+    result = service(session, blogger_archive(320, seen=seen)).backfill_by_id(feed.id)
+    assert seen[0] == 151
+    assert (result.new, doc_count(session)) == (170, 320)
+
+
+def test_backfill_overlapping_the_latest_entries_adds_no_duplicates(
+    session: Session, make_feed: Callable[..., Feed], blogger_archive: Callable[..., Handler]
+) -> None:
+    feed = make_feed(adapter="blogger")
+    svc = service(session, blogger_archive(30))
+    svc.refresh(feed)
+    result = svc.backfill_by_id(feed.id)
+
+    assert (result.new, doc_count(session)) == (5, 30)
+
+
+def test_backfill_of_a_done_feed_fetches_nothing(
+    session: Session, make_feed: Callable[..., Feed], blogger_archive: Callable[..., Handler]
+) -> None:
+    feed = make_feed(adapter="blogger", backfill_state={"next_start": 321, "done": True})
+    seen: list[int] = []
+    result = service(session, blogger_archive(320, seen=seen)).backfill_by_id(feed.id)
+
+    assert (result.new, result.done, seen) == (0, True, [])
+
+
+def test_backfill_is_refused_for_unknown_removed_and_non_blogger_feeds(
+    session: Session, make_feed: Callable[..., Feed], blogger_archive: Callable[..., Handler]
+) -> None:
+    svc = service(session, blogger_archive(10))
+    with pytest.raises(FeedNotFoundError):
+        svc.backfill_by_id(9999)
+    with pytest.raises(FeedRemovedError):
+        svc.backfill_by_id(make_feed(adapter="blogger", status=FeedStatus.REMOVED).id)
+    with pytest.raises(BackfillUnsupportedError):
+        svc.backfill_by_id(make_feed().id)

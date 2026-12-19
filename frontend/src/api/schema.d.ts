@@ -99,6 +99,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/feeds/{feed_id}/backfill': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Backfill Feed
+     * @description Loads a Blogger feed's older posts page by page, inside the request (slow for big blogs).
+     */
+    post: operations['backfill_feed_api_feeds__feed_id__backfill_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/documents': {
     parameters: {
       query?: never;
@@ -137,6 +157,17 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /** BackfillResponse */
+    BackfillResponse: {
+      /** Feed Id */
+      feed_id: number;
+      /** New */
+      new: number;
+      /** Updated */
+      updated: number;
+      /** Done */
+      done: boolean;
+    };
     /**
      * ContentStatus
      * @enum {string}
@@ -497,6 +528,64 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['RefreshResponse'];
+        };
+      };
+    };
+  };
+  backfill_feed_api_feeds__feed_id__backfill_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        feed_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BackfillResponse'];
+        };
+      };
+      /** @description No such feed */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorDetail'];
+        };
+      };
+      /** @description Feed was removed, or has no backfill */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorDetail'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+      /** @description A page failed; earlier pages are kept and the next call resumes */
+      502: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorDetail'];
         };
       };
     };

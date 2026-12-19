@@ -157,3 +157,10 @@ as a guard. Deviations: the feed's own excerpt is kept over the extracted one (i
 got `("generic", "generic")`. `FeedData` now carries `generator`; a refresh sets `adapter = "blogger"` when it is
 `Blogger`. Parsing stays generic for both, so the dispatch `# shortcut:` is gone rather than replaced. Checked live:
 murat's feed returns 150 entries for `max-results=500`, so 150 is Blogger's real cap.
+**Step 5** Red: the service tests failed with `IngestionService` having no `backfill_by_id`, the API tests with 404
+(no route). Deviations from the plan: (1) the router calls `IngestionService.backfill_by_id` directly, like
+`/feeds/{id}/refresh`, instead of going through `FeedService`; (2) a page failure surfaces as the service's
+`BackfillFailedError`, so the router doesn't import `clients/`; (3) backfill moves the cursor by the number of
+entries received and stops on an empty page rather than on a short page, so a blog that pages smaller than 150
+isn't cut off (one extra request at the end). The synthetic Blogger archive is a `blogger_archive` fixture in
+`conftest.py`. Added a guard: a backfill overlapping the entries a refresh already stored adds no duplicates.

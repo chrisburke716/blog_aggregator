@@ -1,9 +1,17 @@
 from fastapi import APIRouter, HTTPException, Response, status
 
 from blog_aggregator.api.deps import FeedServiceDep, IngestionServiceDep
-from blog_aggregator.api.schemas.feed import ErrorDetail, FeedCreate, FeedResponse, RefreshResponse
+from blog_aggregator.api.schemas.feed import (
+    BackfillResponse,
+    ErrorDetail,
+    FeedCreate,
+    FeedResponse,
+    RefreshResponse,
+)
 from blog_aggregator.services.feed import FeedUnreachableError, NoFeedFoundError
 from blog_aggregator.services.ingestion import (
+    BackfillFailedError,
+    BackfillUnsupportedError,
     FeedNotFoundError,
     FeedRemovedError,
     RefreshStatus,
@@ -81,3 +89,30 @@ def refresh_feed(feed_id: int, service: IngestionServiceDep, response: Response)
     if result.status is RefreshStatus.ERROR:
         response.status_code = status.HTTP_502_BAD_GATEWAY
     return RefreshResponse.model_validate(result)
+
+
+@router.post(
+    "/feeds/{feed_id}/backfill",
+    response_model=BackfillResponse,
+    responses={
+        404: {"model": ErrorDetail, "description": "No such feed"},
+        409: {"model": ErrorDetail, "description": "Feed was removed, or has no backfill"},
+        502: {
+            "model": ErrorDetail,
+            "description": "A page failed; earlier pages are kept and the next call resumes",
+        },
+    },
+)
+def backfill_feed(feed_id: int, service: IngestionServiceDep) -> BackfillResponse:
+    """Loads a Blogger feed's older posts page by page, inside the request (slow for big blogs)."""
+    try:
+        result = service.backfill_by_id(feed_id)
+    except FeedNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Feed not found") from None
+    except FeedRemovedError:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Feed was removed") from None
+    except BackfillUnsupportedError:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Feed has no backfill") from None
+    except BackfillFailedError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from None
+    return BackfillResponse.model_validate(result)
