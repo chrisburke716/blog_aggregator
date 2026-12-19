@@ -208,3 +208,38 @@ change is the generated `schema.d.ts`.
   plan template's checklist for paginated fetches.
 - The frontend reviewer rule ("any file under `frontend/`") fires on the generated `schema.d.ts` alone. The
   multi-review skill could exclude generated files.
+
+## Manual QA
+
+The walkthrough runs on your real DB (murat + hamel). The `/qa checks` run on an isolated stack seeded with
+`make seed-fixtures`, which now includes `hamel_description_rss.xml`.
+
+### Walkthrough
+- [ ] `make migrate` (applies `53a0348f1ae1`, which clears the cached feed headers), then `make dev` + `make dev-fe`.
+      Open http://localhost:5173 and press Refresh. Every feed reports `ok` (none says "not modified"), because
+      each one was fetched in full.
+- [ ] Open Hamel's Blog in the sidebar and click a recent post (e.g. "A Field Guide to Rapidly Improving AI
+      Products"). The whole post shows on the article page, code blocks and images included, not one line of
+      summary. A talk item like "Stop Saying RAG Is Dead" still shows only its summary and a link to the site.
+- [ ] Find murat's feed id: `curl -s localhost:8000/api/feeds | jq '.[] | {id, title}'`. Then
+      `curl -s -X POST localhost:8000/api/feeds/<id>/backfill`. After a few seconds it returns
+      `{"feed_id": <id>, "new": ~828, "updated": 0}`.
+- [ ] Back in the browser, open murat's feed page and go to its last page (`?page=35` or so). The oldest posts
+      are from the blog's early years, about 850 in total. Running the backfill again returns `"new": 0` at once.
+
+### /qa checks
+- [ ] Fixture "Hamel's Blog (descriptions)": "A Field Guide to Evals" and "Why Benchmarks Mislead" open as full
+      articles, each with a code block. "Stop Saying RAG Is Dead" shows its one-line summary only.
+- [ ] Fixture teaser "Judges That Agree With Humans" (its article page can't be fetched offline) has
+      `content_status: "failed"` in `GET /api/documents/<id>`, and its page shows the excerpt "A short teaser for
+      a post that lives on the site." with no error.
+- [ ] After seeding, the murat fixture feed has `adapter` `blogger` and both hamel fixture feeds `generic` (check
+      the temp DB with `sqlite3`; the API doesn't expose `adapter`).
+- [ ] `POST /api/feeds/<hamel fixture id>/backfill` → 409 `{"detail": "Feed has no backfill"}`;
+      `/api/feeds/99999/backfill` → 404; a removed feed → 409 "Feed was removed".
+- [ ] `POST /api/feeds/<murat fixture id>/backfill` → 502 with an error `detail` (the real client can't fetch
+      `fixture://` URLs), and the feed's `backfill_state` is still empty, so nothing was half-saved.
+- [ ] `/docs` lists `POST /api/feeds/{feed_id}/backfill` with its 200 body (`feed_id`, `new`, `updated`) and its
+      404/409/502 responses.
+- [ ] Layout: on a full hamel fixture article, the code block stays inside the reading column (scrolls rather than
+      overflowing), with no console errors or warnings.
