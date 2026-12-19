@@ -166,3 +166,34 @@ Dropped:
   skill.
 - Doing async work (reading a file) before `mutate` opens a window that `isPending` doesn't cover. Put it inside
   `mutationFn`.
+
+## Manual QA
+Run `make dev` + `make dev-fe` and open http://localhost:5173. Sample file:
+`backend/tests/fixtures/opml/reader_export.opml` (murat and hamel, a duplicate murat, and a dead example.com URL).
+
+### Walkthrough
+- [ ] In the Feeds sidebar, under "Add feed", click **Import OPML**. A dialog opens with an "OPML file" picker and
+      Import disabled.
+- [ ] Choose `reader_export.opml` and click **Import**. The button says "Importing…", the text warns it can take a
+      few minutes, and Cancel and Escape don't close it.
+- [ ] When it finishes, the dialog shows a summary such as "1 added, 1 already following, 1 failed" (depending on
+      which feeds you already follow) and lists `https://example.com/feed.xml` with "Could not fetch …: HTTP 404".
+- [ ] Click **Close**. The sidebar now lists Metadata and Hamel's Blog, and their articles are in the list.
+- [ ] Import the same file again. It says "1 already following" plus the failure, or "Nothing new: 2 already
+      following" if you remove the dead line first.
+
+### /qa checks
+- [ ] Import on a fresh DB with the sample file through the API (`POST /api/feeds/import` with
+      `{"opml": "<file text>"}`; the real murat and hamel feeds need network): 200, rows in file order, murat and
+      hamel `added` with a `feed`, the duplicate gone, example.com `failed` with "HTTP 404" and `feed: null`.
+- [ ] Not OPML (`{"opml": "<html></html>"}`) → 422 `{"detail": "Not an OPML file"}`; malformed XML → 422 "Not
+      valid XML: …"; an OPML with no `xmlUrl` → 422 "No feeds in the OPML file". Nothing is added in any of them.
+- [ ] A body of 1,000,001 characters → 422 with `string_too_long`.
+- [ ] An OPML with `xmlUrl="ftp://example.com/feed"` → a `failed` row "Not an http(s) URL".
+- [ ] A removed feed in the file comes back: remove Metadata from its page, import the sample, and Metadata is
+      `added` and back in the sidebar with its old articles.
+- [ ] UI: picking a non-OPML file (any `.xml` that isn't OPML) shows "Not an OPML file" in the dialog, which stays
+      open with Import enabled.
+- [ ] UI layout: the Import OPML button matches the Add feed button's width and style; the results dialog wraps
+      long failed URLs; no console errors during an import.
+- [ ] `POST /api/feeds` still returns 201 for a new feed and 200 for one already followed (the `AddOutcome` change).
