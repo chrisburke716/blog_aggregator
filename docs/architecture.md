@@ -34,7 +34,7 @@ backend/
   pyproject.toml
   alembic/                      # migrations
   src/blog_aggregator/
-    main.py                     # app factory, router registration, startup refresh (scheduler in M3)
+    main.py                     # app factory, router registration, starts the feed poller
     config.py                   # pydantic-settings
     logging_setup.py            # stdout + rotating data/logs/app.log
     seed.py                     # python -m blog_aggregator.seed [--fixtures] (make seed)
@@ -169,7 +169,7 @@ isn't the site URL. Otherwise `sha256(feed_id, title, published_at)`. Re-ingesti
 ## Ingestion flow
 
 ```
-scheduler tick / POST /feeds/{id}/refresh / POST /feeds/refresh (all active) / app startup (if stale)
+poller tick (if stale) / POST /feeds/{id}/refresh / POST /feeds/refresh (all active)
   → IngestionService.refresh(feed)
       → FeedClient.fetch(feed_url, etag, last_modified)      # 304 → done
       → adapter.parse(response) → [EntryData]                # pure, fixture-testable
@@ -179,7 +179,7 @@ scheduler tick / POST /feeds/{id}/refresh / POST /feeds/refresh (all active) / a
               → stub with only the site URL → look its title up in the site page's links (once per refresh);
                 found → that URL, then fetch + trafilatura as above; not found → keep as `stub`
           → a stored `stub` is reprocessed the same way on every refresh
-      → update feed fetch status → commit
+      → update feed fetch status → commit (the only write: see Concurrency)
 ```
 
 - **Content:** `content:encoded` (feedparser `content`) is the post. Without it, a description of 150+ words of
@@ -196,26 +196,38 @@ scheduler tick / POST /feeds/{id}/refresh / POST /feeds/refresh (all active) / a
   `POST /api/feeds/{id}/backfill` (Blogger only, else 409) fetches `start-index`/`max-results=150` pages from
   `backfill_state.next_start` until a page adds no new documents (the end, or a server ignoring `start-index`), upserting like a refresh and committing the cursor after each
   page. It runs inside the request (murat: 6 pages); a failed page is a 502, and the next call resumes there.
-  Once `done`, it fetches nothing. Nothing starts it automatically yet (T-019).
-- **Scheduling:** APScheduler interval job (default hourly) plus a catch-up on startup when
-  `last_fetched_at` is older than the interval. While the laptop is off nothing runs. The catch-up covers it,
-  unless a feed only keeps a short window (hamel: 20 items) and we stay offline long enough to miss posts.
-  Acceptable.
-- **Now (T-009, until M3):** `POST /api/feeds/{id}/refresh` (409 for `removed` feeds, 502 when the fetch or
-  parse fails, with the error stored on the feed) and the startup catch-up: a daemon thread with its own session
-  refreshes active feeds not fetched in the last 60 min (`BLOG_AGG_REFRESH_ON_STARTUP`, off in tests and on the
-  QA stack). `POST /api/feeds/refresh` (T-011, the UI's Refresh button) refreshes every `active` feed one after
-  another and always returns 200 with one result per feed, failures included. A process-wide lock serializes refreshes and backfills.
+  Once `done`, it fetches nothing. The poller also continues every unfinished `active` Blogger feed's backfill
+  each tick (after its refreshes), so a new Blogger feed loads its archive within 5 min and a failed page is
+  retried on the next tick.
+- **Scheduling (T-019):** `poll_feeds`, a daemon thread started by the app (`BLOG_AGG_POLL_FEEDS`, off in tests
+  and on the QA stack), ticks every 5 min (`TICK`), first at startup: it refreshes `active` feeds not fetched
+  within `BLOG_AGG_POLL_INTERVAL_MINUTES` (default 60), then continues backfills. A plain thread, not APScheduler:
+  one fixed job needs no scheduler. Ticking more often than the interval keeps a feed at most interval + 5 min
+  old and catches up soon after the laptop wakes. While the laptop is off nothing runs, so a feed with a short
+  window (hamel: 20 items) can miss posts if we stay offline long enough. Acceptable. Shutdown sets a stop event.
+  `make dev` runs one worker, so one poller.
+- **Manual refresh:** `POST /api/feeds/{id}/refresh` (409 for `removed` feeds, 502 when the fetch or parse fails,
+  with the error stored on the feed). `POST /api/feeds/refresh` (the UI's Refresh button) refreshes every
+  `active` feed in parallel and returns 200 once all are done, with one result per feed, failures included.
+- **Concurrency:** refresh all, the poller's refreshes and backfills, and OPML import run one feed per worker on
+  a thread pool (`services/parallel.py::map_in_sessions`, 8 workers, one session per worker on the caller's
+  engine). SQLite allows one writer, so a refresh runs with `no_autoflush` and `DocumentRepo.add` doesn't flush:
+  nothing is written until its commit, never while it waits on the network (article pages, 30s timeout each),
+  which would hold the write lock and make other writers fail after `busy_timeout` (5s). A per-feed lock keeps
+  two refreshes or backfills of one feed from racing on the `(feed_id, dedupe_key)` insert.
 - **Adding feeds (T-012):** `FeedService.add` fetches the URL; if it isn't a feed, it tries the page's
   `<link rel="alternate">` RSS/Atom links in order (`ingestion/discovery.py`, resolved against the page's URL
   after redirects, normalized with pydantic `HttpUrl`) and takes the first that parses. It then looks the feed
   URL up again (an existing feed is returned, not duplicated), creates the feed and runs a normal refresh (so the
   URL is fetched twice). URLs match existing feeds exactly. `make seed` still adds the murat feed for dev.
 - **Importing feeds (T-018):** `FeedService.import_opml` sends every `<outline xmlUrl>` (any depth, de-duplicated,
-  file order) through `add`, one after another inside the request, each committing on its own. A feed's failure
+  file order) through `add` on the thread pool, each in its own session, rows in file order, still inside the
+  request. A feed's failure
   (not http(s), no feed found, fetch failed, or any unexpected error, rolled back) is a `failed` row and the rest
   continue; removed feeds are re-followed like a manual add. The stdlib parser (expat >= 2.4.1) refuses entity
-  bombs and external entities, so no `defusedxml`.
+  bombs and external entities, so no `defusedxml`. Two outlines resolving to one feed (a homepage and its feed
+  URL) race on the unique `feed_url`; the loser's `add` rolls back and runs again, finding the feed
+  (`already_following`).
 - **HTTP:** one `FeedClient` over `httpx2` per app (also Starlette's TestClient dependency, so one HTTP
   library), with conditional GET (ETag / Last-Modified).
 

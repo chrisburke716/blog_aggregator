@@ -137,3 +137,17 @@ it failed with `IntegrityError: UNIQUE constraint failed: feed.feed_url` (the te
 lookups are done), and `FeedService.add` now rolls back and calls itself again on that error. Ran the threaded
 tests 20 times: no flakes. `test_import_reports_each_feed_in_file_order` compares feed ids instead of object
 identity (rows now carry worker-session objects).
+
+**Step 4** (poller replaces the startup catch-up). Red: `tests/services/test_polling.py` failed at collection
+(`poll_feeds` didn't exist). Built with step 5 in one pass, since both live in `poll_feeds`. Deviation: no separate
+"stop ends the thread" test; `test_polling_runs_again_each_tick_until_stopped` covers it. `test_startup_refresh.py`
+became `test_polling_app.py`; the startup test now checks only the first fetch, because murat is a Blogger feed and
+the poller backfills it next. `poll_interval_minutes` must be > 0.
+
+**Step 5** (automatic Blogger backfill). Red: same collection failure as step 4. `IngestionService.backfill_unfinished`
+filters `list_active()` in Python (adapter and `backfill_state.done`), so `repos/feed.py` didn't change. A failed page
+is logged and retried on the next tick (`test_a_failed_backfill_page_is_retried_on_the_next_tick`).
+
+**Step 6** (docs and cleanup). `docs/architecture.md`: Scheduling, Manual refresh and Concurrency replace the "Now
+(T-009)" paragraph; backfill and import updated. `.env.example` and `.claude/skills/qa/stack.sh` use
+`BLOG_AGG_POLL_FEEDS`. All three T-019 `# shortcut:` comments are gone. `make check` green.

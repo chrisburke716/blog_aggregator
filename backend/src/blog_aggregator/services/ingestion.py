@@ -23,8 +23,9 @@ from blog_aggregator.services.parallel import map_in_sessions
 
 log = logging.getLogger(__name__)
 
-# shortcut: fixed staleness for the startup refresh, replace with the M3 scheduler interval.
-STALE_AFTER = timedelta(minutes=60)
+# Polls more often than the interval: a feed is at most interval + TICK old, and a laptop waking
+# from sleep catches up within one tick.
+TICK = timedelta(minutes=5)
 
 # Two refreshes of one feed would race on the (feed_id, dedupe_key) insert.
 _feed_locks: defaultdict[int, threading.Lock] = defaultdict(threading.Lock)
@@ -114,6 +115,24 @@ class IngestionService:
                 self._session.commit()
         log.info("feed %s backfill: %d new, %d updated", feed.id, new, updated)
         return BackfillResult(feed, new, updated)
+
+    def backfill_unfinished(self) -> None:
+        """Continues every active Blogger feed's backfill; a failed page is retried next time."""
+        ids = [
+            f.id
+            for f in self._feeds.list_active()
+            if f.adapter == blogger.NAME and not f.backfill_state.get("done")
+        ]
+        map_in_sessions(self._session, ids, self._backfill_one)
+
+    def _backfill_one(self, session: Session, feed_id: int) -> None:
+        try:
+            IngestionService(session, self._client).backfill_by_id(feed_id)
+        except BackfillFailedError as exc:
+            log.warning("feed %s backfill: %s", feed_id, exc)
+        except Exception:
+            session.rollback()
+            log.exception("backfill of feed %s failed", feed_id)
 
     def _get_not_removed(self, feed_id: int) -> Feed:
         feed = self._feeds.get(feed_id)
@@ -279,10 +298,21 @@ def _fill(document: Document, entry: EntryData, content: ProcessedContent) -> No
     document.fetched_at = utcnow()
 
 
-def refresh_stale_feeds(session_factory: sessionmaker[Session], client: FeedClient) -> None:
-    """Entry point for a background thread: refreshes stale active feeds in its own session."""
-    try:
-        with session_factory() as session:
-            IngestionService(session, client).refresh_stale(STALE_AFTER)
-    except Exception:
-        log.exception("startup refresh failed")
+def poll_feeds(
+    session_factory: sessionmaker[Session],
+    client: FeedClient,
+    interval: timedelta,
+    stop: threading.Event,
+) -> None:
+    """Background thread: each tick refreshes feeds older than `interval`, then continues
+    unfinished backfills, until `stop` is set. The first tick runs at once."""
+    while True:
+        try:
+            with session_factory() as session:
+                service = IngestionService(session, client)
+                service.refresh_stale(interval)
+                service.backfill_unfinished()
+        except Exception:
+            log.exception("feed poll failed")
+        if stop.wait(TICK.total_seconds()):
+            return

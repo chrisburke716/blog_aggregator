@@ -21,25 +21,24 @@ def counting_client(calls: list[str]) -> FeedClient:
     return FeedClient(httpx.Client(transport=httpx.MockTransport(handle)))
 
 
-def test_startup_refreshes_stale_feeds_when_enabled(
+def test_polling_refreshes_stale_feeds_at_startup(
     settings: Settings, session: Session, make_feed: Callable[..., Feed]
 ) -> None:
     feed = make_feed()
     session.commit()
     calls: list[str] = []
-    app = create_app(
-        settings.model_copy(update={"refresh_on_startup": True}), counting_client(calls)
-    )
+    app = create_app(settings.model_copy(update={"poll_feeds": True}), counting_client(calls))
 
     with TestClient(app):
-        app.state.startup_refresh.join(timeout=5)
+        pass
+    app.state.poller.join(timeout=5)  # shutdown stops it after the first tick
 
-    assert calls == [feed.feed_url]
+    assert calls[0] == feed.feed_url  # then its backfill: murat is a Blogger feed
     session.refresh(feed)
     assert feed.last_fetch_status == "ok"
 
 
-def test_startup_makes_no_fetch_when_disabled(
+def test_no_fetch_when_polling_is_off(
     settings: Settings, session: Session, make_feed: Callable[..., Feed]
 ) -> None:
     make_feed()

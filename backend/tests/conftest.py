@@ -20,7 +20,7 @@ def settings(tmp_path: Path) -> Settings:
     return Settings(
         database_url=f"sqlite:///{tmp_path / 'test.db'}",
         log_dir=tmp_path / "logs",
-        refresh_on_startup=False,
+        poll_feeds=False,
     )
 
 
