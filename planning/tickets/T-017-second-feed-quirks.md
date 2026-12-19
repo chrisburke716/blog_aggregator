@@ -215,16 +215,16 @@ The walkthrough runs on your real DB (murat + hamel). The `/qa checks` run on an
 `make seed-fixtures`, which now includes `hamel_description_rss.xml`.
 
 ### Walkthrough
-- [ ] `make migrate` (applies `53a0348f1ae1`, which clears the cached feed headers), then `make dev` + `make dev-fe`.
+- [x] `make migrate` (applies `53a0348f1ae1`, which clears the cached feed headers), then `make dev` + `make dev-fe`.
       Open http://localhost:5173 and press Refresh. Every feed reports `ok` (none says "not modified"), because
       each one was fetched in full.
 - [ ] Open Hamel's Blog in the sidebar and click a recent post (e.g. "A Field Guide to Rapidly Improving AI
       Products"). The whole post shows on the article page, code blocks and images included, not one line of
       summary. A talk item like "Stop Saying RAG Is Dead" still shows only its summary and a link to the site.
-- [ ] Find murat's feed id: `curl -s localhost:8000/api/feeds | jq '.[] | {id, title}'`. Then
+- [x] Find murat's feed id: `curl -s localhost:8000/api/feeds | jq '.[] | {id, title}'`. Then
       `curl -s -X POST localhost:8000/api/feeds/<id>/backfill`. After a few seconds it returns
       `{"feed_id": <id>, "new": ~828, "updated": 0}`.
-- [ ] Back in the browser, open murat's feed page and go to its last page (`?page=35` or so). The oldest posts
+- [x] Back in the browser, open murat's feed page and go to its last page (`?page=35` or so). The oldest posts
       are from the blog's early years, about 850 in total. Running the backfill again returns `"new": 0` at once.
 
 ### /qa checks
