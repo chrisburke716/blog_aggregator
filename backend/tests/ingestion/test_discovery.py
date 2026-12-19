@@ -47,6 +47,7 @@ def test_title_links_maps_exact_anchor_text_to_absolute_urls() -> None:
         b'<a href="https://other.example.org/b">Devin</a>'
         b'<a href="./tags/rag.html">Stop Saying RAG</a>'
         b"<a>No href</a>"
+        b'<a href="mailto:h@example.com">Email</a><a href="javascript:void(0)">Menu</a>'
     )
     assert title_links(page, "https://hamel.example.com/") == {
         "Stop Saying RAG": "https://hamel.example.com/notes/a.html",

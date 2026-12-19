@@ -239,6 +239,15 @@ change is the generated `schema.d.ts`.
   extraction counting as "updated"; `failed` never retried. All low confidence or by design, and no current feed
   hits them.
 
+**Step 8 review** (one bugs reviewer on `55d2e9c`). Fixed, each with a test that failed first:
+- An edited, already-resolved entry whose homepage then fails, or no longer lists it, would revert to the site URL
+  and lose its article. It now reuses the stored URL.
+- `title_links` accepted `mailto:`/`javascript:` links. It now keeps only http(s).
+- Added a `shortcut:` comment: the homepage is refetched on each refresh while some stub stays unmatched.
+
+Dropped: "the resolved URL may already be another entry of the same feed". Normal entries are keyed by their raw guid,
+so a lookup by URL wouldn't catch them reliably, and no feed we follow lists an article both ways.
+
 ## Lessons
 - The live check (step 7) used a fresh DB, so it couldn't see what happens to existing data. For an ingestion
   change, also refresh against a copy of `data/app.db`. The plan claimed "no data migration" without checking the

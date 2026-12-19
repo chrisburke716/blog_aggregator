@@ -547,6 +547,10 @@ def test_edited_site_url_entry_keeps_the_article_url_it_resolved(
     pages = {HOME_URL: HOME_PAGE, RAG_URL: JUDGES_PAGE}
     service(session, route({**pages, FEED_URL: atom("2026-01-01T00:00:00Z")})).refresh(feed)
     service(session, route({**pages, FEED_URL: atom("2026-02-01T00:00:00Z")})).refresh(feed)
-
     doc = session.scalars(select(Document)).one()
+    assert (doc.url, doc.content_status) == (RAG_URL, ContentStatus.EXTRACTED)
+
+    # The homepage no longer answers: the stored article URL is reused, not lost.
+    no_home = {RAG_URL: JUDGES_PAGE, FEED_URL: atom("2026-03-01T00:00:00Z")}
+    service(session, route(no_home)).refresh(feed)
     assert (doc.url, doc.content_status) == (RAG_URL, ContentStatus.EXTRACTED)

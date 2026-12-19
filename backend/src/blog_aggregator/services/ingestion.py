@@ -200,9 +200,13 @@ class IngestionService:
             ):
                 # Link-out stubs (hamel's talks) only carry the site URL; the site's listing page
                 # links the article under the same title. The key stays the feed's: no duplicate.
+                # shortcut: refetches the site page each refresh while a stub stays unmatched;
+                # remember misses if that gets costly.
                 if site_links is None:
                     site_links = self._site_links(feed.site_url)
                 url = site_links.get(" ".join((entry.title or "").split()))
+                if not url or _is_site_url(url, feed.site_url):
+                    url = existing.url if existing else None  # keep a URL resolved earlier
                 if url and not _is_site_url(url, feed.site_url):
                     entry = replace(entry, url=url)
             if existing is None:

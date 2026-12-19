@@ -1,5 +1,5 @@
 from html.parser import HTMLParser
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 
 FEED_TYPES = {"application/rss+xml", "application/atom+xml"}
 
@@ -35,7 +35,9 @@ def title_links(html: bytes, base_url: str) -> dict[str, str]:
     parser.close()
     links: dict[str, str] = {}
     for text, href in parser.anchors:
-        links.setdefault(text, urljoin(base_url, href))
+        url = urljoin(base_url, href)
+        if urlsplit(url).scheme in {"http", "https"}:
+            links.setdefault(text, url)
     return links
 
 
