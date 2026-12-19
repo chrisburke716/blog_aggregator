@@ -7,6 +7,7 @@ from enum import StrEnum
 from sqlalchemy.orm import Session, sessionmaker
 
 from blog_aggregator.clients.feed import FeedClient, FeedFetchError
+from blog_aggregator.ingestion.adapters import blogger
 from blog_aggregator.ingestion.adapters.generic import parse
 from blog_aggregator.ingestion.content import ProcessedContent, process
 from blog_aggregator.ingestion.dedupe import dedupe_key, normalize_url
@@ -115,8 +116,9 @@ class IngestionService:
         if fetched.not_modified:
             return RefreshResult(feed, RefreshStatus.NOT_MODIFIED)
         assert fetched.content is not None
-        # shortcut: always the generic adapter, dispatch on feed.adapter when blogger lands (T-017).
         data = parse(fetched.content)
+        if blogger.is_blogger(data):
+            feed.adapter = blogger.NAME
         feed.etag, feed.last_modified = fetched.etag, fetched.last_modified
         feed.title = feed.title or data.title
         feed.site_url = feed.site_url or data.site_url

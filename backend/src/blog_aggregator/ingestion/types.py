@@ -22,4 +22,5 @@ class EntryData:
 class FeedData:
     title: str | None
     site_url: str | None
+    generator: str | None = None
     entries: list[EntryData] = field(default_factory=list)

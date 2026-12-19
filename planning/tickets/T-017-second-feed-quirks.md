@@ -153,3 +153,7 @@ so the failures were the missing behavior, not an import error): the article tes
 as a guard. Deviations: the feed's own excerpt is kept over the extracted one (it's the author's summary).
 `make seed-fixtures` now answers 404 for article pages rather than raising, so the fixture teaser seeds as
 `failed`. trafilatura's import-time urllib3 SOCKS warning is filtered in pytest config.
+**Step 4** Red: `page_url` returned the feed URL unchanged; `test_refresh_detects_blogger_feeds_from_the_generator`
+got `("generic", "generic")`. `FeedData` now carries `generator`; a refresh sets `adapter = "blogger"` when it is
+`Blogger`. Parsing stays generic for both, so the dispatch `# shortcut:` is gone rather than replaced. Checked live:
+murat's feed returns 150 entries for `max-results=500`, so 150 is Blogger's real cap.

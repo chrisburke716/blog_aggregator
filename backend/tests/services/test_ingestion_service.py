@@ -172,6 +172,16 @@ def test_site_url_stubs_are_never_fetched_and_extracted_pages_not_fetched_again(
     assert seen == [FEED_URL, JUDGES_URL, FEED_URL]
 
 
+def test_refresh_detects_blogger_feeds_from_the_generator(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    murat, hamel = make_feed(), make_feed()
+    service(session, serve(MURAT)).refresh(murat)
+    service(session, serve(HAMEL)).refresh(hamel)
+
+    assert (murat.adapter, hamel.adapter) == ("blogger", "generic")
+
+
 def test_entry_with_newer_updated_date_is_updated_in_place(
     session: Session, make_feed: Callable[..., Feed]
 ) -> None:
