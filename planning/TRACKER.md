@@ -48,7 +48,7 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | [T-012](tickets/T-012-feed-api.md) | Feed service + API (add/list/remove feeds) | M3 | done | — |
 | [T-013](tickets/T-013-fe-add-feed.md) | FE: manage feeds + filter by feed | M3 | done | — |
 | [T-017](tickets/T-017-second-feed-quirks.md) | Second feed: hamel stubs extraction + Blogger backfill | M3 | done | — |
-| [T-018](tickets/T-018-opml-import.md) | OPML import | M3 | todo | — |
+| [T-018](tickets/T-018-opml-import.md) | OPML import | M3 | in-progress | — |
 | [T-019](tickets/T-019-scheduled-polling.md) | Scheduled polling + parallel refresh | M3 | todo | — |
 | [T-020](tickets/T-020-article-rendering.md) | Article rendering: math and `<br>` runs | M3 | todo | — |
 

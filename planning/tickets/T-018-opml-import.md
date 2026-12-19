@@ -2,7 +2,7 @@
 id: T-018
 title: "OPML import: add feeds from another reader's export"
 milestone: M3
-status: todo
+status: in-progress
 blocked_by: [T-012]
 ---
 
@@ -18,3 +18,88 @@ blocked_by: [T-012]
   large import is slow until T-019 parallelizes fetching.
 - From T-017 (via T-009): link-out stubs in a feed with no channel `<link>` all get a hash key, so stubs with the same
   title and date collapse. No followed feed hits this; imported feeds might.
+
+## Plan
+User-visible: an "Import OPML" button in the Feeds sidebar, under "Add feed", and `POST /api/feeds/import` (`/docs`,
+`curl`). `make gen-api` regenerates the frontend schema.
+
+Decided here (one clear answer, not open points):
+- **Upload as JSON, not multipart.** `POST /api/feeds/import` takes `{"opml": "<file text>"}` (`max_length`
+  1,000,000 chars); the browser reads the file with `File.text()`. FastAPI's `UploadFile` needs the
+  `python-multipart` dependency for nothing a string field can't do, and a JSON body stays typed in `schema.d.ts`.
+- **Safe parsing with the stdlib.** `xml.etree.ElementTree` on Python 3.14 (bundled expat >= 2.6) refuses entity
+  expansion bombs and never fetches external entities (Python docs, "XML vulnerabilities"), so no `defusedxml`.
+  Not lxml (installed via trafilatura): its parser resolves entities by default. The size cap bounds the rest.
+- **What counts as a feed:** every `<outline>` with an `xmlUrl` attribute, at any depth (folders/categories are
+  flattened; we have no folders). URLs are stripped and de-duplicated in file order. A non-http(s) `xmlUrl` is a
+  `failed` row ("Not an http(s) URL"), not a parse error.
+- **Not OPML** (malformed XML, root isn't `<opml>`, or no `<outline xmlUrl>` at all) → 422 before anything is
+  added.
+- **Per-feed outcome comes from `FeedService.add`.** `add` returns `(feed, AddOutcome)` with
+  `CREATED / REFOLLOWED / ALREADY_FOLLOWING` instead of `(feed, is_new)`; the router keeps 201 for `CREATED`, 200
+  otherwise (no API change). Import maps `CREATED`/`REFOLLOWED` → `added`, `ALREADY_FOLLOWING` →
+  `already_following`, `NoFeedFoundError` / `FeedUnreachableError` → `failed` with the message.
+- **Each feed commits on its own** (as `add` already does), so one failure or a dropped request keeps the feeds
+  added before it. Import is in `FeedService.import_opml`; parsing is a pure function in `ingestion/opml.py`
+  (no DB, like `discovery.py`).
+- Carried over, not acted on: the long-sidebar "manage feeds" table (revisit only if the user asks after
+  importing; nothing here needs it) and the T-017 hash-key stub collapse (no change; a real imported feed that
+  hits it gets its own ticket).
+
+Steps:
+1. **OPML parser** (`ingestion/opml.py`: `feed_urls(text) -> list[str]`, raises `OpmlParseError`; fixtures in
+   `tests/fixtures/opml/`). Tests (`tests/ingestion/test_opml.py`):
+   - a flat OPML returns its `xmlUrl`s in file order;
+   - outlines nested in folders are found, folder outlines without `xmlUrl` are skipped;
+   - duplicate and whitespace-padded URLs come back once, stripped;
+   - malformed XML, a non-`<opml>` root and an OPML with no feeds each raise `OpmlParseError`;
+   - an entity-expansion ("billion laughs") document raises `OpmlParseError` instead of expanding;
+   - an external entity (`<!ENTITY x SYSTEM "file:///etc/passwd">`) is never read into a URL.
+2. **`FeedService.add` outcome + `import_opml`** (`services/feed.py`, `api/routers/feeds.py` for the tuple change).
+   Tests (`tests/services/test_feed_service.py`, existing add tests updated to the outcome):
+   - add reports `CREATED`, `REFOLLOWED` (removed/paused feed) and `ALREADY_FOLLOWING` (active feed);
+   - importing an OPML of a new feed, an already followed one, a removed one and an unreachable one reports
+     `added`, `already_following`, `added`, `failed` (with the fetch error) in file order, and the removed one is
+     active again;
+   - a feed that fails doesn't stop the ones after it, and the feeds before it stay saved;
+   - an `ftp://` `xmlUrl` is a `failed` row and is never fetched;
+   - not-OPML text raises and adds nothing.
+3. **API** `POST /api/feeds/import` (`api/schemas/feed.py`: `OpmlImport`, `ImportResult` rows of
+   `url`, `status`, `feed` (`FeedResponse | null`), `error`); `make gen-api`. Tests (`tests/api/test_feeds_api.py`):
+   - 200 with one row per feed, statuses as above;
+   - not-OPML text → 422 `{"detail": "..."}`;
+   - a body over the size cap → 422.
+4. **Frontend** `useImportOpml` (`api/feeds.ts`, invalidates feeds and documents), `ImportOpmlButton`
+   (`features/feeds/`, under `AddFeedButton` in `FeedSidebar`): button → dialog with a file picker
+   (`accept=".opml,.xml"`) and Import; while pending the dialog says it is importing and can't be closed; on
+   success the dialog shows a summary ("3 added, 1 already following, 1 failed") and the failed rows with their
+   errors; on a 422 it shows the API's message. MSW handler in `test/handlers.ts`. Tests
+   (`ImportOpmlButton.test.tsx`):
+   - choosing a file and importing shows the summary counts and each failed feed's URL and error;
+   - the sidebar lists the newly added feeds after the import (invalidation);
+   - a 422 shows the API's message and keeps the dialog open to pick another file;
+   - Import is disabled until a file is chosen, and the dialog can't be closed while importing;
+   - an import where every feed is already followed says so ("Nothing new: 4 already following").
+5. **Verification**: `make check`; import a real export (fixture OPML of the two followed feeds plus one new) in
+   the running app.
+
+### Open points
+1. **Slow imports.** Each feed is fetched (twice, T-012 shortcut) one after another with a 30s timeout, inside the
+   request, until T-019. A 50-feed export can take minutes with a spinner.
+   - (a) Synchronous in the request, as above; `# shortcut:` pointing at T-019. No progress, but the dialog says it
+     may take a while, and partial results are saved if it dies.
+   - (b) Background job + progress polling endpoint now.
+   **Recommend: (a).** Single user, imports are rare, T-019 brings the thread pool; (b) adds a job table or
+   in-memory job state for a one-off action.
+2. **Feeds I removed that are in the file.** Adding by hand re-follows a removed feed (T-012). An old export from
+   another reader may still list feeds removed here on purpose.
+   - (a) Re-follow them, like adding by hand (reported as `added`).
+   - (b) Skip them, reported as `previously_removed`; re-add by hand if wanted.
+   **Recommend: (a).** Importing is an explicit "follow these"; one rule for both add paths, and removing again is
+   one click.
+3. **UI in this ticket?**
+   - (a) Yes: the "Import OPML" button and results dialog (step 4).
+   - (b) API only; UI later.
+   **Recommend: (a).** It's a user feature and the file picker is small next to T-013's dialog.
+
+No architecture exceptions needed. `blocked_by` T-012 is done.
