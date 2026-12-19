@@ -203,6 +203,15 @@ adapter `blogger`, 25 `full`. Backfill: 828 new, 853 in total (= the feed's `tot
 3.6s for 7 requests. A second backfill fetched nothing. Extraction on real pages: hamel's field guide (6159 words)
 and a murat post (1669 words), text starting at the article, not the nav. trafilatura's urllib3 SOCKS warning
 prints once at process start (harmless; filtered only in pytest).
+**Step 8** (added after walkthrough step 2, open point 6) Red: `title_links` returned `{}` (placeholder), and the three
+service tests that need a homepage match failed: the RAG stub kept `https://hamel.example.com/`, and the fetch log
+had no homepage request. The miss/failed-homepage and no-site-stub guards passed first. One extra test was found
+while building: an Atom entry whose `updated` date changes would have rewritten a resolved document back to the site
+URL. It failed first (url back to the homepage, `stub`); the lookup now also runs for edited entries. Live, on a copy
+of `data/app.db` with the headers cleared: hamel's 7 site-URL stubs all got their real URLs (3 off-site: 2 answer.ai,
+1 parlance-labs). 6 `extracted` (458 to 3772 words), 1 `failed`: the parlance-labs URL is a Quarto JavaScript
+redirect page with no article. The link is still right, and a browser follows the redirect. 1.2s. A refresh after that
+fetched no homepage.
 
 ## Review
 `/multi-review` on PR #14: three reviewers (bugs, ponytail, spec). Frontend skipped because the only `frontend/`

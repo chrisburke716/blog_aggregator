@@ -11,6 +11,7 @@ from blog_aggregator.ingestion.adapters import blogger
 from blog_aggregator.ingestion.adapters.generic import parse
 from blog_aggregator.ingestion.content import ProcessedContent, process
 from blog_aggregator.ingestion.dedupe import dedupe_key, normalize_url
+from blog_aggregator.ingestion.discovery import title_links
 from blog_aggregator.ingestion.extract import extract
 from blog_aggregator.ingestion.types import EntryData, FeedParseError
 from blog_aggregator.models import ContentStatus, Document, DocumentSource, Feed, FeedStatus
@@ -180,32 +181,56 @@ class IngestionService:
     def _store(self, feed: Feed, entries: list[EntryData]) -> tuple[int, int]:
         """Upserts entries by dedupe key; returns (new, updated)."""
         new = updated = 0
+        site_links: dict[str, str] | None = None
         for entry in entries:
             key = dedupe_key(feed.id, feed.site_url, entry)
             existing = self._documents.get_by_dedupe_key(feed.id, key)
+            # Rewrite on a changed `updated` date (RSS entries without one stay as first seen), or
+            # when a stored stub would now get content.
+            edited = (
+                existing is not None
+                and bool(entry.source_updated_at)
+                and (entry.source_updated_at != existing.source_updated_at)
+            )
+            stub = existing is not None and existing.content_status is ContentStatus.STUB
+            if (
+                (existing is None or edited or stub)
+                and feed.site_url
+                and _is_site_url(entry.url, feed.site_url)
+            ):
+                # Link-out stubs (hamel's talks) only carry the site URL; the site's listing page
+                # links the article under the same title. The key stays the feed's: no duplicate.
+                if site_links is None:
+                    site_links = self._site_links(feed.site_url)
+                url = site_links.get(" ".join((entry.title or "").split()))
+                if url and not _is_site_url(url, feed.site_url):
+                    entry = replace(entry, url=url)
             if existing is None:
                 document = Document(feed_id=feed.id, source=DocumentSource.FEED, dedupe_key=key)
                 _fill(document, entry, self._content(entry, feed.site_url))
                 self._documents.add(document)
                 new += 1
                 continue
-            # Rewrite on a changed `updated` date (RSS entries without one stay as first seen), or
-            # when a stored stub would now get content.
-            edited = bool(entry.source_updated_at) and (
-                entry.source_updated_at != existing.source_updated_at
-            )
-            if edited or existing.content_status is ContentStatus.STUB:
+            if edited or stub:
                 content = self._content(entry, feed.site_url)
                 if edited or content.status is not ContentStatus.STUB:
                     _fill(existing, entry, content)
                     updated += 1
         return new, updated
 
+    def _site_links(self, site_url: str) -> dict[str, str]:
+        try:
+            fetched = self._client.fetch(site_url)
+        except FeedFetchError as exc:
+            log.warning("site page %s: %s", site_url, exc)
+            return {}
+        return title_links(fetched.content or b"", fetched.url or site_url)
+
     def _content(self, entry: EntryData, site_url: str | None) -> ProcessedContent:
         """Feed content, else the article extracted from its page when the entry has a real URL."""
         content = process(entry)
         if content.status is not ContentStatus.STUB or (
-            site_url and normalize_url(entry.url) == normalize_url(site_url)
+            site_url and _is_site_url(entry.url, site_url)
         ):
             return content
         # shortcut: one try per article, no retry of `failed`; add one if transient errors show up.
@@ -223,6 +248,10 @@ class IngestionService:
         if extracted is None:
             return replace(content, status=ContentStatus.FAILED)
         return replace(extracted, excerpt=content.excerpt or extracted.excerpt)
+
+
+def _is_site_url(url: str, site_url: str) -> bool:
+    return normalize_url(url) == normalize_url(site_url)
 
 
 def _fill(document: Document, entry: EntryData, content: ProcessedContent) -> None:

@@ -174,7 +174,8 @@ scheduler tick / POST /feeds/{id}/refresh / POST /feeds/refresh (all active) / a
       → for each entry: compute dedupe_key → repo upsert
           → content.process(entry): sanitize + text; detect stub
               → stub with a real article URL → fetch + trafilatura → `extracted` or `failed`
-              → stub with only the site URL → keep as `stub`
+              → stub with only the site URL → look its title up in the site page's links (once per refresh);
+                found → that URL, then fetch + trafilatura as above; not found → keep as `stub`
           → a stored `stub` is reprocessed the same way on every refresh
       → update feed fetch status → commit
 ```
@@ -183,7 +184,9 @@ scheduler tick / POST /feeds/{id}/refresh / POST /feeds/refresh (all active) / a
   text is taken as the post (`FULL_DESCRIPTION_WORDS`; hamel.dev puts whole posts there, its stubs are one line);
   a shorter one is a stub's excerpt. A stub whose URL isn't the site URL gets its page fetched once and
   trafilatura's article HTML, sanitized like feed content (`ingestion/extract.py`); the feed's excerpt is kept.
-  `failed` (fetch error or no article found) is not retried.
+  `failed` (fetch error or no article found) is not retried. A stub whose only URL is the site URL (hamel's talks and
+  notes) gets its URL from the site page's `<a>` whose text is exactly the entry's title (`discovery.title_links`), off-site
+  links included; the dedupe key stays the feed's, so nothing duplicates.
 - **Adapters:** parsing is `generic` (feedparser, any RSS/Atom) for every feed. A refresh sets
   `feed.adapter = "blogger"` when the feed's `<generator>` says Blogger (custom domains included); that enables
   backfill. `sitemap` (backfill from sitemap.xml, e.g. hamel) comes later.

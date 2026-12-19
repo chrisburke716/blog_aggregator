@@ -26,6 +26,9 @@ HAMEL_DESC = (FEEDS / "hamel_description_rss.xml").read_bytes()
 JUDGES_PAGE = (FEEDS.parent / "pages" / "hamel_judges.html").read_bytes()
 FEED_URL = "https://hamel.example.com/index.xml"
 JUDGES_URL = "https://hamel.example.com/blog/posts/judges/"
+HOME_URL = "https://hamel.example.com/"
+HOME_PAGE = (FEEDS.parent / "pages" / "hamel_home.html").read_bytes()
+RAG_URL = "https://hamel.example.com/notes/llm/rag/not_dead.html"
 
 Handler = Callable[[httpx.Request], httpx.Response]
 
@@ -162,7 +165,7 @@ def test_article_page_that_fails_leaves_the_document_failed_and_the_refresh_ok(
     assert doc.content_html is None
 
 
-def test_site_url_stubs_are_never_fetched_and_extracted_pages_not_fetched_again(
+def test_site_url_is_fetched_once_per_refresh_and_extracted_pages_not_again(
     session: Session, make_feed: Callable[..., Feed]
 ) -> None:
     feed = make_feed(feed_url=FEED_URL)
@@ -171,7 +174,61 @@ def test_site_url_stubs_are_never_fetched_and_extracted_pages_not_fetched_again(
     svc.refresh(feed)
     svc.refresh(feed)
 
-    assert seen == [FEED_URL, JUDGES_URL, FEED_URL]
+    # The two site-URL stubs share one homepage fetch (a 404 here); they stay stubs, so the next
+    # refresh looks again.
+    assert seen == [FEED_URL, HOME_URL, JUDGES_URL, FEED_URL, HOME_URL]
+
+
+def test_site_url_stub_gets_its_article_url_from_the_homepage(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    feed = make_feed(feed_url=FEED_URL)
+    pages = {FEED_URL: HAMEL_DESC, HOME_URL: HOME_PAGE, RAG_URL: JUDGES_PAGE}
+    result = service(session, route(pages)).refresh(feed)
+
+    assert result.status is RefreshStatus.OK
+    docs = {d.title: d for d in session.scalars(select(Document))}
+    rag = docs["Stop Saying RAG Is Dead"]
+    assert (rag.url, rag.content_status) == (RAG_URL, ContentStatus.EXTRACTED)
+    assert (
+        rag.excerpt == "Why the future of RAG lies in better retrieval, not bigger context windows."
+    )
+    inspect = docs["Inspect AI, An OSS Python Library"]
+    assert (inspect.url, inspect.content_status) == (HOME_URL, ContentStatus.STUB)
+
+
+def test_homepage_that_fails_leaves_site_url_stubs_as_stubs(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    feed = make_feed(feed_url=FEED_URL)
+    result = service(session, route({FEED_URL: HAMEL_DESC})).refresh(feed)
+
+    assert result.status is RefreshStatus.OK
+    rag = session.scalars(select(Document).where(Document.title == "Stop Saying RAG Is Dead")).one()
+    assert (rag.url, rag.content_status) == (HOME_URL, ContentStatus.STUB)
+
+
+def test_feed_without_site_url_stubs_never_fetches_the_homepage(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    seen: list[str] = []
+    service(session, route({FEED_URL: MURAT}, seen)).refresh(make_feed(feed_url=FEED_URL))
+
+    assert seen == [FEED_URL]
+
+
+def test_stored_site_url_stub_is_upgraded_once_the_homepage_links_it(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    feed = make_feed(feed_url=FEED_URL)
+    service(session, route({FEED_URL: HAMEL_DESC})).refresh(feed)
+    pages = {FEED_URL: HAMEL_DESC, HOME_URL: HOME_PAGE, RAG_URL: JUDGES_PAGE}
+    result = service(session, route(pages)).refresh(feed)
+
+    assert result.updated == 1
+    assert doc_count(session) == 5
+    rag = session.scalars(select(Document).where(Document.title == "Stop Saying RAG Is Dead")).one()
+    assert (rag.url, rag.content_status) == (RAG_URL, ContentStatus.EXTRACTED)
 
 
 def test_refresh_detects_blogger_feeds_from_the_generator(
@@ -473,3 +530,23 @@ def test_extraction_that_raises_leaves_the_document_failed_and_the_refresh_ok(
     assert result.status is RefreshStatus.OK
     doc = session.scalars(select(Document).where(Document.url == JUDGES_URL)).one()
     assert doc.content_status is ContentStatus.FAILED
+
+
+def test_edited_site_url_entry_keeps_the_article_url_it_resolved(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    def atom(updated: str) -> bytes:
+        return f"""<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom"><title>H</title>
+<link rel="alternate" href="{HOME_URL}"/>
+<entry><title>Stop Saying RAG Is Dead</title><id>{HOME_URL}</id>
+<link rel="alternate" href="{HOME_URL}"/><updated>{updated}</updated>
+<summary>Why the future of RAG lies in better retrieval.</summary></entry></feed>""".encode()
+
+    feed = make_feed(feed_url=FEED_URL)
+    pages = {HOME_URL: HOME_PAGE, RAG_URL: JUDGES_PAGE}
+    service(session, route({**pages, FEED_URL: atom("2026-01-01T00:00:00Z")})).refresh(feed)
+    service(session, route({**pages, FEED_URL: atom("2026-02-01T00:00:00Z")})).refresh(feed)
+
+    doc = session.scalars(select(Document)).one()
+    assert (doc.url, doc.content_status) == (RAG_URL, ContentStatus.EXTRACTED)
