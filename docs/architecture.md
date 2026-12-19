@@ -45,10 +45,11 @@ backend/
     clients/                    # feed.py: FeedClient over httpx2
     ingestion/
       discovery.py              # feed links from a page's <link rel="alternate"> (adding feeds)
-      adapters/                 # generic.py (feedparser); blogger.py, sitemap.py later (T-017)
+      adapters/                 # generic.py (feedparser); blogger.py (detection, page URLs); sitemap.py later
       types.py                  # EntryData, FeedData: what adapters return
       dedupe.py                 # dedupe key: guid -> normalized link -> hash
-      content.py                # sanitize (nh3), plain text, stub detection; trafilatura fallback in T-017
+      content.py                # sanitize (nh3), plain text, stub detection
+      extract.py                # article from a web page (trafilatura), for stubs with a real URL
     api/
       deps.py                   # dependency wiring: session -> repos -> services
       routers/
@@ -81,12 +82,12 @@ Makefile                        # dev / test / lint / check / migrate
 | feed_url | text unique | the actual RSS/Atom URL |
 | site_url | text | homepage |
 | title, description | text | from feed, editable later |
-| adapter | text | `generic` \| `blogger` \| … picks the ingestion adapter |
+| adapter | text | `generic` \| `blogger`: set by a refresh from the feed's `<generator>`; `blogger` enables backfill |
 | status | text | `active` \| `paused` \| `candidate` \| `removed`. Only `active` feeds are polled (see "Candidate feeds"). `removed` is the soft delete: "remove feed" sets it, articles are kept, feeds are never hard-deleted |
 | etag, last_modified | text | HTTP caching for cheap polling |
 | last_fetched_at | datetime | drives catch-up-on-startup |
 | last_fetch_status, last_fetch_error | text | shown in UI for broken feeds |
-| backfill_state | JSON | adapter-specific cursor (e.g. Blogger `start-index`) and a `complete` flag |
+| backfill_state | JSON | adapter-specific cursor (Blogger: `next_start`) and a `done` flag |
 | extra | JSON | anything else |
 | created_at, updated_at | datetime | |
 
@@ -174,14 +175,23 @@ scheduler tick / POST /feeds/{id}/refresh / POST /feeds/refresh (all active) / a
           → content.process(entry): sanitize + text; detect stub
               → stub with a real article URL → fetch + trafilatura → `extracted` or `failed`
               → stub with only the site URL → keep as `stub`
+          → a stored `stub` is reprocessed the same way on every refresh
       → update feed fetch status → commit
 ```
 
-- **Adapters:** `generic` (feedparser, any RSS/Atom) is the default. `blogger` adds paginated backfill.
-  `sitemap` (backfill from sitemap.xml, e.g. hamel) comes later. The adapter is chosen when a feed is added
-  (by detecting the URL pattern) and stored on the feed row.
-- **Backfill** is a separate, resumable operation: `adapter.backfill(feed, state)` yields pages and persists
-  `backfill_state` after each page. It never runs inside the normal refresh.
+- **Content:** `content:encoded` (feedparser `content`) is the post. Without it, a description of 150+ words of
+  text is taken as the post (`FULL_DESCRIPTION_WORDS`; hamel.dev puts whole posts there, its stubs are one line);
+  a shorter one is a stub's excerpt. A stub whose URL isn't the site URL gets its page fetched once and
+  trafilatura's article HTML, sanitized like feed content (`ingestion/extract.py`); the feed's excerpt is kept.
+  `failed` (fetch error or no article found) is not retried.
+- **Adapters:** parsing is `generic` (feedparser, any RSS/Atom) for every feed. A refresh sets
+  `feed.adapter = "blogger"` when the feed's `<generator>` says Blogger (custom domains included); that enables
+  backfill. `sitemap` (backfill from sitemap.xml, e.g. hamel) comes later.
+- **Backfill** is a separate, resumable operation that never runs inside a normal refresh:
+  `POST /api/feeds/{id}/backfill` (Blogger only, else 409) fetches `start-index`/`max-results=150` pages from
+  `backfill_state.next_start` until an empty page, upserting like a refresh and committing the cursor after each
+  page. It runs inside the request (murat: 6 pages); a failed page is a 502, and the next call resumes there.
+  Once `done`, it fetches nothing. Nothing starts it automatically yet (T-019).
 - **Scheduling:** APScheduler interval job (default hourly) plus a catch-up on startup when
   `last_fetched_at` is older than the interval. While the laptop is off nothing runs. The catch-up covers it,
   unless a feed only keeps a short window (hamel: 20 items) and we stay offline long enough to miss posts.
@@ -190,8 +200,7 @@ scheduler tick / POST /feeds/{id}/refresh / POST /feeds/refresh (all active) / a
   parse fails, with the error stored on the feed) and the startup catch-up: a daemon thread with its own session
   refreshes active feeds not fetched in the last 60 min (`BLOG_AGG_REFRESH_ON_STARTUP`, off in tests and on the
   QA stack). `POST /api/feeds/refresh` (T-011, the UI's Refresh button) refreshes every `active` feed one after
-  another and always returns 200 with one result per feed, failures included. A process-wide lock serializes refreshes. Stubs stay `stub`; extraction and Blogger backfill are
-  T-017.
+  another and always returns 200 with one result per feed, failures included. A process-wide lock serializes refreshes and backfills.
 - **Adding feeds (T-012):** `FeedService.add` fetches the URL; if it isn't a feed, it tries the page's
   `<link rel="alternate">` RSS/Atom links in order (`ingestion/discovery.py`, resolved against the page's URL
   after redirects, normalized with pydantic `HttpUrl`) and takes the first that parses. It then looks the feed

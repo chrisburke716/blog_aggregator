@@ -164,3 +164,6 @@ murat's feed returns 150 entries for `max-results=500`, so 150 is Blogger's real
 entries received and stops on an empty page rather than on a short page, so a blog that pages smaller than 150
 isn't cut off (one extra request at the end). The synthetic Blogger archive is a `blogger_archive` fixture in
 `conftest.py`. Added a guard: a backfill overlapping the entries a refresh already stored adds no duplicates.
+**Step 6** architecture.md: ingestion flow and its bullets (content rule, extraction, adapter detection, backfill
+endpoint), module map, and the `adapter`/`backfill_state` columns. Decision log rows and D-04/D-10 were updated at
+the plan gate. No new settings, so `.env.example` is unchanged.
