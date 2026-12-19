@@ -2,7 +2,7 @@
 id: T-017
 title: "Second feed: hamel stubs extraction + Blogger backfill"
 milestone: M3
-status: in-progress
+status: done
 blocked_by: [T-009]
 ---
 
@@ -26,6 +26,9 @@ blocked_by: [T-009]
 - From T-011: murat (Blogger) posts write math as LaTeX that the site renders with MathJax; the article page
   shows raw `$...$`. Runs of `<br>` in Blogger HTML leave large gaps on the article page. Decide whether to
   render math (e.g. KaTeX) and collapse `<br>` runs at ingestion or display.
+
+Carried-over items: description vs teaser → step 1; adapter detection and dispatch → step 4 (from `<generator>` at
+refresh, not the URL at add); dedupe without a channel `<link>` → T-018; math and `<br>` runs → T-020.
 
 ## Plan
 
@@ -263,10 +266,11 @@ The walkthrough runs on your real DB (murat + hamel). The `/qa checks` run on an
 `make seed-fixtures`, which now includes `hamel_description_rss.xml`.
 
 ### Walkthrough
+Run by the user 2026-12-18: all four good. Step 2 was re-run after step 8 (homepage-only stubs now link to their articles).
 - [x] `make migrate` (applies `53a0348f1ae1`, which clears the cached feed headers), then `make dev` + `make dev-fe`.
       Open http://localhost:5173 and press Refresh. Every feed reports `ok` (none says "not modified"), because
       each one was fetched in full.
-- [ ] Open Hamel's Blog in the sidebar and click a recent post (e.g. "A Field Guide to Rapidly Improving AI
+- [x] Open Hamel's Blog in the sidebar and click a recent post (e.g. "A Field Guide to Rapidly Improving AI
       Products"). The whole post shows, code blocks and images included. Then open "Stop Saying RAG Is Dead": its
       "Open original" link goes to `hamel.dev/notes/llm/rag/not_dead.html`, and the page shows the article text.
       "Thoughts On A Month With Devin" links to answer.ai. "Do Automated Evals Work?" shows only its summary

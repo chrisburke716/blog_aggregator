@@ -40,6 +40,7 @@ One `tests/` folder (outside the package) mirroring `src/blog_aggregator/`:
 backend/tests/
   conftest.py          # shared fixtures: settings, engine, session, client, data helpers
   fixtures/feeds/      # saved sample feeds (real ones trimmed, or hand-made to a real feed's shape)
+  fixtures/pages/      # web pages for extraction and site-page lookups (hand-made to a real site's shape)
   repos/  services/  api/  clients/  ingestion/  models/
 ```
 
@@ -64,6 +65,10 @@ across folders.
 - **Test data:** factory fixtures in `conftest.py`: `make_feed(**overrides)`, `make_document(feed=None,
   **overrides)`. They add and flush a valid row with unique defaults; pass only what the test cares about. No
   factory library. Tests can't import from `conftest.py`, so annotate them as `Callable[..., Feed]`.
+- **Fake HTTP:** feeds and pages are served through `httpx.MockTransport` handlers. `blogger_archive(total,
+  fail_at=, seen=)` in `conftest.py` is a paginating Blogger feed, for backfill tests.
+- **Data migrations** get a test that upgrades to the revision before, inserts rows, upgrades to head and checks
+  them (`test_t017_migration_clears_cached_headers_so_feeds_refetch`).
 - **Migration drift check:** `tests/migrations/test_migrations.py::test_models_match_migrations` fails when a
   model changed without a migration. Fix: `uv run alembic revision --autogenerate -m "..."`, then read it.
 - **Swapping a dependency** in API tests: `client.app.dependency_overrides[get_x_service] = ...`
