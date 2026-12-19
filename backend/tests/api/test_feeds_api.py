@@ -195,7 +195,7 @@ def test_backfill_returns_counts_and_done(
     response = client.post(f"/api/feeds/{feed.id}/backfill")
 
     assert response.status_code == 200
-    assert response.json() == {"feed_id": feed.id, "new": 160, "updated": 0, "done": True}
+    assert response.json() == {"feed_id": feed.id, "new": 160, "updated": 0}
 
 
 def test_backfill_fetch_failure_is_502_with_the_error(

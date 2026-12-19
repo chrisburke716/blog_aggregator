@@ -189,7 +189,7 @@ scheduler tick / POST /feeds/{id}/refresh / POST /feeds/refresh (all active) / a
   backfill. `sitemap` (backfill from sitemap.xml, e.g. hamel) comes later.
 - **Backfill** is a separate, resumable operation that never runs inside a normal refresh:
   `POST /api/feeds/{id}/backfill` (Blogger only, else 409) fetches `start-index`/`max-results=150` pages from
-  `backfill_state.next_start` until an empty page, upserting like a refresh and committing the cursor after each
+  `backfill_state.next_start` until a page adds no new documents (the end, or a server ignoring `start-index`), upserting like a refresh and committing the cursor after each
   page. It runs inside the request (murat: 6 pages); a failed page is a 502, and the next call resumes there.
   Once `done`, it fetches nothing. Nothing starts it automatically yet (T-019).
 - **Scheduling:** APScheduler interval job (default hourly) plus a catch-up on startup when

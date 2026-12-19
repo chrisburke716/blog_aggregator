@@ -173,3 +173,38 @@ adapter `blogger`, 25 `full`. Backfill: 828 new, 853 in total (= the feed's `tot
 3.6s for 7 requests. A second backfill fetched nothing. Extraction on real pages: hamel's field guide (6159 words)
 and a murat post (1669 words), text starting at the article, not the nav. trafilatura's urllib3 SOCKS warning
 prints once at process start (harmless; filtered only in pytest).
+
+## Review
+`/multi-review` on PR #14: three reviewers (bugs, ponytail, spec). Frontend skipped because the only `frontend/`
+change is the generated `schema.d.ts`.
+
+**Fixed**
+- Feeds stored before this change answer 304, which returns before Blogger detection and stub reprocessing.
+  `data/app.db` had a cached ETag or Last-Modified header on all 4 feeds, all still `generic`. Raised by all three
+  reviewers. The new data migration `53a0348f1ae1` clears `etag`/`last_modified` so the next refresh fetches each
+  feed in full. Test: the migration nulls the headers (red first: the headers were still there).
+- Backfill stopped only on an empty page, so a server ignoring `start-index` would loop forever while holding the
+  refresh lock. It now stops on a page that adds no new documents. Test: a server returning the same page for any
+  start-index (red first: it hung until killed by `timeout`).
+- `BackfillResult.done` / `BackfillResponse.done` were always true. Dropped, and `make gen-api` re-run.
+- An exception from `extract` would fail every refresh of that feed. Probing with random bytes, a fake PDF and
+  broken HTML never made it raise, but it's a third-party parser on arbitrary pages. It is now caught and logged,
+  and the document is marked `failed`. Test with a raising `extract`: fails without the guard, passes with it.
+- Added a guard comment that `adapter` is never set back to `generic`.
+
+**Dropped**
+- Add `orderby=published` to page URLs: checked live, Blogger's default order is already newest-published first.
+- Article fetches inside the refresh lock: already a `shortcut:` and carried to T-019.
+- A 150+ word teaser stored as full: settled at the plan gate.
+- The site-URL check missing `www`/scheme variants; the backfill cursor counting filtered entries; a failed
+  extraction counting as "updated"; `failed` never retried. All low confidence or by design, and no current feed
+  hits them.
+
+## Lessons
+- The live check (step 7) used a fresh DB, so it couldn't see what happens to existing data. For an ingestion
+  change, also refresh against a copy of `data/app.db`. The plan claimed "no data migration" without checking the
+  304 path.
+- Loops that page through a remote API need a stop condition that doesn't trust the server. Worth a line in the
+  plan template's checklist for paginated fetches.
+- The frontend reviewer rule ("any file under `frontend/`") fires on the generated `schema.d.ts` alone. The
+  multi-review skill could exclude generated files.

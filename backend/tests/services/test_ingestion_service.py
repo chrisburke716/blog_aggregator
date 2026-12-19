@@ -395,7 +395,7 @@ def test_backfill_stores_every_page_and_marks_the_feed_done(
     seen: list[int] = []
     result = service(session, blogger_archive(320, seen=seen)).backfill_by_id(feed.id)
 
-    assert (result.new, result.updated, result.done) == (320, 0, True)
+    assert (result.new, result.updated) == (320, 0)
     assert doc_count(session) == 320
     assert seen == [1, 151, 301, 321]
     assert feed.backfill_state == {"next_start": 321, "done": True}
@@ -428,6 +428,16 @@ def test_backfill_overlapping_the_latest_entries_adds_no_duplicates(
     assert (result.new, doc_count(session)) == (5, 30)
 
 
+def test_backfill_stops_when_the_server_ignores_paging(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    feed = make_feed(adapter="blogger")
+    result = service(session, serve(MURAT)).backfill_by_id(feed.id)  # same page for any start-index
+
+    assert result.new == 3
+    assert feed.backfill_state["done"] is True
+
+
 def test_backfill_of_a_done_feed_fetches_nothing(
     session: Session, make_feed: Callable[..., Feed], blogger_archive: Callable[..., Handler]
 ) -> None:
@@ -435,7 +445,7 @@ def test_backfill_of_a_done_feed_fetches_nothing(
     seen: list[int] = []
     result = service(session, blogger_archive(320, seen=seen)).backfill_by_id(feed.id)
 
-    assert (result.new, result.done, seen) == (0, True, [])
+    assert (result.new, seen) == (0, [])
 
 
 def test_backfill_is_refused_for_unknown_removed_and_non_blogger_feeds(
@@ -448,3 +458,18 @@ def test_backfill_is_refused_for_unknown_removed_and_non_blogger_feeds(
         svc.backfill_by_id(make_feed(adapter="blogger", status=FeedStatus.REMOVED).id)
     with pytest.raises(BackfillUnsupportedError):
         svc.backfill_by_id(make_feed().id)
+
+
+def test_extraction_that_raises_leaves_the_document_failed_and_the_refresh_ok(
+    session: Session, make_feed: Callable[..., Feed], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(page: bytes, url: str) -> None:
+        raise ValueError("bad page")
+
+    monkeypatch.setattr("blog_aggregator.services.ingestion.extract", broken)
+    feed = make_feed(feed_url=FEED_URL)
+    result = service(session, route({FEED_URL: HAMEL_DESC, JUDGES_URL: JUDGES_PAGE})).refresh(feed)
+
+    assert result.status is RefreshStatus.OK
+    doc = session.scalars(select(Document).where(Document.url == JUDGES_URL)).one()
+    assert doc.content_status is ContentStatus.FAILED

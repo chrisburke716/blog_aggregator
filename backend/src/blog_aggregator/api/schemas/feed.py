@@ -46,4 +46,3 @@ class BackfillResponse(BaseModel):
     feed_id: int
     new: int
     updated: int
-    done: bool

@@ -165,8 +165,6 @@ export interface components {
       new: number;
       /** Updated */
       updated: number;
-      /** Done */
-      done: boolean;
     };
     /**
      * ContentStatus

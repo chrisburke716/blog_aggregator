@@ -67,7 +67,6 @@ class BackfillResult:
     feed: Feed
     new: int
     updated: int
-    done: bool
 
     @property
     def feed_id(self) -> int:
@@ -106,11 +105,12 @@ class IngestionService:
                     raise BackfillFailedError(str(exc) or type(exc).__name__) from exc
                 page_new, page_updated = self._store(feed, entries)
                 new, updated = new + page_new, updated + page_updated
-                # Advance by what came back and stop on an empty page, in case a blog pages smaller.
-                feed.backfill_state = {"next_start": start + len(entries), "done": not entries}
+                # Advance by what came back, in case a blog pages smaller than asked. A page with
+                # nothing new means the end, or a server ignoring start-index (would loop forever).
+                feed.backfill_state = {"next_start": start + len(entries), "done": page_new == 0}
                 self._session.commit()
         log.info("feed %s backfill: %d new, %d updated", feed.id, new, updated)
-        return BackfillResult(feed, new, updated, done=True)
+        return BackfillResult(feed, new, updated)
 
     def _get_not_removed(self, feed_id: int) -> Feed:
         feed = self._feeds.get(feed_id)
@@ -168,6 +168,7 @@ class IngestionService:
             return RefreshResult(feed, RefreshStatus.NOT_MODIFIED)
         assert fetched.content is not None
         data = parse(fetched.content)
+        # never set back to generic: a blog moving off Blogger keeps its stored backfill state.
         if blogger.is_blogger(data):
             feed.adapter = blogger.NAME
         feed.etag, feed.last_modified = fetched.etag, fetched.last_modified
@@ -213,7 +214,12 @@ class IngestionService:
         except FeedFetchError as exc:
             log.warning("article %s: %s", entry.url, exc)
             page = None
-        extracted = extract(page, entry.url) if page else None
+        try:
+            extracted = extract(page, entry.url) if page else None
+        # A third-party parser on an arbitrary page: one bad article mustn't fail every refresh.
+        except Exception:
+            log.exception("article %s: extraction failed", entry.url)
+            extracted = None
         if extracted is None:
             return replace(content, status=ContentStatus.FAILED)
         return replace(extracted, excerpt=content.excerpt or extracted.excerpt)
