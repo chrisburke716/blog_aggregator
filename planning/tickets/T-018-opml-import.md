@@ -183,17 +183,18 @@ Run `make dev` + `make dev-fe` and open http://localhost:5173. Sample file:
       following" if you remove the dead line first.
 
 ### /qa checks
-- [ ] Import on a fresh DB with the sample file through the API (`POST /api/feeds/import` with
+/qa run 2026-12-18 at 39daf67: all 8 pass.
+- [x] Import on a fresh DB with the sample file through the API (`POST /api/feeds/import` with
       `{"opml": "<file text>"}`; the real murat and hamel feeds need network): 200, rows in file order, murat and
-      hamel `added` with a `feed`, the duplicate gone, example.com `failed` with "HTTP 404" and `feed: null`.
-- [ ] Not OPML (`{"opml": "<html></html>"}`) → 422 `{"detail": "Not an OPML file"}`; malformed XML → 422 "Not
-      valid XML: …"; an OPML with no `xmlUrl` → 422 "No feeds in the OPML file". Nothing is added in any of them.
-- [ ] A body of 1,000,001 characters → 422 with `string_too_long`.
-- [ ] An OPML with `xmlUrl="ftp://example.com/feed"` → a `failed` row "Not an http(s) URL".
-- [ ] A removed feed in the file comes back: remove Metadata from its page, import the sample, and Metadata is
-      `added` and back in the sidebar with its old articles.
-- [ ] UI: picking a non-OPML file (any `.xml` that isn't OPML) shows "Not an OPML file" in the dialog, which stays
-      open with Import enabled.
-- [ ] UI layout: the Import OPML button matches the Add feed button's width and style; the results dialog wraps
-      long failed URLs; no console errors during an import.
-- [ ] `POST /api/feeds` still returns 201 for a new feed and 200 for one already followed (the `AddOutcome` change).
+      hamel `added` with a `feed`, the duplicate gone, example.com `failed` with "HTTP 404" and `feed: null`. (QA: HTTP 200; `added` murat (feed 1), `added` hamel (feed 2), `failed` example.com `feed: null` "Could not fetch https://example.com/feed.xml: HTTP 404"; 3 rows for 4 outlines)
+- [x] Not OPML (`{"opml": "<html></html>"}`) → 422 `{"detail": "Not an OPML file"}`; malformed XML → 422 "Not
+      valid XML: …"; an OPML with no `xmlUrl` → 422 "No feeds in the OPML file". Nothing is added in any of them. (QA: 422 `{"detail":"Not an OPML file"}`; 422 "Not valid XML: no element found: line 1, column 12"; 422 "No feeds in the OPML file"; feed count unchanged at 2)
+- [x] A body of 1,000,001 characters → 422 with `string_too_long`. (QA: 422, `detail[0].type` `string_too_long`, loc `["body","opml"]`)
+- [x] An OPML with `xmlUrl="ftp://example.com/feed"` → a `failed` row "Not an http(s) URL". (QA: 200 `[{"url":"ftp://example.com/feed","status":"failed","feed":null,"error":"Not an http(s) URL"}]`)
+- [x] A removed feed in the file comes back: remove Metadata from its page, import the sample, and Metadata is
+      `added` and back in the sidebar with its old articles. (QA: DELETE feed 1 → 204, list [2, 3]; import → murat `added`; feed 1 active again, 25 articles before and after; sidebar lists Metadata. `/var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa/screens/5-sidebar-refollowed.png`)
+- [x] UI: picking a non-OPML file (any `.xml` that isn't OPML) shows "Not an OPML file" in the dialog, which stays
+      open with Import enabled. (QA: an RSS file shows "Not an OPML file" in the dialog, Import enabled. `/var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa/screens/6-not-opml.png`)
+- [x] UI layout: the Import OPML button matches the Add feed button's width and style; the results dialog wraps
+      long failed URLs; no console errors during an import. (QA: both buttons 240 px wide at x=64, same outlined style; a 150-char failed URL wraps, no horizontal overflow in the 600 px dialog; the only console line is the browser logging the deliberate 422 of the previous check. `/var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa/screens/7-buttons.png`, `7-results.png`)
+- [x] `POST /api/feeds` still returns 201 for a new feed and 200 for one already followed (the `AddOutcome` change). (QA: new simonwillison.net feed → 201; hamel already followed → 200)
