@@ -94,6 +94,7 @@ M2 is done (2026-12-17): write M4+ tickets after revisiting Q-01/Q-07 with the r
 
 | Date | ID | Decision | Notes |
 |------|----|----------|-------|
+| 2026-12-18 | T-018 | OPML import: `POST /api/feeds/import` takes the file text as JSON (no multipart), parsed with stdlib ElementTree; each `xmlUrl` goes through the add flow inside the request (slow until T-019), removed feeds are re-followed like a manual add, per-feed `added`/`already_following`/`failed` results; UI is an "Import OPML" button in the sidebar | [T-018](tickets/T-018-opml-import.md) |
 | 2026-12-18 | T-017 | A stub whose feed URL is only the site URL (hamel's talks and notes) gets its real URL from a link on the site page whose text is exactly the entry's title, then is extracted like any stub. No match: stays a stub | [T-017](tickets/T-017-second-feed-quirks.md) |
 | 2026-12-18 | T-017 | A feed item with no `content:encoded` whose description has 150+ words of text is stored as `full` (hamel.dev now puts whole posts in `<description>`); shorter descriptions stay stubs | [T-017](tickets/T-017-second-feed-quirks.md), architecture.md "Ingestion flow" |
 | 2026-12-18 | T-017 | Stubs with a real article URL are extracted with trafilatura during refresh (`extracted`/`failed`, no retry); site-URL stubs stay `stub`. Resolves D-04 | [T-017](tickets/T-017-second-feed-quirks.md) |
@@ -134,4 +135,3 @@ M2 is done (2026-12-17): write M4+ tickets after revisiting Q-01/Q-07 with the r
 | 2026-12-11 | D-04 (libs) | httpx, feedparser, trafilatura (fallback), nh3, pydantic-settings, APScheduler | Adjust as we go |
 | 2026-12-12 | T-004 | Architecture v0 accepted: sync everywhere (threads for parallel fetch/LLM); user + LLM scores in one `rating` table; suggestions as a query; candidate feeds for link/web docs; prompt_hash + `prompt` table for versioning; Vitest + RTL + MSW for FE | [docs/architecture.md](../docs/architecture.md) |
 | 2026-12-11 | Q-12 | "Jev filter" = cheap classifier tier (Jev or similar) for pre-filtering before full LLM | Provider-agnostic |
-| 2026-12-18 | T-018 | OPML import: `POST /api/feeds/import` takes the file text as JSON (no multipart), parsed with stdlib ElementTree; each `xmlUrl` goes through the add flow inside the request (slow until T-019), removed feeds are re-followed like a manual add, per-feed `added`/`already_following`/`failed` results; UI is an "Import OPML" button in the sidebar | [T-018](tickets/T-018-opml-import.md) |
