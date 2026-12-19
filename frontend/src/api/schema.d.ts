@@ -42,6 +42,28 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/feeds/import': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Import Feeds
+     * @description Adds every feed in an OPML export, one after another (slow for big files).
+     *
+     *     Always 200 for OPML: a feed's failure is in its row's `status`.
+     */
+    post: operations['import_feeds_api_feeds_import_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/feeds/{feed_id}': {
     parameters: {
       query?: never;
@@ -277,6 +299,31 @@ export interface components {
       /** Database */
       database: boolean;
     };
+    /** ImportResult */
+    ImportResult: {
+      /**
+       * Url
+       * @description The feed URL as written in the file
+       */
+      url: string;
+      status: components['schemas']['ImportStatus'];
+      feed: components['schemas']['FeedResponse'] | null;
+      /** Error */
+      error: string | null;
+    };
+    /**
+     * ImportStatus
+     * @enum {string}
+     */
+    ImportStatus: 'added' | 'already_following' | 'failed';
+    /** OpmlImport */
+    OpmlImport: {
+      /**
+       * Opml
+       * @description The text of an OPML subscription export
+       */
+      opml: string;
+    };
     /** RefreshResponse */
     RefreshResponse: {
       /** Feed Id */
@@ -409,6 +456,39 @@ export interface operations {
       };
       /** @description Fetching the URL failed */
       502: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorDetail'];
+        };
+      };
+    };
+  };
+  import_feeds_api_feeds_import_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OpmlImport'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ImportResult'][];
+        };
+      };
+      /** @description Not an OPML file, or over 1 MB */
+      422: {
         headers: {
           [name: string]: unknown;
         };

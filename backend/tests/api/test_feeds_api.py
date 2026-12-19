@@ -226,3 +226,51 @@ def test_backfill_errors_are_404_and_409(
     response = client.post(f"/api/feeds/{generic.id}/backfill")
     assert response.status_code == 409
     assert response.json() == {"detail": "Feed has no backfill"}
+
+
+def opml(*urls: str) -> str:
+    outlines = "".join(f'<outline xmlUrl="{u}"/>' for u in urls)
+    return f'<?xml version="1.0"?><opml version="2.0"><body>{outlines}</body></opml>'
+
+
+def test_import_is_200_with_a_row_per_feed(
+    client: TestClient, session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    followed = make_feed(feed_url="https://old.example.com/feed.xml")
+    session.commit()
+    new_url, down_url = "https://new.example.com/feed.xml", "https://down.example.com/feed.xml"
+    use_feed(
+        client,
+        lambda r: (
+            httpx.Response(200, content=MURAT) if str(r.url) == new_url else httpx.Response(404)
+        ),
+    )
+
+    response = client.post(
+        "/api/feeds/import", json={"opml": opml(new_url, followed.feed_url, down_url)}
+    )
+
+    assert response.status_code == 200
+    rows = response.json()
+    assert [(r["url"], r["status"]) for r in rows] == [
+        (new_url, "added"),
+        (followed.feed_url, "already_following"),
+        (down_url, "failed"),
+    ]
+    assert rows[0]["feed"]["title"] == "Metadata"
+    assert rows[1]["feed"]["id"] == followed.id
+    assert rows[2]["feed"] is None and "HTTP 404" in rows[2]["error"]
+
+
+def test_import_of_text_that_is_not_opml_is_422(client: TestClient) -> None:
+    use_feed(client, lambda _: httpx.Response(200, content=MURAT))
+    response = client.post("/api/feeds/import", json={"opml": "<html>hi</html>"})
+    assert response.status_code == 422
+    assert response.json() == {"detail": "Not an OPML file"}
+
+
+def test_import_over_the_size_cap_is_422(client: TestClient) -> None:
+    use_feed(client, lambda _: httpx.Response(200, content=MURAT))
+    response = client.post("/api/feeds/import", json={"opml": "x" * 1_000_001})
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["type"] == "string_too_long"

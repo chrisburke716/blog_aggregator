@@ -11,6 +11,7 @@ import { createLink } from '@tanstack/react-router';
 import { useFeeds } from '../../api/feeds';
 import { feedName } from '../../format';
 import { AddFeedButton } from './AddFeedButton';
+import { ImportOpmlButton } from './ImportOpmlButton';
 
 // The List components are divs, not ul: the items are links, and a ul may only hold li.
 const NavItem = createLink(ListItemButton);
@@ -21,6 +22,7 @@ export function FeedSidebar() {
   return (
     <Box component="nav" aria-label="Feeds" sx={{ width: 240, flexShrink: 0 }}>
       <AddFeedButton />
+      <ImportOpmlButton />
       <List component="div" disablePadding>
         <NavItem to="/" activeOptions={activeOptions} activeProps={{ selected: true }}>
           <ListItemText primary="All feeds" />

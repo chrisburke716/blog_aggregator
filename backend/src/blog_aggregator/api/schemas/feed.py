@@ -4,6 +4,7 @@ from typing import Any
 from pydantic import AliasPath, BaseModel, ConfigDict, Field, HttpUrl
 
 from blog_aggregator.models import FeedStatus
+from blog_aggregator.services.feed import ImportStatus
 from blog_aggregator.services.ingestion import RefreshStatus
 
 
@@ -27,6 +28,19 @@ class FeedResponse(BaseModel):
     last_fetched_at: datetime | None
     last_fetch_status: str | None
     last_fetch_error: str | None
+
+
+class OpmlImport(BaseModel):
+    opml: str = Field(max_length=1_000_000, description="The text of an OPML subscription export")
+
+
+class ImportResult(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    url: str = Field(description="The feed URL as written in the file")
+    status: ImportStatus
+    feed: FeedResponse | None
+    error: str | None
 
 
 class RefreshResponse(BaseModel):
