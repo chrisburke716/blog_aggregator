@@ -209,7 +209,7 @@ local server that serves the fixture feeds with a delay, with a second API that 
       the slowest feed (seconds), not the sum of all feeds, and shows results per feed as before.
 - [ ] Open Metadata (murat). If its backfill hadn't been run before, its article list now goes back years
       without your pressing anything.
-- [ ] Leave the app open for more than an hour (or set `BLOG_AGG_POLL_INTERVAL_MINUTES=1` in `backend/.env`
+- [x] Leave the app open for more than an hour (or set `BLOG_AGG_POLL_INTERVAL_MINUTES=1` in `backend/.env`
       and restart). Feeds refresh on their own: new `feed N: ok` log lines every interval, rounded up to a
       5-minute tick.
 - [ ] Press Ctrl-C on `make dev` while it is refreshing. It exits within a few seconds (at worst one feed
