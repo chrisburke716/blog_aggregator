@@ -108,3 +108,8 @@ Steps:
 No architecture exceptions needed. `blocked_by` T-012 is done.
 
 *Go-ahead 2026-12-18*
+
+## Build log
+- **Step 1** OPML parser (`ingestion/opml.py`, stdlib ElementTree). Red: all 9 tests in `test_opml.py` failed on
+  the `NotImplementedError` stub. One fixture file (a nested reader export) instead of a fixtures folder per case;
+  the other cases are inline strings. Green.

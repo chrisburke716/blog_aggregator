@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<opml version="2.0">
+  <head><title>Subscriptions</title></head>
+  <body>
+    <outline text="Distributed systems" title="Distributed systems">
+      <outline type="rss" text="Metadata" xmlUrl="https://muratbuffalo.blogspot.com/feeds/posts/default" htmlUrl="https://muratbuffalo.blogspot.com/"/>
+    </outline>
+    <outline text="ML">
+      <outline type="rss" text="Hamel" xmlUrl=" https://hamel.dev/index.xml " htmlUrl="https://hamel.dev/"/>
+      <outline type="rss" text="Metadata again" xmlUrl="https://muratbuffalo.blogspot.com/feeds/posts/default"/>
+    </outline>
+    <outline type="rss" text="Top level" xmlUrl="https://example.com/feed.xml"/>
+  </body>
+</opml>
