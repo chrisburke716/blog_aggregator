@@ -68,6 +68,11 @@ across folders.
   factory library. Tests can't import from `conftest.py`, so annotate them as `Callable[..., Feed]`.
 - **Fake HTTP:** feeds and pages are served through `httpx.MockTransport` handlers. `blogger_archive(total,
   fail_at=, seen=)` in `conftest.py` is a paginating Blogger feed, for backfill tests.
+- **Threads** (pool, poller, per-feed locks): force the interleaving with `threading.Barrier` / `Event` in the
+  fake HTTP handler (a barrier that breaks when work runs sequentially), never with sleeps; join with a timeout.
+  Each thread opens its own session from the `session_factory` fixture. Code that writes in pool workers
+  leaves the test's session stale: `session.expire_all()` before asserting. Polling tests run one tick with an
+  Event whose `wait` returns True (`tests/services/test_polling.py`).
 - **Data migrations** get a test that upgrades to the revision before, inserts rows, upgrades to head and checks
   them (`test_t017_migration_clears_cached_headers_so_feeds_refetch`).
 - **Migration drift check:** `tests/migrations/test_migrations.py::test_models_match_migrations` fails when a

@@ -2,7 +2,7 @@
 id: T-019
 title: "Scheduled polling + parallel refresh"
 milestone: M3
-status: in-progress
+status: done
 blocked_by: []
 ---
 
@@ -183,6 +183,9 @@ test-first, and every new test failed before its fix. The threaded tests ran 20 
 - A page that keeps failing is retried every tick: settled at the plan gate (open point 3).
 - `defaultdict` lock creation is unsafe without the GIL: we run standard CPython.
 - `get_one` outside the try in `_refresh_one`: it fails only if the DB itself fails (feeds are never deleted).
+
+### Carried over / follow-ups
+- Q-13 (backfill cutoff) is still open; since this ticket the poller backfills full histories automatically, noted on Q-13 in the tracker.
 
 ### Lessons
 - The plan named the SQLite write lock but not the connection pool cap or Python's executor join at exit. A plan
