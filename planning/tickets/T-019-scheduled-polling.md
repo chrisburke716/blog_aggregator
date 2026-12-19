@@ -212,19 +212,21 @@ local server that serves the fixture feeds with a delay, with a second API that 
       timeout, 30s), and doesn't wait for every remaining feed.
 
 ### /qa checks
-- [ ] Refresh all with 6 feeds whose server waits 2s per request (`POST /api/feeds/refresh`): 200 in under 5s
-      (it would take 12s one after another), 6 `ok` rows in feed id order.
-- [ ] Refresh with the UI's **Refresh** button on the same 6 slow feeds: it completes, the articles appear,
-      no console errors.
-- [ ] OPML import of 4 slow feeds plus a homepage whose `<link rel="alternate">` points at one of them: 200 in
+/qa run 2026-12-19 at c34c1ce: all 7 pass. Offline: a local server served fixture feeds with a delay; polling
+checks ran on extra APIs (:8101, :8102) against copies of the QA DB.
+- [x] Refresh all with 6 feeds whose server waits 2s per request (`POST /api/feeds/refresh`): 200 in under 5s
+      (it would take 12s one after another), 6 `ok` rows in feed id order. (QA: HTTP 200 in 2.05s; rows `[(1, ok), (2, ok), (3, ok), (4, ok), (5, ok), (6, ok)]`)
+- [x] Refresh with the UI's **Refresh** button on the same 6 slow feeds: it completes, the articles appear,
+      no console errors. (QA: Refreshing… then done in 2.4s, "No new articles" notice, 6 feeds and their articles listed, console empty; `/var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa/screens/2-refresh-button.png`)
+- [x] OPML import of 4 slow feeds plus a homepage whose `<link rel="alternate">` points at one of them: 200 in
       under 6s, rows in file order, that feed gets one `added` and one `already_following` row with the same
-      feed id, 4 feeds in total.
-- [ ] A second API on :8101 with `BLOG_AGG_POLL_FEEDS=true`, on a DB where every feed's `last_fetched_at` was
+      feed id, 4 feeds in total. (QA: HTTP 200 in 4.10s; feed10 `added` id 8, feed11 `added` 7, home.html `already_following` 8, feed12 `added` 10, feed13 `added` 9; feed count 6 → 10)
+- [x] A second API on :8101 with `BLOG_AGG_POLL_FEEDS=true`, on a DB where every feed's `last_fetched_at` was
       set to two hours ago: within 10s of startup every active feed has a fresh `last_fetched_at` and the log
-      has one `feed N: ok` line per feed. A paused feed is not fetched.
-- [ ] On that API, a Blogger fixture feed (murat) with an unfinished backfill is continued by the first tick:
+      has one `feed N: ok` line per feed. A paused feed is not fetched. (QA: 8s after start, all 10 active feeds had `last_fetched_at` 05:01:21–23 (was 03:01) and 10 `feed N: ok` log lines; paused feed 2 kept 03:01:11, and the server log shows no request for its URL)
+- [x] On that API, a Blogger fixture feed (murat) with an unfinished backfill is continued by the first tick:
       `backfill_state.done` becomes true and the log has a `feed N backfill:` line. The manual
-      `POST /api/feeds/{id}/backfill` still answers 200 afterwards (nothing left to fetch).
-- [ ] SIGINT to the polling API while its first tick has 20 stale feeds whose server waits 5s each (8 in flight,
-      12 queued): the process exits within 8s, and the 12 queued feeds were never fetched (server log).
-- [ ] `BLOG_AGG_REFRESH_ON_STARTUP=true` left in the environment: the API starts normally (the old name is ignored).
+      `POST /api/feeds/{id}/backfill` still answers 200 afterwards (nothing left to fetch). (QA: feed 11 `backfill_state` `{}` → `{"next_start": 4, "done": true}`, log `feed 11 backfill: 0 new, 0 updated`, server got `?start-index=1&max-results=150`; manual backfill → 200 `{"feed_id":11,"new":0,"updated":0}`)
+- [x] SIGINT to the polling API while its first tick has 20 stale feeds whose server waits 5s each (8 in flight,
+      12 queued): the process exits within 8s, and the 12 queued feeds were never fetched (server log). (QA: 8 requests in flight at SIGINT; exited after 4.7s; the server log still had 8 requests 6s later)
+- [x] `BLOG_AGG_REFRESH_ON_STARTUP=true` left in the environment: the API starts normally (the old name is ignored). (QA: the polling API on :8101 was started with it set; health 200 and polling ran)
