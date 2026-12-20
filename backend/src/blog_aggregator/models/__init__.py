@@ -3,6 +3,7 @@
 from blog_aggregator.models.base import Base, TimestampMixin
 from blog_aggregator.models.document import ContentStatus, Document, DocumentSource
 from blog_aggregator.models.feed import Feed, FeedStatus
+from blog_aggregator.models.rating import Prompt, Rater, Rating
 
 __all__ = [
     "Base",
@@ -11,5 +12,8 @@ __all__ = [
     "DocumentSource",
     "Feed",
     "FeedStatus",
+    "Prompt",
+    "Rater",
+    "Rating",
     "TimestampMixin",
 ]

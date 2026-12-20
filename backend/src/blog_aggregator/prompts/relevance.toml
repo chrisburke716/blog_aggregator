@@ -1,0 +1,20 @@
+# Topic relevance: one predicate question per topic, asked of each article (title + start of its text).
+# Editing a topic re-versions only that topic; editing `instructions` re-versions all of them.
+# Old scores stay until backfilled: `make score ARGS="--outdated"`.
+
+instructions = "The article is substantially about {name}: {description}"
+
+[[topic]]
+key = "agent_building"
+name = "agent building"
+description = "designing, building or running LLM agents, coding or not: architectures, tool use, orchestration, memory, harnesses."
+
+[[topic]]
+key = "llm_evals"
+name = "LLM evals"
+description = "evaluating LLMs and LLM apps: eval design, benchmarks, LLM-as-judge, test sets, catching regressions."
+
+[[topic]]
+key = "agentic_sdlc"
+name = "agentic SDLC"
+description = "AI agents in the software lifecycle: agents writing, reviewing or testing code, and how teams change their process around them."

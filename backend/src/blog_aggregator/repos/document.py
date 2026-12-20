@@ -1,7 +1,14 @@
+from enum import StrEnum
+
 from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session, contains_eager
 
 from blog_aggregator.models import Document, Feed, FeedStatus
+
+
+class DocumentSort(StrEnum):
+    NEWEST = "newest"
+    PRIORITY = "priority"
 
 
 def _filtered[*Ts](
@@ -39,15 +46,28 @@ class DocumentRepo:
             .limit(1)
         )
 
-    def list_newest(
-        self, feed_id: int | None, limit: int, offset: int, *, exclude_feed_status: FeedStatus
+    def list_page(
+        self,
+        feed_id: int | None,
+        limit: int,
+        offset: int,
+        *,
+        exclude_feed_status: FeedStatus,
+        sort: DocumentSort = DocumentSort.NEWEST,
     ) -> list[Document]:
+        newest = (
+            func.coalesce(Document.published_at, Document.created_at).desc(),
+            Document.id.desc(),
+        )
+        order = (
+            newest
+            if sort == DocumentSort.NEWEST
+            else (Document.priority.desc().nulls_last(), *newest)
+        )
         query = (
             _filtered(select(Document), feed_id, exclude_feed_status)
             .options(contains_eager(Document.feed))
-            .order_by(
-                func.coalesce(Document.published_at, Document.created_at).desc(), Document.id.desc()
-            )
+            .order_by(*order)
         )
         # shortcut: offset pages shift when new documents arrive between loads; use a keyset cursor
         # on (sort key, id) if the UI pages while ingestion runs.

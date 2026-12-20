@@ -9,6 +9,7 @@ dependencies = [
     "feedparser>=6.0.14",
     "httpx2>=2.18.1",
     "nh3>=0.3.8",
+    "openai>=3.74.1",
     "pydantic-settings>=2.16.4",
     "sqlalchemy>=2.1.10",
     "trafilatura>=2.4.0",

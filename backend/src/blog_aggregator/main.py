@@ -1,3 +1,4 @@
+import logging
 import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -6,11 +7,14 @@ from datetime import timedelta
 from fastapi import FastAPI
 
 from blog_aggregator.api.routers import documents, feeds, health
+from blog_aggregator.clients.decisions import decision_client
 from blog_aggregator.clients.feed import FeedClient, default_http_client
 from blog_aggregator.config import Settings, get_settings
 from blog_aggregator.db import create_db_engine, create_session_factory
 from blog_aggregator.logging_setup import configure_logging
 from blog_aggregator.services.ingestion import poll_feeds
+
+log = logging.getLogger(__name__)
 
 
 def create_app(settings: Settings | None = None, feed_client: FeedClient | None = None) -> FastAPI:
@@ -25,6 +29,9 @@ def create_app(settings: Settings | None = None, feed_client: FeedClient | None 
         app.state.feed_client = feed_client or FeedClient(default_http_client())
         stop = threading.Event()
         poller = None
+        decisions = decision_client(settings)
+        if decisions is None:
+            log.warning("BLOG_AGG_OPENAI_API_KEY is not set: topic scoring is off")
         if settings.poll_feeds:
             # Daemon, so a slow feed doesn't block shutdown.
             poller = app.state.poller = threading.Thread(
@@ -34,6 +41,7 @@ def create_app(settings: Settings | None = None, feed_client: FeedClient | None 
                     app.state.feed_client,
                     timedelta(minutes=settings.poll_interval_minutes),
                     stop,
+                    decisions,
                 ),
                 name="feed-poller",
                 daemon=True,
@@ -46,6 +54,8 @@ def create_app(settings: Settings | None = None, feed_client: FeedClient | None 
         # Closing under a running poll fails every remaining feed; exit reclaims it.
         if poller is None or not poller.is_alive():
             app.state.feed_client.close()
+            if decisions is not None:
+                decisions.close()
         engine.dispose()
 
     app = FastAPI(title="Blog Aggregator", lifespan=lifespan)

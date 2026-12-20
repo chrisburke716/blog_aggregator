@@ -12,6 +12,7 @@ const first: Schemas['DocumentSummary'] = {
   excerpt: 'A look back at the year.',
   word_count: 1200,
   content_status: 'full',
+  priority: 0.8,
 };
 
 export const summaries: Schemas['DocumentSummary'][] = [
@@ -27,12 +28,14 @@ export const summaries: Schemas['DocumentSummary'][] = [
     excerpt: null,
     word_count: null,
     content_status: 'stub',
+    priority: null,
   },
 ];
 
 export const detail: Schemas['DocumentDetail'] = {
   ...first,
   content_html: '<p>Hello <a href="https://example.com/x">there</a>.</p>',
+  scores: [],
 };
 
 export const metadataFeed: Schemas['FeedResponse'] = {

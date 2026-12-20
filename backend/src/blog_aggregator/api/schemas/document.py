@@ -18,10 +18,22 @@ class DocumentSummary(BaseModel):
     excerpt: str | None
     word_count: int | None
     content_status: ContentStatus
+    priority: float | None
+
+
+class TopicScore(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    topic: str
+    name: str
+    score: float
+    model: str | None
+    scored_at: datetime
 
 
 class DocumentDetail(DocumentSummary):
     content_html: str | None
+    scores: list[TopicScore] = []  # filled by the router; required in the response schema
 
 
 class DocumentPage(BaseModel):

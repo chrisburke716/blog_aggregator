@@ -20,11 +20,11 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | M2 | POC: pull articles from 1 RSS feed and display | done | DB (T-008), ingestion (T-009), read API (T-010), article list + page with Refresh (T-011). Q-01/Q-07 to revisit now that the POC runs |
 | M3 | Add feeds manually | done | Feeds API (T-012): add by feed or homepage URL, list, soft remove. Feeds view UI (T-013): sidebar, per-feed pages, add and remove. Second feed (T-017): hamel full posts and stub extraction, Blogger backfill endpoint. OPML import (T-018): sidebar button, per-feed results. Polling (T-019): background poller every 5 min, parallel refresh and import, automatic Blogger backfill. Placeholder dates (T-025): feed dates before 1900 (Hugo's year-1) parse as undated, stored ones cleared by migration. Article rendering (T-020): KaTeX math and Blogger spacing tidied on the article page |
 | M4 | Summaries ("why I'd care") | todo | Comes after M5's first signal: summaries help decide whether to read, not prioritize. T-024. Automatic runs only for articles published on or after 2022-11-01; older and undated ones on demand (Q-13) |
-| M5 | Scoring / rating | todo | First LLM work (goes before M4). Topic relevance from a cheap model, priority = max over topics (T-021), shown and sortable (T-022), criteria scores demote (T-023). Scores versioned by `prompt_hash`; backfill opt-in per dimension. Same 2022-11-01 cutoff for automatic scoring (Q-13) |
+| M5 | Scoring / rating | in-progress | First LLM work (goes before M4). Topic relevance from a cheap model, priority = max over topics (T-021), shown and sortable (T-022), criteria scores demote (T-023). Scores versioned by `prompt_hash`; backfill opt-in per dimension. Same 2022-11-01 cutoff for automatic scoring (Q-13) |
 | M6 | Suggestions (from feeds) | todo | Blocked on Q-02. Views and article states settled in [views-and-states.md](views-and-states.md) (`document_state`, Suggestions/Feeds/Library) |
 | M7 | Suggestions from in-article links | todo | Needs link classification (is it an article?). From T-012: decide where `candidate` feeds and their articles show (feed list and article list hide only what T-012/T-010 say today). From T-008: feedless documents need the partial unique index and `feed_id=None` repo lookups in architecture.md "Sketched, not built". From Q-11: suggested feeds and declining them (not a blocklist, revisitable; status and threshold) |
 | M8 | Accepting feedback (my ratings) | todo | Blocked on Q-06. Includes a one-click "great" rating (replaces favorites, Q-03). Feedback later feeds a personalized relevance score (a profile built over time), on top of the topic scores |
-| M9 | Using feedback: prompt tuning + evals | todo | Wait for real feedback data, not synthetic |
+| M9 | Using feedback: prompt tuning + evals | todo | Wait for real feedback data, not synthetic. Includes comparing the relevance model (OpenAI Decisions, T-021) against Jev and Haiku on that data |
 | M10 | Suggestions from web search | todo | Blocked on Q-10 |
 
 ## Tickets
@@ -51,7 +51,7 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | [T-018](tickets/T-018-opml-import.md) | OPML import | M3 | done | — |
 | [T-019](tickets/T-019-scheduled-polling.md) | Scheduled polling + parallel refresh | M3 | done | — |
 | [T-020](tickets/T-020-article-rendering.md) | Article rendering: math and `<br>` runs | M3 | done | — |
-| [T-021](tickets/T-021-topic-relevance-scoring.md) | Topic relevance scoring (LLM plumbing + first signal) | M5 | todo | — |
+| [T-021](tickets/T-021-topic-relevance-scoring.md) | Topic relevance scoring (LLM plumbing + first signal) | M5 | done | — |
 | [T-022](tickets/T-022-fe-scores-sort.md) | FE: show relevance scores, sort by priority | M5 | todo | T-021 |
 | [T-023](tickets/T-023-criteria-scores.md) | Criteria scores (self-promotion, sensationalism) in priority | M5 | todo | T-021 |
 | [T-024](tickets/T-024-summaries.md) | Summaries: decide whether to read | M4 | todo | T-021 |
@@ -70,7 +70,7 @@ M5 and M4 tickets written 2026-12-19 (T-021..T-024); M6+ tickets still to write.
 | Q-02 | Accepting a suggestion: add article to library, or add its feed? | M6 | Separate actions: "save article" and "follow feed". |
 | Q-03 | ~~Save vs favorite: one concept or two?~~ **Resolved:** no favorite flag. Saved is a queue (saved and not done); "this was great" is a user rating (M8) | Library feature | Rating details at M8. See [views-and-states.md](views-and-states.md) |
 | Q-04 | Relevance — relevant to *what*? Per-topic scores, one topic collection, or a personal profile (evolving)? | M5 | Per-topic scores for a handful of fixed topics (agent building, LLM evals, agentic SDLC); priority = max over topics. Personalized profile later, from M8 feedback. See T-021 |
-| Q-05 | Which score dimensions, on what scale? (sensationalism, sales-pitch, relevance, …) | M5 | Topic relevance + criteria (self-promotion, sensationalism), stored flexibly so dims can be added. Scale per the chosen cheap model (1–5 or a probability), settled in T-021. Evals on the ratings stay binary. |
+| Q-05 | ~~Which score dimensions, on what scale?~~ **Resolved for relevance (T-021):** one 0-1 probability per topic (Decisions API predicate), `scale=prob`; priority = max | M5 | Criteria scores (self-promotion, sensationalism) still to settle in T-023, same `rating` table. Evals on the ratings stay binary. |
 | Q-06 | Do I need "mark irrelevant"? Separate projects/topics? | M8 | Undecided — may fold into Q-04 |
 | Q-07 | ~~Page structure: landing page? Separate feed vs suggestions pages? Per-feed detail page?~~ **Resolved:** named views (Q-01), filters in the URL, search as a header box over all articles, per-feed pages | FE beyond POC | Landing on All feeds until scoring (M5), then Suggestions |
 | Q-08 | ~~When does ingestion happen? On refresh, on schedule? What if the app/laptop is off?~~ **Resolved for the POC (T-009):** as leaned | T-009 (partial), M3 | POC: manual "refresh" endpoint + refresh-on-startup. Scheduling done in T-019 (poller, hourly by default). |
@@ -89,9 +89,9 @@ M5 and M4 tickets written 2026-12-19 (T-021..T-024); M6+ tickets still to write.
 | D-02 | Run model: local processes vs docker-compose | T-005, Q-08 | Local processes (`uv` + Vite) to start; containerize only if needed |
 | D-03 | Python tooling: `uv`, `ruff`, `pytest`, `pyright`/`mypy` | T-005 | uv + ruff + pytest + pyright |
 | D-04 | ~~Libraries: RSS parsing, full-text extraction, article rendering, FE routing~~ **Resolved (T-017):** all in use; trafilatura for stubs with a real URL | T-005, T-006, T-011 | feedparser; trafilatura (if feeds are truncated — T-003); sanitized HTML rendering (DOMPurify); TanStack Router |
-| D-05 | ~~LangGraph vs plain LangChain / direct SDK for LLM features~~ **Resolved:** direct provider SDK behind our own client | M5 | Services call an `LLMClient` in `clients/`, never the SDK, so a second provider or a later switch to LangChain is one adapter. LangGraph only where a feature has real branching (M7 link classification is a candidate) |
+| D-05 | ~~LangGraph vs plain LangChain / direct SDK for LLM features~~ **Resolved:** direct provider SDK behind our own client | M5 | Services call an `LLMClient` in `clients/`, never the SDK, so a second provider or a later switch to LangChain is one adapter. LangGraph only where a feature has real branching (M7 link classification is a candidate). T-021: decisions get their own `DecisionClient` (not a chat API); T-024's chat client is a separate one |
 | D-06 | LangSmith for tracing/evals | M9 | Defer: no evals until real failure modes and feedback exist |
-| D-07 | LLM provider + model tiers, cost budget per article | M5, M4 | Cheap tier (Jev or similar) in T-021, mid tier for summaries in T-024 |
+| D-07 | LLM provider + model tiers, cost budget per article | M5, M4 | **Cheap tier settled (T-021):** OpenAI Decisions API `gpt-6-luna`, ~$0.0002 per article. Mid tier for summaries still open (T-024) |
 | D-08 | ~~Stored content format: raw HTML, cleaned HTML, markdown, or several~~ **Resolved (T-008):** implemented as leaned | T-008 | Per T-003: raw HTML + sanitized display HTML + plain text (LLM/search). Max seen ~29k tokens. |
 | D-10 | Ingestion design for per-source quirks: pagination backfill (Blogger), sitemap backfill, link-out stubs with non-unique guid. **Partly done (T-009):** generic adapter and the dedupe fallback chain; Blogger backfill (detected from `<generator>`) and stub extraction in T-017; sitemap backfill later | T-009, T-017 | Pluggable per-feed-type adapters; dedupe key falls back to hash(feed, title, date). See T-003 findings. |
 | D-09 | Ticket / tracking tool | everything | See T-001 |
@@ -149,3 +149,4 @@ M5 and M4 tickets written 2026-12-19 (T-021..T-024); M6+ tickets still to write.
 | 2026-12-11 | D-04 (libs) | httpx, feedparser, trafilatura (fallback), nh3, pydantic-settings, APScheduler | Adjust as we go |
 | 2026-12-12 | T-004 | Architecture v0 accepted: sync everywhere (threads for parallel fetch/LLM); user + LLM scores in one `rating` table; suggestions as a query; candidate feeds for link/web docs; prompt_hash + `prompt` table for versioning; Vitest + RTL + MSW for FE | [docs/architecture.md](../docs/architecture.md) |
 | 2026-12-11 | Q-12 | "Jev filter" = cheap classifier tier (Jev or similar) for pre-filtering before full LLM | Provider-agnostic |
+| 2026-12-19 | D-07 (cheap tier) | OpenAI Decisions API (`gpt-6-luna`, predicate probabilities) for topic relevance | Spike in T-021: all options cost cents, so we picked the one with native 0-1 probabilities and an existing key. Jev / Haiku comparison deferred to M8/M9 feedback |

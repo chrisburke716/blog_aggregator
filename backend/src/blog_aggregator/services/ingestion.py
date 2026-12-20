@@ -8,6 +8,7 @@ from functools import partial
 
 from sqlalchemy.orm import Session, sessionmaker
 
+from blog_aggregator.clients.decisions import DecisionClient
 from blog_aggregator.clients.feed import FeedClient, FeedFetchError
 from blog_aggregator.ingestion.adapters import blogger
 from blog_aggregator.ingestion.adapters.generic import parse
@@ -21,6 +22,7 @@ from blog_aggregator.models.base import utcnow
 from blog_aggregator.repos.document import DocumentRepo
 from blog_aggregator.repos.feed import FeedRepo
 from blog_aggregator.services.parallel import StoppedError, map_in_sessions
+from blog_aggregator.services.scoring import ScoringService
 
 log = logging.getLogger(__name__)
 
@@ -318,9 +320,11 @@ def poll_feeds(
     client: FeedClient,
     interval: timedelta,
     stop: threading.Event,
+    decisions: DecisionClient | None = None,
 ) -> None:
-    """Background thread: each tick refreshes feeds older than `interval`, then continues
-    unfinished backfills, until `stop` is set. The first tick runs at once."""
+    """Background thread: each tick refreshes feeds older than `interval`, continues unfinished
+    backfills, then scores unscored articles if `decisions` is set, until `stop` is set. The first
+    tick runs at once."""
     while True:
         try:
             with session_factory() as session:
@@ -331,5 +335,13 @@ def poll_feeds(
             return
         except Exception:
             log.exception("feed poll failed")
+        if decisions is not None:
+            try:
+                with session_factory() as session:
+                    ScoringService(session, decisions).score_pending(stop)
+            except StoppedError:
+                return
+            except Exception:
+                log.exception("scoring failed")
         if stop.wait(TICK.total_seconds()):
             return
