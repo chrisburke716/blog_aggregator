@@ -18,7 +18,7 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | M0 | Planning: tech stack, architecture, tracking | done | Stack (T-002), architecture (T-004), testing approach ([docs/testing.md](../docs/testing.md)) |
 | M1 | Project setup: scaffolding, tooling, Claude context | done | Backend (T-005) and frontend (T-006) scaffolds, Claude context (T-007), CI (T-014) and the `/qa` skill (T-015) |
 | M2 | POC: pull articles from 1 RSS feed and display | done | DB (T-008), ingestion (T-009), read API (T-010), article list + page with Refresh (T-011). Q-01/Q-07 to revisit now that the POC runs |
-| M3 | Add feeds manually | in-progress | Feeds API (T-012): add by feed or homepage URL, list, soft remove. Feeds view UI (T-013): sidebar, per-feed pages, add and remove. Second feed (T-017): hamel full posts and stub extraction, Blogger backfill endpoint. OPML import (T-018): sidebar button, per-feed results. Polling (T-019): background poller every 5 min, parallel refresh and import, automatic Blogger backfill. Left: T-020, T-025 |
+| M3 | Add feeds manually | in-progress | Feeds API (T-012): add by feed or homepage URL, list, soft remove. Feeds view UI (T-013): sidebar, per-feed pages, add and remove. Second feed (T-017): hamel full posts and stub extraction, Blogger backfill endpoint. OPML import (T-018): sidebar button, per-feed results. Polling (T-019): background poller every 5 min, parallel refresh and import, automatic Blogger backfill. Placeholder dates (T-025): feed dates before 1900 (Hugo's year-1) parse as undated, stored ones cleared by migration. Left: T-020 |
 | M4 | Summaries ("why I'd care") | todo | Comes after M5's first signal: summaries help decide whether to read, not prioritize. T-024. Automatic runs only for articles published on or after 2022-11-01; older and undated ones on demand (Q-13) |
 | M5 | Scoring / rating | todo | First LLM work (goes before M4). Topic relevance from a cheap model, priority = max over topics (T-021), shown and sortable (T-022), criteria scores demote (T-023). Scores versioned by `prompt_hash`; backfill opt-in per dimension. Same 2022-11-01 cutoff for automatic scoring (Q-13) |
 | M6 | Suggestions (from feeds) | todo | Blocked on Q-02. Views and article states settled in [views-and-states.md](views-and-states.md) (`document_state`, Suggestions/Feeds/Library) |
@@ -55,7 +55,8 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | [T-022](tickets/T-022-fe-scores-sort.md) | FE: show relevance scores, sort by priority | M5 | todo | T-021 |
 | [T-023](tickets/T-023-criteria-scores.md) | Criteria scores (self-promotion, sensationalism) in priority | M5 | todo | T-021 |
 | [T-024](tickets/T-024-summaries.md) | Summaries: decide whether to read | M4 | todo | T-021 |
-| [T-025](tickets/T-025-placeholder-dates.md) | Treat year-1 placeholder dates as undated | M3 | in-progress | — |
+| [T-025](tickets/T-025-placeholder-dates.md) | Treat year-1 placeholder dates as undated | M3 | done | — |
+| [T-026](tickets/T-026-qa-stack-per-worktree.md) | /qa stack per worktree: no port or QA_DIR collisions | — | todo | — |
 
 M5 and M4 tickets written 2026-12-19 (T-021..T-024); M6+ tickets still to write.
 
@@ -102,6 +103,7 @@ M5 and M4 tickets written 2026-12-19 (T-021..T-024); M6+ tickets still to write.
 | Date | ID | Decision | Notes |
 |------|----|----------|-------|
 | 2026-12-19 | T-025 | Undated documents (`published_at` NULL, including Hugo's year-1 placeholder) keep T-010's `created_at` fallback in list ordering; they don't sort last | One undated page today (Lil'Log's FAQ); it sinks as new posts arrive. Revisit if undated pages become common |
+| 2026-12-19 | T-025 | Feed dates before 1900 are parsed as undated (NULL), not only year 1: feedparser shifts Hugo's `0001-01-01` placeholder to year 100 at `+0100` (1400 at `+1400`) | architecture.md data model (`published_at`); found in review |
 | 2026-12-19 | Q-13 | No ingestion cutoff: backfill keeps taking whole histories. Instead, LLM work (M4 summaries, M5 scoring) runs automatically only for articles with `published_at` on or after a fixed 2022-11-01 (ChatGPT's release, not a rolling window); older and undated articles are processed on demand. A year-1 date (Hugo's placeholder for undated pages) is parsed as undated (T-025) | Data on 2026-12-19: 795 of 1,313 articles predate the cutoff (murat 589); the only undated entry is Lil'Log's FAQ page. architecture.md "Sketched, not built" |
 | 2026-12-19 | D-05 | LLM features use the provider SDK directly, behind a thin `LLMClient` in `clients/`; no LangChain. Low risk: the client/service boundary keeps a switch to one adapter. Structured output via the SDK's JSON schema support; LangSmith (D-06) can still trace plain SDK calls | [architecture.md](../docs/architecture.md) |
 | 2026-12-18 | T-019 | Polling is a stdlib daemon thread (no APScheduler): every 5 min it refreshes active feeds older than `BLOG_AGG_POLL_INTERVAL_MINUTES` (env only, default 60), then continues unfinished Blogger backfills. Refresh all and OPML import run feeds in parallel on a thread pool but stay synchronous. Refreshes write only at commit, under a per-feed lock instead of one process-wide lock | [T-019](tickets/T-019-scheduled-polling.md) |

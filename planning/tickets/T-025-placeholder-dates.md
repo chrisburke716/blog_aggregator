@@ -2,7 +2,7 @@
 id: T-025
 title: "Treat year-1 placeholder dates as undated"
 milestone: M3
-status: in-progress
+status: done
 blocked_by: []
 ---
 
@@ -94,6 +94,7 @@ Dropped:
 - `/qa`'s `stack.sh` has fixed ports and a fixed `QA_DIR`, so two tickets running `/qa` in parallel worktrees
   collide (T-020's stack held :8100). This run used its own ports by hand; `stack.sh` should take a port offset
   or derive ports and `QA_DIR` from the worktree.
+  Carried to T-026.
 
 ## Manual QA
 Only real data has a year-1 date (Lil'Log's FAQ); the fixture feeds don't. `data/app.db` is already migrated;
