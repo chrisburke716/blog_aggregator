@@ -91,3 +91,26 @@ Dropped:
 - Never `sed` a tracker row by its status cells; anchor on the ticket id. Two rows looked identical.
 - Plan-time dedupe check was right for the data but should have also run feedparser on offset variants of
   the placeholder: the parser, not the feed, decides what year arrives.
+
+## Manual QA
+Only real data has a year-1 date (Lil'Log's FAQ); the fixture feeds don't. `data/app.db` is already migrated;
+a pre-migration copy is at
+`/private/tmp/claude-503/-Users-chris-Projects-blog-aggregator/6ce937b7-9c0c-4c24-9529-9c327f767bfd/scratchpad/app-before-t025.db`.
+
+### Walkthrough
+- [ ] `make dev` + `make dev-fe`, open "All articles" and scroll to the very bottom: the last article is a real
+  2007 murat post, no longer "FAQ".
+- [ ] Open the Lil'Log feed page in the sidebar: "FAQ" appears with no date next to it, among the posts fetched
+  at the same time as it.
+- [ ] Open "FAQ": the article view renders with no date, no "0001".
+
+### /qa checks
+- [ ] On a copy of the pre-migration backup, `alembic upgrade head` clears row 1231's `published_at` and
+  `source_updated_at`, and the count of non-NULL dates otherwise stays the same (no real date touched).
+- [ ] With the API on that migrated copy, `GET /api/documents?page_size=1000` has the FAQ with
+  `published_at: null`, and no item has a date starting `0001`.
+- [ ] The last item of `GET /api/documents` (oldest) is not the FAQ.
+- [ ] Refresh the Lil'Log feed (`POST /api/feeds/<id>/refresh` or the refresh button) against the live feed:
+  FAQ's `published_at` stays null and no second FAQ row appears.
+- [ ] UI on the migrated copy: the FAQ row in the Lil'Log list shows a blank date, no layout gap or "Invalid
+  Date"; no console errors.
