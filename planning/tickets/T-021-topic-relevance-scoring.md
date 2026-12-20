@@ -236,19 +236,20 @@ required in the generated TS types. Frontend test fixtures gained `priority` and
 5. The app at :5173 looks exactly as before: the list is still newest first, and nothing about scores shows (T-022).
 
 ### /qa checks
-1. [ ] With no OpenAI key, the API starts and logs "BLOG_AGG_OPENAI_API_KEY is not set: topic scoring is off".
-   `GET /api/documents` returns 200 with `priority: null` on every item.
-2. [ ] `make score` against the QA DB, answering `n`: it prints a count and a ~$ estimate, and the DB has no
-   `rating` rows afterwards.
-3. [ ] `make score ARGS=--yes` (real API, fixture articles since the cutoff): every article in the window gets
-   one rating per topic, and an immediate re-run reports "0 articles".
-4. [ ] `make score ARGS="--since 2019-01-01"` exits with an error naming `--pre-cutoff`, and makes no API call.
-5. [ ] `GET /api/documents?sort=priority`: priorities are non-increasing, then the unscored (pre-cutoff)
-   articles with `null`. `GET /api/documents` (default) is still newest first.
-6. [ ] `GET /api/documents?sort=bogus` returns 422.
-7. [ ] `GET /api/documents/<scored id>`: `scores` has three entries with topic, name, score in [0, 1], model
-   and a UTC `scored_at`. An unscored article has `scores: []`.
-8. [ ] UI: the article list and an article page render with the new API fields, with no console errors or
-   warnings.
+/qa run 2026-12-20 at 3a36502:
+1. [x] With no OpenAI key, the API starts and logs "BLOG_AGG_OPENAI_API_KEY is not set: topic scoring is off".
+   `GET /api/documents` returns 200 with `priority: null` on every item. (QA: api.log has the warning; `GET /api/documents` 200, 11 items, every `priority` null)
+2. [x] `make score` against the QA DB, answering `n`: it prints a count and a ~$ estimate, and the DB has no
+   `rating` rows afterwards. (QA: "10 articles to score … ~6,072 input tokens, ~$0.00"; answered n → 0 rating rows)
+3. [x] `make score ARGS=--yes` (real API, fixture articles since the cutoff): every article in the window gets
+   one rating per topic, and an immediate re-run reports "0 articles". (QA: "scored 10 of 10"; 30 rows = 10 docs × 3 dimensions; re-run "0 articles to score")
+4. [x] `make score ARGS="--since 2019-01-01"` exits with an error naming `--pre-cutoff`, and makes no API call. (QA: "error: --since before 2022-11-01 needs --pre-cutoff", no request logged)
+5. [x] `GET /api/documents?sort=priority`: priorities are non-increasing, then the unscored (pre-cutoff)
+   articles with `null`. `GET /api/documents` (default) is still newest first. (QA: priority order 0.86, 0.62, 0.61, 0.58, 0.5, 0.29, 0.25, 0.15, 0.14, 0.13, null (the 2020 article); default order newest first, 2026-12-09 … 2020-01-01)
+6. [x] `GET /api/documents?sort=bogus` returns 422. (QA: 422)
+7. [x] `GET /api/documents/<scored id>`: `scores` has three entries with topic, name, score in [0, 1], model
+   and a UTC `scored_at`. An unscored article has `scores: []`. (QA: "Inspect AI…" 0.86: agent building 0.80, LLM evals 0.86, agentic SDLC 0.16, gpt-6-luna, `scored_at` ends in Z; the unscored article has `scores: []` and priority null)
+8. [x] UI: the article list and an article page render with the new API fields, with no console errors or
+   warnings. (QA: list and article page rendered, console clean; screens/8-list.png, 8-article.png)
 9. [ ] With `make dev` and real feeds, a newly ingested article gets a priority within one poll tick. Tests
-   cover this offline; the QA stack doesn't poll.
+   cover this offline; the QA stack doesn't poll. (needs you: needs real feeds and polling, which the QA stack turns off; walkthrough step 2 covers it)
