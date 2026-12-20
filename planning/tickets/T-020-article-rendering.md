@@ -126,7 +126,7 @@ Dropped:
 - `<div><p><br></p></div>` leaves an empty div: no gap without padding, and the `<br>` rule now keeps it anyway.
   _[ponytail]_
 - `shortcut:` comment for money followed by math: mostly fixed by the prose rule. The rest ("pay $5 per $n$") is
-  covered by the comment on `PROSE`. _[spec]_
+  marked with a `shortcut:` comment. _[spec]_
 - "5$ prices" (a closing-side `$` amount): no case in the stored data. _[ponytail]_
 
 ### Lessons
