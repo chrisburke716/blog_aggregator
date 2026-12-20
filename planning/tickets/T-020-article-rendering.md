@@ -81,3 +81,10 @@ Docs: the frontend skill's "Article HTML" section gets the tidy + math step and 
 No architecture exceptions needed beyond point 3. No open `Q-`/`D-` questions touched; `blocked_by` is empty.
 
 *Go-ahead 2026-12-19*
+
+## Build log
+**Step 1** Red: 5 of 8 `articleHtml.test.ts` tests failed against a no-op `tidySpacing` (spacers kept, a 4-`<br>`
+run kept); the 3 "keeps" tests passed, as they should. Built `tidySpacing` and wired it into `ArticleContent`.
+Deviation: instead of `RETURN_DOM_FRAGMENT`, the sanitized string goes into a `<template>` (DOMPurify types the
+DOM returns as nullable; a template is inert and never null). The existing article-page tests (scripts stripped,
+link `target`, lazy images) still pass.
