@@ -214,8 +214,15 @@ export interface components {
       /** Word Count */
       word_count: number | null;
       content_status: components['schemas']['ContentStatus'];
+      /** Priority */
+      priority: number | null;
       /** Content Html */
       content_html: string | null;
+      /**
+       * Scores
+       * @default []
+       */
+      scores: components['schemas']['TopicScore'][];
     };
     /** DocumentPage */
     DocumentPage: {
@@ -224,6 +231,11 @@ export interface components {
       /** Total */
       total: number;
     };
+    /**
+     * DocumentSort
+     * @enum {string}
+     */
+    DocumentSort: 'newest' | 'priority';
     /** DocumentSummary */
     DocumentSummary: {
       /** Id */
@@ -245,6 +257,8 @@ export interface components {
       /** Word Count */
       word_count: number | null;
       content_status: components['schemas']['ContentStatus'];
+      /** Priority */
+      priority: number | null;
     };
     /** ErrorDetail */
     ErrorDetail: {
@@ -343,6 +357,22 @@ export interface components {
      * @enum {string}
      */
     RefreshStatus: 'ok' | 'not_modified' | 'error';
+    /** TopicScore */
+    TopicScore: {
+      /** Topic */
+      topic: string;
+      /** Name */
+      name: string;
+      /** Score */
+      score: number;
+      /** Model */
+      model: string | null;
+      /**
+       * Scored At
+       * Format: date-time
+       */
+      scored_at: string;
+    };
     /** ValidationError */
     ValidationError: {
       /** Location */
@@ -674,6 +704,7 @@ export interface operations {
         feed_id?: number | null;
         limit?: number;
         offset?: number;
+        sort?: components['schemas']['DocumentSort'];
       };
       header?: never;
       path?: never;

@@ -5,11 +5,12 @@ from sqlalchemy.orm import Session
 
 from blog_aggregator.models import Document, Feed, FeedStatus
 from blog_aggregator.repos.document import DocumentRepo
+from blog_aggregator.repos.rating import RatingRepo
 from blog_aggregator.services.document import DocumentNotFoundError, DocumentService
 
 
 def service(session: Session) -> DocumentService:
-    return DocumentService(DocumentRepo(session))
+    return DocumentService(DocumentRepo(session), RatingRepo(session))
 
 
 def test_missing_document_raises_not_found(session: Session) -> None:

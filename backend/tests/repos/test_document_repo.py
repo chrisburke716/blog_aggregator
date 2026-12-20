@@ -122,7 +122,7 @@ def test_list_is_newest_first_with_undated_documents_placed_by_created_at(
     tie_a = make_document(published_at=datetime(2026, 3, 1, tzinfo=UTC))
     tie_b = make_document(published_at=datetime(2026, 3, 1, tzinfo=UTC))
 
-    got = DocumentRepo(session).list_newest(
+    got = DocumentRepo(session).list_page(
         feed_id=None, limit=10, offset=0, exclude_feed_status=FeedStatus.REMOVED
     )
 
@@ -143,7 +143,7 @@ def test_list_and_count_exclude_only_the_given_feed_status(
 
     ids = {
         d.id
-        for d in repo.list_newest(
+        for d in repo.list_page(
             feed_id=None, limit=10, offset=0, exclude_feed_status=FeedStatus.REMOVED
         )
     }
@@ -165,15 +165,13 @@ def test_feed_filter_keeps_that_feeds_documents_and_hides_a_removed_feed(
 
     assert [
         d.id
-        for d in repo.list_newest(
+        for d in repo.list_page(
             feed_id=feed.id, limit=10, offset=0, exclude_feed_status=FeedStatus.REMOVED
         )
     ] == [mine.id]
     assert repo.count(feed_id=feed.id, exclude_feed_status=FeedStatus.REMOVED) == 1
     assert (
-        repo.list_newest(
-            feed_id=gone.id, limit=10, offset=0, exclude_feed_status=FeedStatus.REMOVED
-        )
+        repo.list_page(feed_id=gone.id, limit=10, offset=0, exclude_feed_status=FeedStatus.REMOVED)
         == []
     )
     assert repo.count(feed_id=gone.id, exclude_feed_status=FeedStatus.REMOVED) == 0
@@ -187,7 +185,7 @@ def test_pages_cover_the_list_without_gaps_or_repeats(
     repo = DocumentRepo(session)
     everything = [
         d.id
-        for d in repo.list_newest(
+        for d in repo.list_page(
             feed_id=None, limit=10, offset=0, exclude_feed_status=FeedStatus.REMOVED
         )
     ]
@@ -195,7 +193,7 @@ def test_pages_cover_the_list_without_gaps_or_repeats(
     pages = [
         [
             d.id
-            for d in repo.list_newest(
+            for d in repo.list_page(
                 feed_id=None, limit=2, offset=off, exclude_feed_status=FeedStatus.REMOVED
             )
         ]
@@ -213,7 +211,7 @@ def test_list_leaves_body_columns_unloaded(
     session.commit()
 
     with Session(engine) as fresh:
-        (got,) = DocumentRepo(fresh).list_newest(
+        (got,) = DocumentRepo(fresh).list_page(
             feed_id=None, limit=10, offset=0, exclude_feed_status=FeedStatus.REMOVED
         )
         assert set(BODY_COLUMNS) <= inspect(got).unloaded

@@ -4,7 +4,9 @@ from datetime import UTC, datetime
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from blog_aggregator.models import ContentStatus, Document, DocumentSource, Feed
+from blog_aggregator.models import ContentStatus, Document, DocumentSource, Feed, Rater, Rating
+from blog_aggregator.repos.rating import PromptRepo, RatingRepo
+from blog_aggregator.services.topics import load_topics
 
 CONTENT_FIELDS = {"content_html", "content_raw_html", "content_text"}
 
@@ -105,3 +107,61 @@ def test_feedless_document_lists_with_no_feed_title(client: TestClient, session:
 
     assert item["feed_id"] is None
     assert item["feed_title"] is None
+
+
+def test_sort_by_priority_puts_highest_first_and_unscored_last(
+    client: TestClient, session: Session, make_document: Callable[..., Document]
+) -> None:
+    unscored = make_document(published_at=datetime(2026, 3, 5, tzinfo=UTC))
+    low = make_document(published_at=datetime(2026, 3, 4, tzinfo=UTC), priority=0.2)
+    high_old = make_document(published_at=datetime(2026, 3, 1, tzinfo=UTC), priority=0.9)
+    high_new = make_document(published_at=datetime(2026, 3, 3, tzinfo=UTC), priority=0.9)
+    session.commit()
+
+    by_priority = client.get("/api/documents", params={"sort": "priority"}).json()["items"]
+    default = client.get("/api/documents").json()["items"]
+
+    assert [i["id"] for i in by_priority] == [high_new.id, high_old.id, low.id, unscored.id]
+    assert [i["priority"] for i in by_priority] == [0.9, 0.9, 0.2, None]
+    assert [i["id"] for i in default] == [unscored.id, low.id, high_new.id, high_old.id]
+
+
+def test_an_unknown_sort_is_rejected(client: TestClient) -> None:
+    assert client.get("/api/documents", params={"sort": "random"}).status_code == 422
+
+
+def test_detail_shows_the_latest_score_per_current_topic(
+    client: TestClient, session: Session, make_document: Callable[..., Document]
+) -> None:
+    doc = make_document(priority=0.7)
+    topic = load_topics()[0]
+    ratings, prompts = RatingRepo(session), PromptRepo(session)
+    prompts.ensure(topic.prompt_hash, topic.dimension, topic.instructions)
+    for dimension, score in [
+        (topic.dimension, 0.1),
+        (topic.dimension, 0.7),
+        ("relevance:gone", 0.99),
+    ]:
+        ratings.add(
+            Rating(
+                document_id=doc.id,
+                dimension=dimension,
+                score=score,
+                scale="prob",
+                rater=Rater.LLM,
+                model="gpt-6-luna",
+            )
+        )
+    session.commit()
+
+    body = client.get(f"/api/documents/{doc.id}").json()
+
+    assert body["priority"] == 0.7
+    (score,) = body["scores"]
+    assert (score["topic"], score["name"], score["score"], score["model"]) == (
+        topic.key,
+        topic.name,
+        0.7,
+        "gpt-6-luna",
+    )
+    assert score["scored_at"].endswith("Z")
