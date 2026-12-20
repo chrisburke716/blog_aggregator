@@ -62,16 +62,22 @@ Docs: the frontend skill's "Article HTML" section gets the tidy + math step and 
      Catches every money case above; still misses odd ones ("$5 and $ signs").
    - (c) only `\(...\)`, `$$...$$`, `\[...\]`: no false positives, but leaves almost all real math raw.
    **Recommend: (b).** It's the only option that renders murat's and lilian's math without mangling money.
+   *Settled 2026-12-19: (b), own matcher with the closing-`$`-not-before-a-digit rule; bad TeX stays as text.*
 2. **All feeds or murat only.** **Recommend: all feeds.** lilian uses the same syntax, and the rule in point 1
    keeps money safe; a per-feed switch would need a schema field for one blog.
+   *Settled 2026-12-19: all feeds.*
 3. **KaTeX's stylesheet** (`katex/dist/katex.min.css`, plus its fonts, bundled by Vite, so it works offline).
    The frontend skill allows no CSS files beyond the global reset; KaTeX math is unreadable without its CSS.
    **Recommend: allow this one library stylesheet,** imported in `ArticleContent.tsx`, and say so in the skill.
    (Lazy-loading KaTeX only for posts with math: skipped, single-user local app; ~280 KB.)
+   *Settled 2026-12-19: allowed; KaTeX's CSS is the one library stylesheet, imported in `ArticleContent.tsx`.*
 4. **How far to tidy spacing.** The ticket says `<br>` runs, but most gaps (the "Best of" post included) come
    from empty `<p><br></p>` spacer paragraphs.
    - (a) remove empty spacer paragraphs and cut `<br>` runs to two (one blank line kept, as authors intend)
    - (b) `<br>` runs only (to one or two), leave spacer paragraphs
    **Recommend: (a).** (b) leaves the "Best of" gaps that motivated the ticket.
+   *Settled 2026-12-19: (a), remove empty spacer paragraphs and cut `<br>` runs to two.*
 
 No architecture exceptions needed beyond point 3. No open `Q-`/`D-` questions touched; `blocked_by` is empty.
+
+*Go-ahead 2026-12-19*
