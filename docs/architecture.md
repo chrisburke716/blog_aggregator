@@ -149,6 +149,9 @@ isn't the site URL. Otherwise `sha256(feed_id, title, published_at)`. Re-ingesti
 - **document_analysis** (M4): `document_id, kind (summary | why_care | topics), payload JSON, model,
   prompt_hash, created_at`.
 - **prompt** (M4): `hash pk, name, template, created_at`. See "Prompt versioning" below.
+- **LLM cutoff** (M4, M5, Q-13): automatic summaries and scoring only for documents with `published_at` on or
+  after 2022-11-01. Older and undated documents (`published_at` NULL) are processed on demand only. Ingestion
+  has no cutoff.
 - **document_state** (library, M6): one row per document: a `triage` enum (`new` | `saved` | `dismissed`) plus
   `triaged_at`, `done_at` (finished reading) and `opened_at` (signal only). Triage moves are enforced in the
   service; done and opened are independent of triage. No favorite flag: that's a user rating. States and allowed
