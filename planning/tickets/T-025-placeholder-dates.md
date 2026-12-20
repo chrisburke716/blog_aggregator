@@ -2,7 +2,7 @@
 id: T-025
 title: "Treat year-1 placeholder dates as undated"
 milestone: M3
-status: todo
+status: in-progress
 blocked_by: []
 ---
 
@@ -19,3 +19,38 @@ blocked_by: []
   documents should sort last.
 - Undated documents count as before the Q-13 LLM cutoff: no automatic LLM processing.
 - Dedupe keys only use the date when an entry has no guid; check that a changed date can't create a duplicate.
+
+## Plan
+Backend only. User-visible: Lil'Log's FAQ page shows no date (the list already renders `null` as blank) and
+moves from the bottom of "All articles" to wherever its `created_at` puts it. No API or schema change.
+
+1. **Parse year-1 as undated** (`ingestion/adapters/generic.py` `_utc`). `_utc` returns `None` for year 1, so
+   both `published_at` and `source_updated_at` get it. Tests (`tests/ingestion/test_generic_adapter.py`, inline
+   RSS like the existing tests):
+   - an entry with `pubDate` `Mon, 01 Jan 0001 00:00:00 +0000` parses with `published_at` `None`;
+   - a year-1 `updated` (Atom) parses with `source_updated_at` `None`;
+   - a normal date in the same feed still parses (guards against over-matching).
+   The Blogger adapter delegates entry parsing to the generic one, so it is covered too.
+2. **Data migration** (`alembic/versions/<rev>_clear_year_1_dates.py`, data only, like the T-017 one):
+   `UPDATE document SET published_at = NULL WHERE published_at < '0002-01-01'`, same for `source_updated_at`.
+   SQLite stores `UTCDateTime` as text (`'0001-01-01 00:00:00.000000'`), so the string compare is exact.
+   Downgrade: no-op (the placeholder carried no information). Test (`tests/migrations/test_migrations.py`):
+   upgrading from the previous head turns a year-1 `published_at`/`source_updated_at` into NULL and leaves a
+   real date untouched.
+3. **Verify** `make check`, then `make migrate` on `data/app.db` and confirm the FAQ row (id 1231) is NULL.
+
+Checked, no change needed:
+- Dedupe: the date only enters the key in the hash fallback (no usable guid *and* the link equals the site
+  URL). The FAQ has a guid and its own link, so its key doesn't move and no duplicate appears.
+- Refresh won't re-break the row: the parser now yields `None`, and the row is only rewritten when
+  `source_updated_at` changes.
+- Q-13: undated counts as before the LLM cutoff (already in architecture.md); nothing to build here.
+
+### Open points
+1. **Where should undated documents sort?** Today undated falls back to `created_at` (T-010), which puts the FAQ
+   near the top of "All articles" until newer posts push it down. Options: (a) keep the `created_at` fallback;
+   (b) sort undated last (changes T-010's ordering for every undated row, including future ones).
+   **Recommend: (a).** It's one page, it sinks as new posts arrive, and stubs or feeds that omit dates
+   genuinely are "new when we first saw them". Revisit only if undated pages become common.
+
+No architecture exceptions needed.
