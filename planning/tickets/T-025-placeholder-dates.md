@@ -91,6 +91,9 @@ Dropped:
 - Never `sed` a tracker row by its status cells; anchor on the ticket id. Two rows looked identical.
 - Plan-time dedupe check was right for the data but should have also run feedparser on offset variants of
   the placeholder: the parser, not the feed, decides what year arrives.
+- `/qa`'s `stack.sh` has fixed ports and a fixed `QA_DIR`, so two tickets running `/qa` in parallel worktrees
+  collide (T-020's stack held :8100). This run used its own ports by hand; `stack.sh` should take a port offset
+  or derive ports and `QA_DIR` from the worktree.
 
 ## Manual QA
 Only real data has a year-1 date (Lil'Log's FAQ); the fixture feeds don't. `data/app.db` is already migrated;
@@ -101,16 +104,17 @@ a pre-migration copy is at
 - [ ] `make dev` + `make dev-fe`, open "All articles" and scroll to the very bottom: the last article is a real
   2007 murat post, no longer "FAQ".
 - [ ] Open the Lil'Log feed page in the sidebar: "FAQ" appears with no date next to it, among the posts fetched
-  at the same time as it.
+  at the same time as it (today that is the top of the Lil'Log list).
 - [ ] Open "FAQ": the article view renders with no date, no "0001".
 
 ### /qa checks
-- [ ] On a copy of the pre-migration backup, `alembic upgrade head` clears row 1231's `published_at` and
-  `source_updated_at`, and the count of non-NULL dates otherwise stays the same (no real date touched).
-- [ ] With the API on that migrated copy, `GET /api/documents?page_size=1000` has the FAQ with
-  `published_at: null`, and no item has a date starting `0001`.
-- [ ] The last item of `GET /api/documents` (oldest) is not the FAQ.
+/qa run 2026-12-19 at 37418b5: own stack on :8200/:5373 (the T-020 session's /qa stack held :8100), DB = migrated copy of the pre-T-025 backup.
+- [x] On a copy of the pre-migration backup, `alembic upgrade head` clears row 1231's `published_at` and
+  `source_updated_at`, and the count of non-NULL dates otherwise stays the same (no real date touched). (QA: before 1315 `published_at` / 899 `source_updated_at` non-NULL, row 1231 `'0001-01-01 …'`,NULL; after upgrade `53a0348f1ae1 -> 31cd80d5b3f1`: 1314 / 899, row 1231 NULL,NULL)
+- [x] With the API on that migrated copy, `GET /api/documents?page_size=1000` has the FAQ with
+  `published_at: null`, and no item has a date starting `0001`. (QA: page size caps at 200, so paged `limit`/`offset` over all 1315: FAQ id 1231 `published_at: null`, zero `0001` dates)
+- [x] The last item of `GET /api/documents` (oldest) is not the FAQ. (QA: last is id 912 "I am sorry officer…" 2007-08-03; FAQ is 5th overall, between 2026-12-19 and 2026-12-18 posts)
 - [ ] Refresh the Lil'Log feed (`POST /api/feeds/<id>/refresh` or the refresh button) against the live feed:
-  FAQ's `published_at` stays null and no second FAQ row appears.
-- [ ] UI on the migrated copy: the FAQ row in the Lil'Log list shows a blank date, no layout gap or "Invalid
-  Date"; no console errors.
+  FAQ's `published_at` stays null and no second FAQ row appears. (needs you: hits the live feed, which the QA stack never fetches; after `make dev` polls, `sqlite3 data/app.db "select id, published_at from document where title='FAQ'"` should show one row, NULL)
+- [x] UI on the migrated copy: the FAQ row in the Lil'Log list shows a blank date, no layout gap or "Invalid
+  Date"; no console errors. (QA: Lil'Log list row reads "FAQ / Lil'Log / Q: How can I…" with no "·" or date, other rows "Lil'Log · Jul 3, 2026"; article view has no 0001/Invalid Date; console only vite debug + DevTools hint; /private/tmp/claude-503/-Users-chris-Projects-blog-aggregator/6ce937b7-9c0c-4c24-9529-9c327f767bfd/scratchpad/qa/screens/5-faq-list.png, 5-faq-article.png)
