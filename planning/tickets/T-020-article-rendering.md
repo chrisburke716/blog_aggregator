@@ -2,7 +2,7 @@
 id: T-020
 title: "Article rendering: math and <br> runs"
 milestone: M3
-status: in-progress
+status: done
 blocked_by: []
 ---
 
@@ -81,6 +81,10 @@ Docs: the frontend skill's "Article HTML" section gets the tidy + math step and 
 No architecture exceptions needed beyond point 3. No open `Q-`/`D-` questions touched; `blocked_by` is empty.
 
 *Go-ahead 2026-12-19*
+
+## Carried over (out of scope, not deferred work)
+- List excerpts are plain text and keep raw `$...$`; nothing planned.
+- "pay $5 per $n$" still renders "5 per " as math (`shortcut:` comment in `articleHtml.ts`); revisit if a real post hits it.
 
 ## Build log
 **Step 1** Red: 5 of 8 `articleHtml.test.ts` tests failed against a no-op `tidySpacing` (spacers kept, a 4-`<br>`

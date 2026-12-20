@@ -123,8 +123,8 @@ Feed content is untrusted. The backend sanitizes it with nh3, and the frontend s
   via `sx`.
 - After sanitizing, `ArticleContent` tidies the HTML in an inert `<template>` (`features/articles/articleHtml.ts`):
   it drops Blogger's empty `<p><br></p>` spacers, cuts `<br>` runs to two, and renders LaTeX with KaTeX
-  (`$$..$$`, `\[..\]`, `\(..\)`, and `$..$` only when the closing `$` isn't followed by a digit, so money stays
-  text; code and `pre` are skipped; TeX that fails to parse stays as text). KaTeX's output is safe to add after
+  (`$$..$$`, `\[..\]`, `\(..\)`, and `$..$` only when the closing `$` isn't followed by a digit and the span isn't plain
+  words with no TeX command, so money stays text; code and `pre` are skipped; TeX that fails to parse stays as text). KaTeX's output is safe to add after
   DOMPurify because it escapes its input and `trust` stays off, so `\href` can't make links.
 - Links the app itself renders to external sites also use `target="_blank" rel="noopener noreferrer"`.
 
