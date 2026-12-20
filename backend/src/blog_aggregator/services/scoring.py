@@ -73,7 +73,7 @@ class ScoringService:
             # shortcut: a refused topic or a failing article is retried every pass with no backoff,
             # add an error record if that shows up in the logs.
             scores = self.client.predicates(
-                _input(document), {t.key: t.instructions for t in topics}
+                article_input(document), {t.key: t.instructions for t in topics}
             )
         except DecisionError as exc:
             log.warning("scoring document %d failed: %s", document_id, exc)
@@ -99,6 +99,6 @@ class ScoringService:
         return True
 
 
-def _input(document: Document) -> str:
+def article_input(document: Document) -> str:
     body = (document.content_text or document.excerpt or "")[:INPUT_CHARS]
     return f"{document.title or ''}\n\n{body}".strip()

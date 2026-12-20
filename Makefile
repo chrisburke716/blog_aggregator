@@ -1,4 +1,4 @@
-.PHONY: install dev dev-fe test lint format typecheck check migrate seed seed-fixtures gen-api
+.PHONY: install dev dev-fe test lint format typecheck check migrate seed seed-fixtures score gen-api
 
 BACKEND := cd backend &&
 FRONTEND := cd frontend &&
@@ -39,6 +39,9 @@ seed:  ## Add the murat feed to data/app.db (ingested on the next startup or ref
 
 seed-fixtures:  ## Ingest backend/tests/fixtures/feeds into the DB offline (for /qa)
 	$(BACKEND) uv run python -m blog_aggregator.seed --fixtures
+
+score:  ## Score articles on topic relevance; asks first. ARGS="--help" for options
+	$(BACKEND) uv run python -m blog_aggregator.score $(ARGS)
 
 gen-api:  ## Regenerate the frontend's API types from the backend's OpenAPI schema
 	$(FRONTEND) npm run gen:api
