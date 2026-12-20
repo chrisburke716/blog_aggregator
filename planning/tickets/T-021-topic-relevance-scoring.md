@@ -160,25 +160,33 @@ Every step was written test-first. Each red run failed for the right reason: `No
 the new `poll_feeds` argument, missing `priority`, and `sort` being accepted. Collection errors came first and
 were fixed with stubs.
 
-- **Step 1:** `openai` 3.74.1 has `client.decisions.create`, so no HTTP fallback was needed. A refused
-  question is dropped from the result instead of raising, so the other topics still count. Added
-  `decision_client(settings)`, which returns None when there's no key; it's shared by `main.py` and `make
-  score`. `conftest` forces `openai_api_key=None`, so tests never read the real key from `backend/.env`.
-- **Step 2:** topics moved to `services/topics.py` instead of the planned `services/prompts.py`.
-- **Step 3:** "latest" means highest `rating.id`, not `created_at`, so two rows in the same second still
-  order. `needing()` also excludes articles of removed feeds.
-- **Step 4:** a refused topic gets no row, so that article is asked again each tick (a `shortcut:` comment marks it).
-- **Step 6:** `--pre-cutoff` without `--since` means every dated article. `--help` works without a key.
-- **Step 7:** `DocumentRepo.list_newest` was renamed `list_page(sort=...)`. `DocumentDetail.scores` has a
-  `[]` default, filled by the router (re-validating from a dict lost the `feed_title` alias path). It is still
-  required in the generated TS types. Frontend test fixtures gained `priority` and `scores`.
-- **Step 8, model check (2026-12-20):** scored the 86 articles since 2026-10-01 on a copy of the dev DB in
-  ~4 s (8 threads), for under $0.02. The estimate for all 520 is ~884k tokens, ~$0.09.
-  - Distribution: 16 articles at ≥0.5, 50 at <0.1, mean 0.21. Spread is wide, with most articles near 0.
-  - Top of the list, all correct: Eugene Yan's two evals posts (1.00 evals), "Lies, Damned Lies, and AI
+**Step 1**: `openai` 3.74.1 has `client.decisions.create`, so no HTTP fallback was needed. A refused
+question is dropped from the result instead of raising, so the other topics still count. Added
+`decision_client(settings)`, which returns None when there's no key; it's shared by `main.py` and `make
+score`. `conftest` forces `openai_api_key=None`, so tests never read the real key from `backend/.env`.
+
+**Step 2**: topics moved to `services/topics.py` instead of the planned `services/prompts.py`.
+
+**Step 3**: "latest" means highest `rating.id`, not `created_at`, so two rows in the same second still
+order. `needing()` also excludes articles of removed feeds.
+
+**Step 4**: a refused topic gets no row, so that article is asked again each tick (a `shortcut:` comment marks it).
+
+**Step 5**: as planned. Scoring runs in its own try block after the refresh and backfill, so a scoring failure can't skip a feed refresh. `main.py` closes the decision client on shutdown, like the feed client.
+
+**Step 6**: `--pre-cutoff` without `--since` means every dated article. `--help` works without a key.
+
+**Step 7**: `DocumentRepo.list_newest` was renamed `list_page(sort=...)`. `DocumentDetail.scores` has a
+`[]` default, filled by the router (re-validating from a dict lost the `feed_title` alias path). It is still
+required in the generated TS types. Frontend test fixtures gained `priority` and `scores`.
+
+**Step 8** (model check, 2026-12-20): scored the 86 articles since 2026-10-01 on a copy of the dev DB in
+~4 s (8 threads), for under $0.02. The estimate for all 520 is ~884k tokens, ~$0.09.
+- Distribution: 16 articles at ≥0.5, 50 at <0.1, mean 0.21. Spread is wide, with most articles near 0.
+- Top of the list, all correct: Eugene Yan's two evals posts (1.00 evals), "Lies, Damned Lies, and AI
     Benchmarks" (0.97 evals), "What is Codemode" (0.96 agents), Joy & Curiosity #105 (0.94 SDLC), Simon
     Willison's agent-sandbox posts (0.90-0.93 agents).
-  - Bottom of the list, all correct: unrelated posts (pelicans, TTS, MongoDB, lock poisoning) scored 0.00.
-  - Middle band (0.1-0.6), plausible: talk recaps, Datasette agent plugins, general AI-industry posts.
+- Bottom of the list, all correct: unrelated posts (pelicans, TTS, MongoDB, lock poisoning) scored 0.00.
+- Middle band (0.1-0.6), plausible: talk recaps, Datasette agent plugins, general AI-industry posts.
     "Meaningful Human-in-the-Loop Checking of GenAI Synthesis" scored only 0.13 on evals, which is arguably
     low. "Substantially about" reads strict, which suits ranking. Tune the wording once there's feedback.
