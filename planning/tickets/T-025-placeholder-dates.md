@@ -52,5 +52,8 @@ Checked, no change needed:
    (b) sort undated last (changes T-010's ordering for every undated row, including future ones).
    **Recommend: (a).** It's one page, it sinks as new posts arrive, and stubs or feeds that omit dates
    genuinely are "new when we first saw them". Revisit only if undated pages become common.
+   *Settled 2026-12-19: (a). Undated documents keep the `created_at` fallback; no ordering change.*
 
 No architecture exceptions needed.
+
+*Go-ahead 2026-12-19*
