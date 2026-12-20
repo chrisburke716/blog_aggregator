@@ -139,14 +139,14 @@ Dropped:
 Run against your real DB (`make dev` + `make dev-fe`); article ids are from the local `data/app.db`.
 
 ### Walkthrough
-- [ ] Open murat's "In Search of a Compositional Theory of Self-Stabilization" (`/articles/13`). Inline math
+- [x] Open murat's "In Search of a Compositional Theory of Self-Stabilization" (`/articles/13`). Inline math
   ($\lambda(L)$, $S = 3$) is typeset in the sentence, and the two formulas under "one per badness level $p$" sit
   centred on their own lines.
-- [ ] Open "Best of metadata in 2026" (`/articles/1`). Each heading follows the previous list of links with a
+- [x] Open "Best of metadata in 2026" (`/articles/1`). Each heading follows the previous list of links with a
   normal gap, not a tall blank space.
-- [ ] Open hamel's "Lies, Damned Lies, and AI Benchmarks" (`/articles/26`). Every dollar amount ("$200M at a
+- [x] Open hamel's "Lies, Damned Lies, and AI Benchmarks" (`/articles/26`). Every dollar amount ("$200M at a
   $3.1B valuation") reads as plain text, in the body font.
-- [ ] Open a lilian post, "An Overview of Deep Learning for Curious People" (`/articles/1230`). `$ f(x) \approx x $`
+- [x] Open a lilian post, "An Overview of Deep Learning for Curious People" (`/articles/1230`). `$ f(x) \approx x $`
   renders as math even with the spaces inside the `$`.
 
 ### /qa checks
