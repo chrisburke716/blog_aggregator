@@ -47,3 +47,31 @@ def test_entry_without_link_uses_id_only_when_it_is_a_url() -> None:
     <entry><id>tag:blogger.com,1999:post-2</id><title>tag id</title></entry></feed>"""
     feed = parse(atom)
     assert [e.url for e in feed.entries] == ["https://x.example.com/p1"]
+
+
+def test_hugo_year_1_pubdate_parses_as_undated() -> None:
+    rss = b"""<?xml version="1.0"?><rss version="2.0"><channel><title>t</title>
+    <item><title>FAQ</title><link>https://x.example.com/faq/</link>
+    <pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate></item>
+    <item><title>Post</title><link>https://x.example.com/p/</link>
+    <pubDate>Tue, 02 Jan 2024 10:00:00 +0000</pubDate></item></channel></rss>"""
+    faq, post = parse(rss).entries
+    assert faq.published_at is None
+    assert post.published_at == datetime(2024, 1, 2, 10, 0, tzinfo=UTC)
+
+
+def test_year_1_updated_parses_as_undated() -> None:
+    atom = b"""<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>t</title>
+    <entry><id>https://x.example.com/p1</id><link href="https://x.example.com/p1"/><title>p</title>
+    <published>2024-01-02T10:00:00Z</published><updated>0001-01-01T00:00:00Z</updated></entry></feed>"""
+    (entry,) = parse(atom).entries
+    assert entry.source_updated_at is None
+    assert entry.published_at == datetime(2024, 1, 2, 10, 0, tzinfo=UTC)
+
+
+def test_year_1_with_positive_offset_parses_as_undated() -> None:
+    # feedparser turns this into year 100, not year 1.
+    rss = b"""<?xml version="1.0"?><rss version="2.0"><channel><title>t</title>
+    <item><title>FAQ</title><link>https://x.example.com/faq/</link>
+    <pubDate>Mon, 01 Jan 0001 00:00:00 +0100</pubDate></item></channel></rss>"""
+    assert parse(rss).entries[0].published_at is None

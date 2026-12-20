@@ -103,7 +103,7 @@ Makefile                        # dev / test / lint / check / migrate
 | guid | text | as given by the feed, may be junk |
 | url | text, indexed, **not unique** | hamel's link-out stubs all share `https://hamel.dev/` |
 | title, author | text | |
-| published_at, source_updated_at | datetime | |
+| published_at, source_updated_at | datetime | NULL when the feed gives none; a feed date before 1900 (Hugo's year-1 placeholder) is parsed as NULL |
 | excerpt | text | feed-provided summary/description |
 | content_raw_html | text, *deferred* | exactly what we received |
 | content_html | text, *deferred* | sanitized (nh3), for display |
