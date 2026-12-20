@@ -253,3 +253,5 @@ required in the generated TS types. Frontend test fixtures gained `priority` and
    warnings. (QA: list and article page rendered, console clean; screens/8-list.png, 8-article.png)
 9. [ ] With `make dev` and real feeds, a newly ingested article gets a priority within one poll tick. Tests
    cover this offline; the QA stack doesn't poll. (needs you: needs real feeds and polling, which the QA stack turns off; walkthrough step 2 covers it)
+
+Explainer: ~/explainers/2026-12-20-T-021-topic-relevance-scoring.html at 1db4b2f
