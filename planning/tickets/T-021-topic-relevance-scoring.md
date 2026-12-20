@@ -147,5 +147,12 @@ Docs: `architecture.md` (rating/prompt now built, decision client, topics file),
    would be an exception.
    **Recommend:** `BLOG_AGG_OPENAI_API_KEY` in `backend/.env`.
 
+*Settled 2026-12-20: all four as recommended (one call per article; whole cutoff window scored automatically;
+draft topic wording; `BLOG_AGG_OPENAI_API_KEY`, now in `backend/.env`).*
+
 No architecture exceptions needed. Layers: poller/command → `ScoringService` → `RatingRepo`/`PromptRepo` +
 `DecisionClient`. Sync, threads via `map_in_sessions`, service commits.
+
+*Go-ahead 2026-12-20*
+
+## Build log
