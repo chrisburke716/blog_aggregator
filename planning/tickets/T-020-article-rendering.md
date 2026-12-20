@@ -134,3 +134,34 @@ Dropped:
   rule) would have hidden real math; a 20-line script over `data/app.db` settled it in a minute.
 - The plan's data survey looked at what math looks like, not at what false matches look like. Running the
   matcher over every stored article during planning would have found the prose spans before review did.
+
+## Manual QA
+Run against your real DB (`make dev` + `make dev-fe`); article ids are from the local `data/app.db`.
+
+### Walkthrough
+- [ ] Open murat's "In Search of a Compositional Theory of Self-Stabilization" (`/articles/13`). Inline math
+  ($\lambda(L)$, $S = 3$) is typeset in the sentence, and the two formulas under "one per badness level $p$" sit
+  centred on their own lines.
+- [ ] Open "Best of metadata in 2026" (`/articles/1`). Each heading follows the previous list of links with a
+  normal gap, not a tall blank space.
+- [ ] Open hamel's "Lies, Damned Lies, and AI Benchmarks" (`/articles/26`). Every dollar amount ("$200M at a
+  $3.1B valuation") reads as plain text, in the body font.
+- [ ] Open a lilian post, "An Overview of Deep Learning for Curious People" (`/articles/1230`). `$ f(x) \approx x $`
+  renders as math even with the spaces inside the `$`.
+
+### /qa checks
+1. [ ] `\(...\)` math renders: GaussDB-Global (`/articles/191`) has KaTeX math and no raw `\(` outside code.
+2. [ ] `\frac` and `\text` render: "Writing Code vs. Shipping Code" (`/articles/88`) has no raw `$` left outside
+   code.
+3. [ ] Money posts stay text: `/articles/12` ("$9.60 to build, and GEPA cost $12.16"), `/articles/422` ("$40,000
+   bonus ... $61,000"), `/articles/725` and `/articles/1048` have no math where the prose has dollar amounts.
+4. [ ] Code is untouched: a post with `$` inside `<pre>`/`<code>` shows it raw, in monospace.
+5. [ ] lilian primes: "Predict Stock Prices Using RNN: Part 1" (`/articles/1229`) renders `W’_t` as math, and the
+   console has no KaTeX warnings.
+6. [ ] No horizontal page scroll at 1280px on the math posts (13, 88, 191, 1229); a display formula wider than
+   the column scrolls inside its own box (check at 800px wide).
+7. [ ] Spacing: `/articles/1` has no empty `<p><br></p>` in the DOM, and no run of more than 2 `<br>` anywhere in
+   murat posts 91, 113, 115.
+8. [ ] Footnote-style `#` links still work in a post that has them, and links still open in a new tab.
+9. [ ] Console: no errors or warnings on any page above.
+10. [ ] Article with no `content_html` (stub) still shows the excerpt and "Read the full article" link.
