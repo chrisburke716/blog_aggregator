@@ -225,15 +225,15 @@ required in the generated TS types. Frontend test fixtures gained `priority` and
 
 ## Manual QA
 ### Walkthrough
-1. `make migrate`, then `make score`, and answer `n`. → It prints "520 articles to score on agent_building,
+1. [ ] `make migrate`, then `make score`, and answer `n`. → It prints "520 articles to score on agent_building,
    llm_evals, agentic_sdlc: ~880k input tokens, ~$0.09" and scores nothing.
-2. `make dev`, and watch the log for a minute. → No warning about the key. After the first tick:
+2. [ ] `make dev`, and watch the log for a minute. → No warning about the key. After the first tick:
    `scored N of N pending articles`.
-3. `curl -s 'localhost:8000/api/documents?sort=priority&limit=10' | jq '.items[] | [.priority, .title]'`. →
+3. [ ] `curl -s 'localhost:8000/api/documents?sort=priority&limit=10' | jq '.items[] | [.priority, .title]'`. →
    Articles about evals or agents first, with priorities near 1.
-4. `curl -s localhost:8000/api/documents/<id of the top one> | jq .scores`. → Three entries (agent building,
+4. [ ] `curl -s localhost:8000/api/documents/<id of the top one> | jq .scores`. → Three entries (agent building,
    LLM evals, agentic SDLC), each with a 0-1 score, model `gpt-6-luna` and a `scored_at`.
-5. The app at :5173 looks exactly as before: the list is still newest first, and nothing about scores shows (T-022).
+5. [ ] The app at :5173 looks exactly as before: the list is still newest first, and nothing about scores shows (T-022).
 
 ### /qa checks
 /qa run 2026-12-20 at 3a36502:

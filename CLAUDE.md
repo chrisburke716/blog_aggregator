@@ -68,8 +68,8 @@ test behavior through public methods, every bug fix adds a test. LLM evals are s
 4. Open the PR (use the `pr-description` skill for the body).
 5. `/multi-review`, then fix what's worth fixing. Record what was fixed and what was dropped in the ticket,
    and add a "Lessons" section: what you'd do differently, what the workflow should change.
-6. Manual QA: write a `## Manual QA` section in the ticket with two checklists, each step with its expected
-   result, to try in the running app (`make dev` + `make dev-fe`) or against the API (`curl`, `/docs`):
+6. Manual QA: write a `## Manual QA` section in the ticket with two checklists of `1. [ ]` boxes, each step with its
+   expected result, to try in the running app (`make dev` + `make dev-fe`) or against the API (`curl`, `/docs`):
    - `### Walkthrough` (for the user): 3-6 happy-path steps that show what was built, in the order a user
      would meet it. The user runs these to understand the change; `/qa` doesn't tick them.
    - `### /qa checks`: everything else: error and empty states, edge cases, and what tests can't see
