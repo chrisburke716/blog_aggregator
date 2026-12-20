@@ -1,6 +1,8 @@
 /* eslint-disable react/no-danger -- the one place article HTML is rendered, after DOMPurify */
 import Box from '@mui/material/Box';
 import DOMPurify from 'dompurify';
+import 'katex/dist/katex.min.css';
+import { renderMath, tidySpacing } from './articleHtml';
 
 // DOMPurify strips `target`, so links get it back here, along with `rel` (overwriting the feed's) and lazy images.
 DOMPurify.addHook('afterSanitizeAttributes', (node) => {
@@ -13,6 +15,15 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
 });
 
 type Props = { html: string };
+
+function render(html: string): string {
+  // An inert template: nothing in it loads or runs while it is tidied.
+  const template = document.createElement('template');
+  template.innerHTML = DOMPurify.sanitize(html);
+  tidySpacing(template.content);
+  renderMath(template.content);
+  return template.innerHTML;
+}
 
 export function ArticleContent({ html }: Props) {
   return (
@@ -30,10 +41,11 @@ export function ArticleContent({ html }: Props) {
         '& table': { borderCollapse: 'collapse', display: 'block', overflowX: 'auto' },
         '& th, & td': { border: 1, borderColor: 'divider', px: 1, py: 0.5 },
         '& a': { color: 'primary.main' },
+        '& .katex-display': { overflowX: 'auto', overflowY: 'hidden' },
       }}
     >
       {/* A plain div: react/no-danger only checks DOM elements, so this keeps the lint guard meaningful. */}
-      <div dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(html) }} />
+      <div dangerouslySetInnerHTML={{ __html: render(html) }} />
     </Box>
   );
 }

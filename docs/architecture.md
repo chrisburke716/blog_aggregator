@@ -261,6 +261,8 @@ which *database row* came from which prompt, though. So:
   `POST /api/feeds/import` takes `{"opml": "<file text>"}` (JSON, not multipart; 1,000,000 chars max) and
   returns 200 with one `added`/`already_following`/`failed` row per feed, or 422 when the text isn't OPML.
 - Document detail exposes only the sanitized `content_html`; raw HTML and plain text stay internal.
+  The article page sanitizes it again (DOMPurify) and renders math and tidies Blogger spacing at display time
+  (frontend skill, "Article HTML"), so stored HTML stays as ingested.
 - The frontend gets a typed client generated from FastAPI's OpenAPI schema (`openapi-typescript` + `openapi-fetch`; see the frontend skill). `make gen-api` regenerates
   `frontend/src/api/schema.d.ts` from `create_app().openapi()` without a running server; the file is committed.
   In dev, Vite on :5173 proxies `/api` to the backend on :8000.

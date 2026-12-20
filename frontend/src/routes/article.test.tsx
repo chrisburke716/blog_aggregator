@@ -43,6 +43,14 @@ test('asks the API for the article in the URL', async () => {
   expect(ids).toEqual(['42']);
 });
 
+test('renders math and drops spacer paragraphs in the content', async () => {
+  serve({ content_html: '<p>a</p><p><br></p><p>so $x^2$ holds</p>' });
+  renderRoute('/articles/1');
+  const article = await screen.findByRole('article');
+  expect(article.querySelector('math annotation')).toHaveTextContent('x^2');
+  expect(article.querySelector('p > br')).toBeNull();
+});
+
 test('strips scripts and event handlers from the content', async () => {
   serve({
     content_html: '<p>ok</p><script>window.x=1</script><img src="a.png" onerror="alert(1)" alt="pic">',

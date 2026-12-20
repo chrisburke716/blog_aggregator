@@ -14,7 +14,7 @@ from one, say so and why in the PR. If a rule here turns out wrong in practice, 
 - Vite + React + TypeScript (5.9: openapi-typescript and typescript-eslint don't support 6/7 yet) with
   `strict: true`. No `any`; use `unknown` and narrow it.
 - MUI for every visual element. Style with the theme and the `sx` prop. No CSS files except a minimal
-  global reset, no Tailwind, no styled-components, no second component library.
+  global reset and KaTeX's stylesheet (math is unreadable without it), no Tailwind, no styled-components, no second component library.
 - TanStack Query for all server data. TanStack Router for routes. No Redux/Zustand: server state lives in
   Query, URL state (filters, page, selected feed) lives in route search params, and what's left is local
   `useState`.
@@ -121,6 +121,11 @@ Feed content is untrusted. The backend sanitizes it with nh3, and the frontend s
   DOMPurify `afterSanitizeAttributes` hook: every `<a>` gets `target="_blank" rel="noopener noreferrer"`
   (overwriting whatever the feed had), every `<img>` gets `loading="lazy"`. Images get `max-width: 100%`
   via `sx`.
+- After sanitizing, `ArticleContent` tidies the HTML in an inert `<template>` (`features/articles/articleHtml.ts`):
+  it drops Blogger's empty `<p><br></p>` spacers, cuts `<br>` runs to two, and renders LaTeX with KaTeX
+  (`$$..$$`, `\[..\]`, `\(..\)`, and `$..$` only when the closing `$` isn't followed by a digit and the span isn't plain
+  words with no TeX command, so money stays text; code and `pre` are skipped; TeX that fails to parse stays as text). KaTeX's output is safe to add after
+  DOMPurify because it escapes its input and `trust` stays off, so `\href` can't make links.
 - Links the app itself renders to external sites also use `target="_blank" rel="noopener noreferrer"`.
 
 ## Accessibility
