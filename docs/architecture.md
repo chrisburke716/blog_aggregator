@@ -137,21 +137,41 @@ existing row by URL within the feed, so we don't get a duplicate.
 isn't the site URL. Otherwise `sha256(feed_id, title, published_at)`. Re-ingesting updates an existing row
 (when `source_updated_at` changes) instead of inserting.
 
-### Sketched, not built (to check that v0 fits)
+### Built in M5 (T-021)
 
-- **rating** (M5, M8), long format: `document_id, dimension, score, scale, rationale, rater, model,
-  prompt_hash, created_at`.
-  - `dimension` is a string (`relevance:agents`, `sensationalism`, `sales_pitch`, …), so a new score needs no
-    migration.
-  - `rater` = `llm` \| `classifier` \| `user`. **My own ratings go in the same table**, so comparing LLM scores
-    with mine (the evals in M9) is a single join.
-  - Keep history (no overwrite), so a prompt change doesn't lose old scores.
-- **document_analysis** (M4): `document_id, kind (summary | why_care | topics), payload JSON, model,
-  prompt_hash, created_at`.
-- **prompt** (M4): `hash pk, name, template, created_at`. See "Prompt versioning" below.
+**rating**: long format, one row per (document, dimension, run). History is kept: a re-score adds a row.
+| column | type | notes |
+|---|---|---|
+| id | int pk | "latest" = highest id per (document, dimension) |
+| document_id | fk → document, `ON DELETE CASCADE` | |
+| dimension | text | `relevance:<topic key>` now; `sensationalism`, … later. A new dimension needs no migration |
+| score, scale | float, text | `scale=prob`: a 0-1 probability (Decisions API predicate) |
+| rationale | text | null for Decisions API scores (it gives none) |
+| rater | text | `llm` \| `user` (`classifier` later). **My own ratings go in the same table**, so comparing LLM scores with mine (M9 evals) is a single join |
+| model, prompt_hash | text, fk → prompt | what made the score |
+| created_at | datetime | |
+
+**prompt**: `hash pk, name, template, created_at`. See "Prompt versioning" below.
+
+**document.priority** (float, indexed): max over the latest score of each topic currently in
+`prompts/relevance.toml`, recomputed whenever the article is scored. NULL = unscored; sorts last.
+
 - **LLM cutoff** (M4, M5, Q-13): automatic summaries and scoring only for documents with `published_at` on or
   after 2022-11-01. Older and undated documents (`published_at` NULL) are processed on demand only. Ingestion
   has no cutoff.
+
+**Topic relevance scoring:** `ScoringService` sends one OpenAI Decisions API call per article
+(`clients/decisions.py`, model `gpt-6-luna`), one predicate question per topic, over the title plus the first
+8,000 chars of `content_text` (the excerpt for stubs). Runs after every poller tick on unscored articles in the
+cutoff window. It's off (with a startup warning) when `BLOG_AGG_OPENAI_API_KEY` is unset. `make score` covers
+backfill: other topics, `--outdated` prompt versions, and `--pre-cutoff` articles. It prints a count and a cost
+estimate and asks before running. The decision client is not a general chat client: T-024's summaries get their
+own.
+
+### Sketched, not built (to check that v0 fits)
+
+- **document_analysis** (M4): `document_id, kind (summary | why_care | topics), payload JSON, model,
+  prompt_hash, created_at`.
 - **document_state** (library, M6): one row per document: a `triage` enum (`new` | `saved` | `dismissed`) plus
   `triaged_at`, `done_at` (finished reading) and `opened_at` (signal only). Triage moves are enforced in the
   service; done and opened are independent of triage. No favorite flag: that's a user rating. States and allowed
@@ -239,13 +259,16 @@ poller tick (if stale) / POST /feeds/{id}/refresh / POST /feeds/refresh (all act
 - **HTTP:** one `FeedClient` over `httpx2` per app (also Starlette's TestClient dependency, so one HTTP
   library), with conditional GET (ETag / Last-Modified).
 
-## Prompt versioning (M4+)
+## Prompt versioning (built in T-021)
 Prompts live as files in git, so git remains the source of truth for editing and history. Git alone can't say
 which *database row* came from which prompt, though. So:
 - When an LLM call runs, compute `prompt_hash` = short sha of (prompt name + template text). This is automatic,
   with no manual version bumping.
 - On first use, upsert the template into the `prompt` table under that hash. Every rating/analysis row stores
   `prompt_hash` and `model`.
+- Topic relevance (`prompts/relevance.toml`, `services/topics.py`): each topic is its own prompt, named
+  `relevance:<key>` and hashed with the shared template rendered in. Editing one topic re-versions only
+  that topic.
 - That enables queries like "scores from the old vs new relevance prompt", "re-run only rows on an outdated
   prompt", and eval comparisons, without digging through git history.
 - No prompt registry or hub (e.g. LangSmith's) for now. Revisit at D-06.
@@ -254,7 +277,7 @@ which *database row* came from which prompt, though. So:
 - All routes under `/api`. Plural resources: `/api/feeds`, `/api/documents`.
 - List endpoints are paginated (`limit`/`offset` to start) and return list-shaped schemas without article bodies.
   A page is `{items, total}` (`GET /api/documents`: newest first by `published_at`, falling back to `created_at`,
-  then `id`). Documents of `removed` feeds are hidden from the list and the `feed_id` filter but still open by id.
+  then `id`; `sort=priority` puts the highest `priority` first, unscored last, ties newest first). Documents of `removed` feeds are hidden from the list and the `feed_id` filter but still open by id.
   Exception: `GET /api/feeds` is a plain unpaginated list (one user follows tens of feeds), the feeds I follow:
   not `removed`, not `candidate`. `POST /api/feeds` is 201 for a new feed, 200 for an existing one, 422 when
   no feed is found, 502 when the fetch fails; `DELETE /api/feeds/{id}` is a soft delete (204, idempotent).
