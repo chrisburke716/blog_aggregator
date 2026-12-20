@@ -222,3 +222,33 @@ required in the generated TS types. Frontend test fixtures gained `priority` and
   Start with `/orchestrate` once the plan has its go-ahead.
 - The over-asking bug was in the plan: "one call per article" was settled without asking "which topics per
   call?". When a plan batches work, say what goes in each batch, and write a test for the partial case.
+
+## Manual QA
+### Walkthrough
+1. `make migrate`, then `make score`, and answer `n`. → It prints "520 articles to score on agent_building,
+   llm_evals, agentic_sdlc: ~880k input tokens, ~$0.09" and scores nothing.
+2. `make dev`, and watch the log for a minute. → No warning about the key. After the first tick:
+   `scored N of N pending articles`.
+3. `curl -s 'localhost:8000/api/documents?sort=priority&limit=10' | jq '.items[] | [.priority, .title]'`. →
+   Articles about evals or agents first, with priorities near 1.
+4. `curl -s localhost:8000/api/documents/<id of the top one> | jq .scores`. → Three entries (agent building,
+   LLM evals, agentic SDLC), each with a 0-1 score, model `gpt-6-luna` and a `scored_at`.
+5. The app at :5173 looks exactly as before: the list is still newest first, and nothing about scores shows (T-022).
+
+### /qa checks
+1. [ ] With no OpenAI key, the API starts and logs "BLOG_AGG_OPENAI_API_KEY is not set: topic scoring is off".
+   `GET /api/documents` returns 200 with `priority: null` on every item.
+2. [ ] `make score` against the QA DB, answering `n`: it prints a count and a ~$ estimate, and the DB has no
+   `rating` rows afterwards.
+3. [ ] `make score ARGS=--yes` (real API, fixture articles since the cutoff): every article in the window gets
+   one rating per topic, and an immediate re-run reports "0 articles".
+4. [ ] `make score ARGS="--since 2019-01-01"` exits with an error naming `--pre-cutoff`, and makes no API call.
+5. [ ] `GET /api/documents?sort=priority`: priorities are non-increasing, then the unscored (pre-cutoff)
+   articles with `null`. `GET /api/documents` (default) is still newest first.
+6. [ ] `GET /api/documents?sort=bogus` returns 422.
+7. [ ] `GET /api/documents/<scored id>`: `scores` has three entries with topic, name, score in [0, 1], model
+   and a UTC `scored_at`. An unscored article has `scores: []`.
+8. [ ] UI: the article list and an article page render with the new API fields, with no console errors or
+   warnings.
+9. [ ] With `make dev` and real feeds, a newly ingested article gets a priority within one poll tick. Tests
+   cover this offline; the QA stack doesn't poll.
