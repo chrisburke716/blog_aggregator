@@ -41,6 +41,7 @@ export function ArticleContent({ html }: Props) {
         '& table': { borderCollapse: 'collapse', display: 'block', overflowX: 'auto' },
         '& th, & td': { border: 1, borderColor: 'divider', px: 1, py: 0.5 },
         '& a': { color: 'primary.main' },
+        '& .katex-display': { overflowX: 'auto', overflowY: 'hidden' },
       }}
     >
       {/* A plain div: react/no-danger only checks DOM elements, so this keeps the lint guard meaningful. */}

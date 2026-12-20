@@ -6,7 +6,9 @@ const isBreak = (node: Node | null) => node?.nodeName === 'BR';
 // Blogger pads posts with `<p><br></p>` spacers and runs of `<br>`, which leave large gaps.
 export function tidySpacing(root: ParentNode): void {
   for (const block of root.querySelectorAll('p, div')) {
-    if ([...block.childNodes].every((node) => isBreak(node) || isBlank(node))) block.remove();
+    const nodes = [...block.childNodes];
+    // Needs a <br>: an empty `<p id="ref1"></p>` can be a footnote anchor.
+    if (nodes.some(isBreak) && nodes.every((node) => isBreak(node) || isBlank(node))) block.remove();
   }
   for (const br of root.querySelectorAll('br')) {
     if (!br.parentNode || isBreak(previousNonBlank(br))) continue;
@@ -29,7 +31,10 @@ function previousNonBlank(node: Node): Node | null {
 }
 
 // Inline `$...$` only when the closing `$` isn't followed by a digit (pandoc's rule): keeps "$5 and $10" as money.
+// Not pandoc's no-space rule too: lilian writes `$ f(x) \approx x $`.
 const MATH = /\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|\$([^$]+?)\$(?!\d)/g;
+// Two words in a row with no TeX command is prose between two `$` amounts, not math.
+const PROSE = /[a-z]{2,}\s+[a-z]{2,}/i;
 const NO_MATH = new Set(['PRE', 'CODE', 'SCRIPT', 'STYLE', 'TEXTAREA']);
 
 // Runs after DOMPurify: KaTeX escapes its input, and trust: false (the default) keeps \href and friends inert.
@@ -44,11 +49,16 @@ export function renderMath(root: Node): void {
     const source = text.data;
     const parts: (string | Node)[] = [];
     let last = 0;
-    for (const match of source.matchAll(MATH)) {
+    const pattern = new RegExp(MATH);
+    for (let match = pattern.exec(source); match; match = pattern.exec(source)) {
       const [whole, display, bracket, paren, inline] = match;
       const tex = display ?? bracket ?? paren ?? inline ?? ''; // one group always matches
-      const html = toKatex(tex, display !== undefined || bracket !== undefined);
-      if (html === null) continue;
+      const prose = inline !== undefined && !tex.includes('\\') && PROSE.test(tex);
+      const html = prose ? null : toKatex(tex, display !== undefined || bracket !== undefined);
+      if (html === null) {
+        pattern.lastIndex = match.index + 1; // the closing `$` may open the real formula
+        continue;
+      }
       const template = document.createElement('template');
       template.innerHTML = html;
       parts.push(source.slice(last, match.index), template.content);
@@ -66,11 +76,11 @@ function insideCode(node: Node, root: Node): boolean {
 }
 
 // strict: false: posts type primes as `’`, which KaTeX renders fine but warns about.
+// Any error leaves the text as written: one bad formula must not blank the article.
 function toKatex(tex: string, displayMode: boolean): string | null {
   try {
     return katex.renderToString(tex, { displayMode, throwOnError: true, strict: false });
-  } catch (error) {
-    if (error instanceof katex.ParseError) return null;
-    throw error;
+  } catch {
+    return null;
   }
 }

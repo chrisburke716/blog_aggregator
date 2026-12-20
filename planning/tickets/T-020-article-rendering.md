@@ -102,3 +102,35 @@ was already showing on `main`.
 strict mode: lilian writes primes as `’` (`$W’_t$`). Added a test (red: `console.warn` called once) and set
 `strict: false`. Rerun: no console errors or warnings.
 Docs: the frontend skill (KaTeX CSS exception, the tidy + math step) and one line in `docs/architecture.md`.
+
+## Review
+`/multi-review` of PR #21 (bugs, ponytail, spec, frontend). Verdict: ready after fixes; no high-risk findings.
+
+Fixed (tests written first; 5 failed before the fix):
+- Money and math in one paragraph: "costs $5 per month, so $x$ grows" rendered "5 per month, so " as math and left
+  a stray `x$`, and "set $PATH or $HOME" rendered as italics. All four reviewers suggested pandoc's no-space rule
+  too. Measured on all 1,313 stored articles: that rule would drop about 26 real formulas (lilian writes
+  `$ f(x) \approx x $`), and only 5 inline spans in 3 posts are false positives, every one a run of plain words with
+  no TeX command. So an inline match with two words in a row and no `\` is treated as prose (0 real formulas lost),
+  and a rejected match retries from its closing `$`, which may open the real formula.
+  _[bugs, ponytail, spec, frontend]_
+- `tidySpacing` removed every empty `p`/`div`, including footnote anchors like `<p id="ref1"></p>`. It now removes
+  only blocks holding a `<br>`. _[bugs]_
+- A KaTeX error other than `ParseError` was re-thrown during render and would blank the article page. Every error
+  now leaves the text as written. _[bugs]_
+- Wide display math could widen the page: `.katex-display` scrolls on its own (`overflowX: auto`). _[frontend]_
+- An article-page test now covers the wiring (spacer gone, math rendered), not only the `articleHtml` units. _[spec]_
+
+Dropped:
+- `useMemo` around `render(html)`: the frontend skill says no memo without a measured slow render. _[bugs, frontend]_
+- `<div><p><br></p></div>` leaves an empty div: no gap without padding, and the `<br>` rule now keeps it anyway.
+  _[ponytail]_
+- `shortcut:` comment for money followed by math: mostly fixed by the prose rule. The rest ("pay $5 per $n$") is
+  covered by the comment on `PROSE`. _[spec]_
+- "5$ prices" (a closing-side `$` amount): no case in the stored data. _[ponytail]_
+
+### Lessons
+- Check reviewers' suggested rules against the stored data before adopting them. The textbook fix (pandoc's full
+  rule) would have hidden real math; a 20-line script over `data/app.db` settled it in a minute.
+- The plan's data survey looked at what math looks like, not at what false matches look like. Running the
+  matcher over every stored article during planning would have found the prose spans before review did.

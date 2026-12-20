@@ -37,6 +37,10 @@ describe('tidySpacing', () => {
     expect(tidy('<p>a<br> <br>\n<br><br>b</p>')).toBe('<p>a<br><br>b</p>');
   });
 
+  test('keeps empty blocks that hold no break, such as footnote anchors', () => {
+    expect(tidy('<p id="ref1"></p><div></div>')).toBe('<p id="ref1"></p><div></div>');
+  });
+
   test('keeps single and double breaks', () => {
     expect(tidy('a<br>b<br><br>c')).toBe('a<br>b<br><br>c');
   });
@@ -63,6 +67,8 @@ describe('renderMath', () => {
     'price range $750k - $1M for an investor',
     'raised $200M at a $3.1B valuation',
     'a lone $5 here',
+    'got a $40,000 bonus for implementing it, and $',
+    'set $PATH or $HOME first',
   ])('leaves money as text: %s', (text) => {
     const root = math(`<p>${text}</p>`);
     expect(formulas(root)).toEqual([]);
@@ -75,6 +81,16 @@ describe('renderMath', () => {
       expect(formulas(math(html))).toEqual([]);
     },
   );
+
+  test('renders math that follows a money amount in the same paragraph', () => {
+    const root = math('<p>it costs $5 per month, so $x$ grows</p>');
+    expect(formulas(root).map((f) => f.tex)).toEqual(['x']);
+    expect(root.textContent).toMatch(/^it costs \$5 per month, so .* grows$/);
+  });
+
+  test('renders words inside a TeX command', () => {
+    expect(formulas(math('<p>$\\text{for all items} x$</p>'))).toHaveLength(1);
+  });
 
   test('leaves invalid TeX as the original text', () => {
     const root = math('<p>bad $\\frac{$ here</p>');
