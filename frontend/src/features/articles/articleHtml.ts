@@ -34,6 +34,7 @@ function previousNonBlank(node: Node): Node | null {
 // Not pandoc's no-space rule too: lilian writes `$ f(x) \approx x $`.
 const MATH = /\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|\$([^$]+?)\$(?!\d)/g;
 // Two words in a row with no TeX command is prose between two `$` amounts, not math.
+// shortcut: "pay $5 per $n$" still renders "5 per " as math; add a rule if real posts hit it.
 const PROSE = /[a-z]{2,}\s+[a-z]{2,}/i;
 const NO_MATH = new Set(['PRE', 'CODE', 'SCRIPT', 'STYLE', 'TEXTAREA']);
 
