@@ -24,6 +24,7 @@ class Prompt(Base):
 
 
 class Rating(Base):
+    # not unique per (document, dimension): history is kept, a re-score adds a row; latest = max id
     __tablename__ = "rating"
     __table_args__ = (Index("ix_rating_document_dimension", "document_id", "dimension", "id"),)
 

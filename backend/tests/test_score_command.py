@@ -114,3 +114,24 @@ def test_outdated_rescores_articles_scored_with_an_old_prompt(
 
     assert _run(service, "--yes")[0].startswith("0 articles")
     assert _run(service, "--outdated", "--yes")[0].startswith("1 article")
+
+
+def test_pre_cutoff_without_since_includes_undated_articles(
+    service: ScoringService, make_document: Callable[..., Document]
+) -> None:
+    make_document(published_at=RECENT)
+    make_document(published_at=None)
+
+    assert _run(service, "--pre-cutoff", "--yes")[0].startswith("2 articles")
+
+
+def test_estimate_counts_only_the_topics_each_article_is_missing(
+    session: Session, decisions: RecordingDecisions, make_document: Callable[..., Document]
+) -> None:
+    make_document(published_at=RECENT, title="t", content_text="x" * 4000)
+    ScoringService(session, decisions, [AGENTS]).score_pending()
+    both = ScoringService(session, decisions, [AGENTS, EVALS])
+
+    out = _run(both, answer=False)
+
+    assert "~1,003 input tokens" in out[0]  # (title + 4000 chars + one question) / 4

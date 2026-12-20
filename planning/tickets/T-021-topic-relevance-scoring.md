@@ -190,3 +190,35 @@ required in the generated TS types. Frontend test fixtures gained `priority` and
 - Middle band (0.1-0.6), plausible: talk recaps, Datasette agent plugins, general AI-industry posts.
     "Meaningful Human-in-the-Loop Checking of GenAI Synthesis" scored only 0.13 on evals, which is arguably
     low. "Substantially about" reads strict, which suits ranking. Tune the wording once there's feedback.
+
+## Review
+`/multi-review` (2026-12-20): bugs, ponytail, spec and frontend reviewers.
+
+**Fixed:**
+- **Articles were re-asked about topics they already had** (all three backend reviewers). `pending()` picks an
+  article missing *any* topic, and `_score_one` then asked about *all* of them. So a new topic re-asked every
+  article in the window about every topic, and a refused topic added rows for the other topics every tick.
+  Now each article is asked only the topics it is missing (or, with `--outdated`, the ones with an older
+  prompt). The cost estimate in `make score` counts only those. Tests: one missing topic → only that question;
+  a refused topic is asked again alone with no duplicate rows; `--outdated` asks only the stale topic; the
+  estimate counts only missing topics.
+- **Priority stayed stale after a topic was removed** (spec). `score_pending` now starts with
+  `refresh_priorities()`, which recomputes `priority` from stored ratings with no API call. Test added.
+- **Missing guard comment on `rating`** (spec): it is deliberately not unique per (document, dimension).
+- **Undated articles could never be scored** (spec q). Q-13 and `architecture.md` say undated articles are
+  scored on demand. `make score --pre-cutoff` without `--since` now includes them. Test added.
+- **`make score` alongside `make dev` double-scores** (bugs, ponytail). The help text says to stop `make dev` first.
+- **`make score` always exited 0** (bugs). It now exits 1 when an article failed.
+
+**Dropped:**
+- **Cache `load_topics()` per request** (bugs, ponytail nit). A small TOML read per request is cheap for one
+  user, and reading it fresh lets topic edits show up without a restart.
+- **Should the poller auto-score a newly added topic over the whole window?** (bugs q). Yes, this is the
+  settled open point 2. With the fix it asks only the new topic, about $0.03 for 520 articles.
+- Frontend: no findings.
+
+### Lessons
+- I built steps 1–7 without `/orchestrate`, so the build log missed the `**Step N**` form and a step 5 entry.
+  Start with `/orchestrate` once the plan has its go-ahead.
+- The over-asking bug was in the plan: "one call per article" was settled without asking "which topics per
+  call?". When a plan batches work, say what goes in each batch, and write a test for the partial case.

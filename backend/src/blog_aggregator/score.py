@@ -21,7 +21,8 @@ def _date(value: str) -> datetime:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="make score ARGS=...",
-        description="Score articles missing a topic relevance score. Asks before calling the API.",
+        description="Score articles missing a topic relevance score. Asks before calling the API. "
+        "Stop `make dev` first: its poller scores the same pending articles.",
     )
     parser.add_argument("--topic", action="append", help="topic key (repeatable; default: all)")
     parser.add_argument(
@@ -53,8 +54,11 @@ def run(
         parser.error(f"--since before {CUTOFF:%Y-%m-%d} needs --pre-cutoff")
 
     documents = service.pending(topics, since=since, outdated=args.outdated)
-    question_chars = sum(len(t.instructions) for t in topics)
-    tokens = sum(len(article_input(d)) + question_chars for d in documents) // 4  # ~4 chars/token
+    chars = 0
+    for d in documents:
+        asked = service.questions(d, topics, outdated=args.outdated)
+        chars += len(article_input(d)) + sum(len(t.instructions) for t in asked)
+    tokens = chars // 4  # ~4 chars/token
     noun = "article" if len(documents) == 1 else "articles"
     out(
         f"{len(documents)} {noun} to score on {', '.join(t.key for t in topics)}: "
@@ -62,9 +66,9 @@ def run(
     )
     if not documents or not (args.yes or confirm("Score them? [y/N] ")):
         return 0
-    scored = service.score(documents, topics)
+    scored = service.score(documents, topics, outdated=args.outdated)
     out(f"scored {scored} of {len(documents)}")
-    return scored
+    return 0 if scored == len(documents) else 1
 
 
 def main() -> None:
@@ -76,9 +80,12 @@ def main() -> None:
         sys.exit("BLOG_AGG_OPENAI_API_KEY is not set (backend/.env)")
     engine = create_db_engine(settings.database_url)
     with create_session_factory(engine)() as session:
-        run(sys.argv[1:], ScoringService(session, client), lambda q: input(q).lower() == "y")
+        status = run(
+            sys.argv[1:], ScoringService(session, client), lambda q: input(q).lower() == "y"
+        )
     engine.dispose()
     client.close()
+    sys.exit(status)
 
 
 if __name__ == "__main__":

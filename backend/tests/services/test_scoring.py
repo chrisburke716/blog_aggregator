@@ -85,7 +85,7 @@ def test_rescoring_one_topic_keeps_the_others_and_recomputes_priority(
 
     service = _service(session, FakeDecisions({"evals": 0.1}), [AGENTS, EVALS_V2])
     assert [d.id for d in service.pending(outdated=True)] == [doc.id]
-    service.score([doc], topics=[EVALS_V2])
+    service.score([doc], topics=[EVALS_V2], outdated=True)
 
     session.refresh(doc)
     assert _ratings(session, doc)[2:] == [("relevance:evals", 0.1, "hash-evals-2")]
@@ -99,10 +99,12 @@ def test_a_topic_removed_from_the_file_stops_counting_toward_priority(
     doc = make_document(published_at=RECENT)
     _service(session, FakeDecisions({"agents": 0.2, "evals": 0.9}), [AGENTS, EVALS]).score([doc])
 
-    _service(session, FakeDecisions({"agents": 0.4}), [AGENTS]).score([doc])
+    client = FakeDecisions({"agents": 0.4})
+    _service(session, client, [AGENTS]).score([doc])
 
     session.refresh(doc)
-    assert doc.priority == 0.4
+    assert doc.priority == 0.2
+    assert client.calls == []  # agents is already current
 
 
 def test_pending_skips_articles_before_the_cutoff_and_undated_ones(
@@ -111,7 +113,7 @@ def test_pending_skips_articles_before_the_cutoff_and_undated_ones(
     recent = make_document(published_at=RECENT)
     make_document(published_at=datetime(2022, 10, 31, tzinfo=UTC))
     make_document(published_at=None)
-    service = _service(session, FakeDecisions({"agents": 0.5}), [AGENTS])
+    service = _service(session, FakeDecisions({"agents": 0.5}), [AGENTS])  # cutoff by default
 
     assert [d.id for d in service.pending()] == [recent.id]
     assert service.score_pending() == 1
@@ -144,3 +146,57 @@ def test_input_is_the_title_and_the_capped_text_or_the_excerpt(
     _service(session, client, [AGENTS]).score([doc])
 
     assert client.calls[0][0] == f"A title\n\n{expected_body}".rstrip()
+
+
+def test_an_article_missing_one_topic_is_asked_only_that_topic(
+    session: Session, make_document: Callable[..., Document]
+) -> None:
+    doc = make_document(published_at=RECENT)
+    _service(session, FakeDecisions({"agents": 0.3}), [AGENTS]).score([doc])
+    client = FakeDecisions({"agents": 0.3, "evals": 0.6})
+
+    _service(session, client, [AGENTS, EVALS]).score_pending()
+
+    assert [set(q) for _, q in client.calls] == [{"evals"}]
+    assert len(_ratings(session, doc)) == 2
+
+
+def test_a_refused_topic_is_asked_again_alone_without_duplicating_the_others(
+    session: Session, make_document: Callable[..., Document]
+) -> None:
+    doc = make_document(published_at=RECENT)
+    client = FakeDecisions({"agents": 0.3})  # "evals" refused
+    service = _service(session, client, [AGENTS, EVALS])
+
+    service.score_pending()
+    service.score_pending()
+
+    assert [set(q) for _, q in client.calls] == [{"agents", "evals"}, {"evals"}]
+    assert _ratings(session, doc) == [("relevance:agents", 0.3, "hash-agents")]
+
+
+def test_outdated_asks_only_the_topics_with_an_old_prompt(
+    session: Session, make_document: Callable[..., Document]
+) -> None:
+    doc = make_document(published_at=RECENT)
+    _service(session, FakeDecisions({"agents": 0.3, "evals": 0.9}), [AGENTS, EVALS]).score([doc])
+    client = FakeDecisions({"agents": 0.3, "evals": 0.1})
+    service = _service(session, client, [AGENTS, EVALS_V2])
+
+    service.score(service.pending(outdated=True), outdated=True)
+
+    assert [set(q) for _, q in client.calls] == [{"evals"}]
+
+
+def test_refresh_priorities_drops_a_removed_topic_without_calling_the_api(
+    session: Session, make_document: Callable[..., Document]
+) -> None:
+    doc = make_document(published_at=RECENT)
+    _service(session, FakeDecisions({"agents": 0.2, "evals": 0.9}), [AGENTS, EVALS]).score([doc])
+    client = FakeDecisions({})
+
+    assert _service(session, client, [AGENTS]).refresh_priorities() == 1
+
+    session.refresh(doc)
+    assert doc.priority == 0.2
+    assert client.calls == []

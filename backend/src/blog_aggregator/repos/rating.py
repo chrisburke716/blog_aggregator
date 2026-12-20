@@ -23,10 +23,23 @@ class RatingRepo:
         )
         return {r.dimension: r for r in rows}
 
+    def latest_by_document(self, dimensions: list[str]) -> dict[int, dict[str, Rating]]:
+        """Newest rating per (document, dimension) for `dimensions`, across all documents."""
+        rows = self.session.scalars(
+            select(Rating).where(Rating.dimension.in_(dimensions)).order_by(Rating.id)
+        )
+        latest: dict[int, dict[str, Rating]] = {}
+        for r in rows:
+            latest.setdefault(r.document_id, {})[r.dimension] = r
+        return latest
+
     def needing(
         self, current: dict[str, str], *, since: datetime | None, outdated: bool = False
     ) -> list[Document]:
-        """Dated documents of non-removed feeds missing an LLM rating for a dimension in `current`.
+        """Documents of non-removed feeds missing an LLM rating for a dimension in `current`.
+
+        With `since`, only documents published on or after it (so never undated ones); with no
+        `since`, undated documents too.
 
         `current` maps dimension -> current prompt hash. With `outdated`, a document whose latest
         LLM rating for a dimension has a different hash counts as missing too.
@@ -36,10 +49,9 @@ class RatingRepo:
             .outerjoin(Feed, Document.feed_id == Feed.id)
             .where(
                 Feed.status.is_distinct_from(FeedStatus.REMOVED),
-                Document.published_at.is_not(None),
                 or_(false(), *(_needs(dim, h, outdated) for dim, h in current.items())),
             )
-            .order_by(Document.published_at.desc())
+            .order_by(Document.published_at.desc().nulls_last(), Document.id.desc())
         )
         if since is not None:
             query = query.where(Document.published_at >= since)

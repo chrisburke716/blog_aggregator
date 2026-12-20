@@ -163,7 +163,8 @@ isn't the site URL. Otherwise `sha256(feed_id, title, published_at)`. Re-ingesti
 **Topic relevance scoring:** `ScoringService` sends one OpenAI Decisions API call per article
 (`clients/decisions.py`, model `gpt-6-luna`), one predicate question per topic, over the title plus the first
 8,000 chars of `content_text` (the excerpt for stubs). Runs after every poller tick on unscored articles in the
-cutoff window. It's off (with a startup warning) when `BLOG_AGG_OPENAI_API_KEY` is unset. `make score` covers
+cutoff window, asking each article only the topics it has no score for (a topic already scored is never asked
+again automatically), after recomputing `priority` from stored scores so a removed topic stops counting. It's off (with a startup warning) when `BLOG_AGG_OPENAI_API_KEY` is unset. `make score` covers
 backfill: other topics, `--outdated` prompt versions, and `--pre-cutoff` articles. It prints a count and a cost
 estimate and asks before running. The decision client is not a general chat client: T-024's summaries get their
 own.

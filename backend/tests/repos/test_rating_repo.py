@@ -106,13 +106,13 @@ def test_needing_honors_since_and_skips_undated_and_removed_feeds(
     assert _ids(RatingRepo(session).needing(CURRENT, since=CUTOFF)) == {recent.id}
 
 
-def test_needing_with_no_since_includes_old_but_not_undated(
+def test_needing_with_no_since_includes_old_and_undated(
     session: Session, make_document: Callable[..., Document]
 ) -> None:
     old = make_document(published_at=datetime(2020, 1, 1, tzinfo=UTC))
-    make_document(published_at=None)
+    undated = make_document(published_at=None)
 
-    assert _ids(RatingRepo(session).needing(CURRENT, since=None)) == {old.id}
+    assert _ids(RatingRepo(session).needing(CURRENT, since=None)) == {old.id, undated.id}
 
 
 def test_ensure_prompt_is_idempotent(session: Session) -> None:
