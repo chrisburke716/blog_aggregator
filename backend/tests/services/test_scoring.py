@@ -121,7 +121,14 @@ def test_pending_skips_articles_before_the_cutoff_and_undated_ones(
     ("overrides", "expected_body"),
     [
         ({"content_text": "x" * (INPUT_CHARS + 50), "excerpt": "ex"}, "x" * INPUT_CHARS),
-        ({"content_text": None, "excerpt": "Just the excerpt.", "content_status": ContentStatus.STUB}, "Just the excerpt."),
+        (
+            {
+                "content_text": None,
+                "excerpt": "Just the excerpt.",
+                "content_status": ContentStatus.STUB,
+            },
+            "Just the excerpt.",
+        ),
         ({"content_text": None, "excerpt": None}, ""),
     ],
 )

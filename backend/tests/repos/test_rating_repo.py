@@ -15,11 +15,17 @@ CURRENT = {"relevance:a": "hash-a2", "relevance:b": "hash-b1"}
 @pytest.fixture
 def prompts(session: Session) -> None:
     repo = PromptRepo(session)
-    for h, name in [("hash-a1", "relevance:a"), ("hash-a2", "relevance:a"), ("hash-b1", "relevance:b")]:
+    for h, name in [
+        ("hash-a1", "relevance:a"),
+        ("hash-a2", "relevance:a"),
+        ("hash-b1", "relevance:b"),
+    ]:
         repo.ensure(h, name, "template")
 
 
-def _rate(session: Session, doc: Document, dimension: str, score: float, prompt_hash: str) -> Rating:
+def _rate(
+    session: Session, doc: Document, dimension: str, score: float, prompt_hash: str
+) -> Rating:
     return RatingRepo(session).add(
         Rating(
             document_id=doc.id,

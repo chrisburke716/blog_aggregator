@@ -13,7 +13,7 @@ from blog_aggregator.services.topics import Topic, load_topics
 
 log = logging.getLogger(__name__)
 
-# Automatic scoring covers articles published on or after this date (Q-13); older ones via `make score`.
+# Automatic scoring covers articles published on or after this date (Q-13); older: `make score`.
 CUTOFF = datetime(2022, 11, 1, tzinfo=UTC)
 INPUT_CHARS = 8000
 
@@ -44,15 +44,18 @@ class ScoringService:
         topics: Sequence[Topic] | None = None,
         stop: threading.Event | None = None,
     ) -> int:
-        """Scores `documents` on `topics` (default: all), each committed on its own. Returns how many
-        succeeded; a failed article is logged and left as it was, so the next pass retries it."""
+        """Scores `documents` on `topics` (default: all), each committed on its own. Returns how
+        many succeeded; a failed article is logged and left as it was, so the next pass retries it.
+        """
         topics = list(topics or self.topics)
         prompts = PromptRepo(self.session)
         for t in topics:
             prompts.ensure(t.prompt_hash, t.dimension, t.instructions)
         self.session.commit()
         ids = [d.id for d in documents]
-        results = map_in_sessions(self.session, ids, lambda s, i: self._score_one(s, i, topics), stop)
+        results = map_in_sessions(
+            self.session, ids, lambda s, i: self._score_one(s, i, topics), stop
+        )
         self.session.expire_all()
         return sum(results)
 

@@ -1,6 +1,8 @@
 import openai
 from openai import OpenAI
 
+from blog_aggregator.config import Settings
+
 
 class DecisionError(Exception):
     pass
@@ -14,7 +16,7 @@ class DecisionClient:
         self.model = model
 
     def predicates(self, text: str, questions: dict[str, str]) -> dict[str, float]:
-        """Probability (0-1) that each question's statement holds for `text`, keyed by question name.
+        """Probability (0-1) that each question's statement holds for `text`, by question name.
 
         A question the model refuses is left out; the others still count.
         """
@@ -37,3 +39,11 @@ class DecisionClient:
 
     def close(self) -> None:
         self._client.close()
+
+
+def decision_client(settings: Settings) -> DecisionClient | None:
+    """The configured client, or None when no API key is set (scoring is off)."""
+    if settings.openai_api_key is None:
+        return None
+    client = OpenAI(api_key=settings.openai_api_key.get_secret_value())
+    return DecisionClient(client, settings.decision_model)

@@ -4,9 +4,11 @@ from datetime import UTC, datetime, timedelta
 
 import httpx2 as httpx
 import pytest
+from openai import OpenAI
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
+from blog_aggregator.clients.decisions import DecisionClient
 from blog_aggregator.clients.feed import FeedClient
 from blog_aggregator.models import Document, Feed, FeedStatus
 from blog_aggregator.services import ingestion, parallel
@@ -22,9 +24,19 @@ class AfterOneTick(threading.Event):
         return True
 
 
-def poll_once(factory: sessionmaker[Session], handler: Handler) -> None:
+class HalfDecisions(DecisionClient):
+    def __init__(self) -> None:
+        super().__init__(OpenAI(api_key="unused"), model="fake-model")
+
+    def predicates(self, text: str, questions: dict[str, str]) -> dict[str, float]:
+        return dict.fromkeys(questions, 0.5)
+
+
+def poll_once(
+    factory: sessionmaker[Session], handler: Handler, decisions: DecisionClient | None = None
+) -> None:
     client = FeedClient(httpx.Client(transport=httpx.MockTransport(handler)))
-    poll_feeds(factory, client, HOUR, AfterOneTick())
+    poll_feeds(factory, client, HOUR, AfterOneTick(), decisions)
 
 
 def doc_count(session: Session) -> int:
@@ -164,3 +176,37 @@ def test_stopping_skips_the_feeds_not_yet_started(
 
     assert not poller.is_alive()
     assert len(seen) == 1
+
+
+def test_a_tick_scores_unscored_articles_when_a_decision_client_is_configured(
+    session: Session, session_factory: sessionmaker[Session], make_document: Callable[..., Document]
+) -> None:
+    doc = make_document(published_at=datetime(2026, 12, 1, tzinfo=UTC))
+    session.commit()
+
+    poll_once(session_factory, lambda _: httpx.Response(404), HalfDecisions())
+
+    session.refresh(doc)
+    assert doc.priority == 0.5
+
+
+def test_without_a_decision_client_a_tick_refreshes_feeds_and_scores_nothing(
+    session: Session,
+    session_factory: sessionmaker[Session],
+    make_feed: Callable[..., Feed],
+    make_document: Callable[..., Document],
+) -> None:
+    feed = make_feed()
+    doc = make_document(feed=feed, published_at=datetime(2026, 12, 1, tzinfo=UTC))
+    session.commit()
+    seen: list[str] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        return httpx.Response(404)
+
+    poll_once(session_factory, handle)
+
+    session.refresh(doc)
+    assert seen == [feed.feed_url]
+    assert doc.priority is None

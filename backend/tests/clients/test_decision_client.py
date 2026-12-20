@@ -4,8 +4,10 @@ from typing import Any
 import httpx2 as httpx
 import pytest
 from openai import OpenAI
+from pydantic import SecretStr
 
-from blog_aggregator.clients.decisions import DecisionClient, DecisionError
+from blog_aggregator.clients.decisions import DecisionClient, DecisionError, decision_client
+from blog_aggregator.config import Settings
 
 QUESTIONS = {"agents": "It is about agents.", "evals": "It is about evals."}
 
@@ -69,3 +71,18 @@ def test_an_api_error_raises_decision_error() -> None:
 
     with pytest.raises(DecisionError):
         client.predicates("x", QUESTIONS)
+
+
+def test_from_settings_is_none_without_a_key(settings: Settings) -> None:
+    assert decision_client(settings.model_copy(update={"openai_api_key": None})) is None
+
+
+def test_from_settings_uses_the_configured_model(settings: Settings) -> None:
+    configured = settings.model_copy(
+        update={"openai_api_key": SecretStr("sk-test"), "decision_model": "gpt-x"}
+    )
+
+    client = decision_client(configured)
+
+    assert client is not None
+    assert client.model == "gpt-x"

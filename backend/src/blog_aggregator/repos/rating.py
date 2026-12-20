@@ -26,10 +26,10 @@ class RatingRepo:
     def needing(
         self, current: dict[str, str], *, since: datetime | None, outdated: bool = False
     ) -> list[Document]:
-        """Dated documents of non-removed feeds missing an LLM rating for any dimension in `current`.
+        """Dated documents of non-removed feeds missing an LLM rating for a dimension in `current`.
 
-        `current` maps dimension -> current prompt hash. With `outdated`, a document whose latest LLM
-        rating for a dimension has a different hash counts as missing too.
+        `current` maps dimension -> current prompt hash. With `outdated`, a document whose latest
+        LLM rating for a dimension has a different hash counts as missing too.
         """
         query = (
             select(Document)
