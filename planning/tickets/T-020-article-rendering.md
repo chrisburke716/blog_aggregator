@@ -94,3 +94,11 @@ as they should with nothing rendered. Added `katex` 0.19 and built `renderMath` 
 `pre` skipped, only `katex.ParseError` is caught, so other errors still surface), run after `tidySpacing` in
 `ArticleContent`, which imports KaTeX's CSS. The JS bundle goes from 650 kB to 911 kB. Vite's 500 kB chunk warning
 was already showing on `main`.
+
+**Step 3** Checked on a copy of the real DB (QA stack, :5273, polling off) with headless Chromium at 1280px: murat
+13, 191 (`\(..\)`), 88 (`\frac`, `\text`), 206, 23, 110, lilian 1229 and 1227 all render their math, with no raw
+`$`/`\(` left outside code. Money posts (hamel 26, murat 12) keep every `$` amount as text. "Best of metadata in
+2026" has no gaps before its headings. No horizontal overflow. The first run showed 4 console warnings from KaTeX's
+strict mode: lilian writes primes as `’` (`$W’_t$`). Added a test (red: `console.warn` called once) and set
+`strict: false`. Rerun: no console errors or warnings.
+Docs: the frontend skill (KaTeX CSS exception, the tidy + math step) and one line in `docs/architecture.md`.

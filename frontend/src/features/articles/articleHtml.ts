@@ -65,9 +65,10 @@ function insideCode(node: Node, root: Node): boolean {
   return false;
 }
 
+// strict: false: posts type primes as `’`, which KaTeX renders fine but warns about.
 function toKatex(tex: string, displayMode: boolean): string | null {
   try {
-    return katex.renderToString(tex, { displayMode, throwOnError: true });
+    return katex.renderToString(tex, { displayMode, throwOnError: true, strict: false });
   } catch (error) {
     if (error instanceof katex.ParseError) return null;
     throw error;

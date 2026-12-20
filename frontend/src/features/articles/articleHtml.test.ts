@@ -82,6 +82,13 @@ describe('renderMath', () => {
     expect(root.textContent).toBe('bad $\\frac{$ here');
   });
 
+  test('renders a curly apostrophe used as a prime without a console warning', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(formulas(math('<p>$W’_t$</p>'))).toEqual([{ tex: 'W’_t', display: false }]);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
   test('renders no link from \\href', () => {
     expect(math('<p>$\\href{javascript:alert(1)}{x}$</p>').querySelector('a')).toBeNull();
   });
