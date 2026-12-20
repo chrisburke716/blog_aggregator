@@ -225,15 +225,15 @@ required in the generated TS types. Frontend test fixtures gained `priority` and
 
 ## Manual QA
 ### Walkthrough
-1. [ ] `make migrate`, then `make score`, and answer `n`. → It prints "520 articles to score on agent_building,
+1. [x] `make migrate`, then `make score`, and answer `n`. → It prints "520 articles to score on agent_building,
    llm_evals, agentic_sdlc: ~880k input tokens, ~$0.09" and scores nothing.
 2. [ ] `make dev`, and watch the log for a minute. → No warning about the key. After the first tick:
    `scored N of N pending articles`.
-3. [ ] `curl -s 'localhost:8000/api/documents?sort=priority&limit=10' | jq '.items[] | [.priority, .title]'`. →
+3. [x] `curl -s 'localhost:8000/api/documents?sort=priority&limit=10' | jq '.items[] | [.priority, .title]'`. →
    Articles about evals or agents first, with priorities near 1.
-4. [ ] `curl -s localhost:8000/api/documents/<id of the top one> | jq .scores`. → Three entries (agent building,
+4. [x] `curl -s localhost:8000/api/documents/<id of the top one> | jq .scores`. → Three entries (agent building,
    LLM evals, agentic SDLC), each with a 0-1 score, model `gpt-6-luna` and a `scored_at`.
-5. [ ] The app at :5173 looks exactly as before: the list is still newest first, and nothing about scores shows (T-022).
+5. [x] The app at :5173 looks exactly as before: the list is still newest first, and nothing about scores shows (T-022).
 
 ### /qa checks
 /qa run 2026-12-20 at 3a36502:
@@ -253,5 +253,7 @@ required in the generated TS types. Frontend test fixtures gained `priority` and
    warnings. (QA: list and article page rendered, console clean; screens/8-list.png, 8-article.png)
 9. [ ] With `make dev` and real feeds, a newly ingested article gets a priority within one poll tick. Tests
    cover this offline; the QA stack doesn't poll. (needs you: needs real feeds and polling, which the QA stack turns off; walkthrough step 2 covers it)
+   Skipped by the user 2026-12-20: waiting for a new post takes too long. Covered by
+   `test_a_tick_scores_unscored_articles_when_a_decision_client_is_configured`; watch for it after merge.
 
 Explainer: ~/explainers/2026-12-20-T-021-topic-relevance-scoring.html at 1db4b2f
