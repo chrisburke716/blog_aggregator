@@ -68,3 +68,26 @@ yet). Added data-only revision `31cd80d5b3f1`; migration tests green.
 **Step 3** `make check` green (193 backend, 81 frontend). `make migrate` on `data/app.db` (backed up first):
 row 1231 (Lil'Log FAQ) now has `published_at` and `source_updated_at` NULL; no year-1 dates remain.
 No deviations from the plan.
+
+## Review
+`/multi-review` on PR #20 (bugs, ponytail, spec; no frontend changes).
+
+Fixed:
+- **Placeholder with a positive offset got through** (bugs, ponytail). feedparser reads
+  `Mon, 01 Jan 0001 00:00:00 +0100` as year 100 (`+1400` as year 1400), so `tm_year == 1` and the migration's
+  `< '0002-01-01'` both missed it. Both now use a pre-1900 floor, with an adapter test for `+0100` and a
+  year-100 row in the migration test. Deviation from the plan's `'0002-01-01'`; same intent (placeholder =
+  undated), and no blog post predates 1900.
+- **Stray T-020 tracker edit** (bugs, spec). My own setup `sed` matched T-020's row (`| M3 | todo | — |`)
+  before T-025's. Reverted to `todo`.
+
+Dropped:
+- **Changed date could re-key a hash-fallback document and duplicate it** (bugs, ponytail). Real in principle
+  (`dedupe.py` hashes `published_at` when guid and link both equal the site URL), but the only year-1 row in
+  `data/app.db` was the FAQ, keyed by its guid; none of the 7 `sha256:` rows had a pre-1900 date. Nothing to
+  re-key.
+
+### Lessons
+- Never `sed` a tracker row by its status cells; anchor on the ticket id. Two rows looked identical.
+- Plan-time dedupe check was right for the data but should have also run feedparser on offset variants of
+  the placeholder: the parser, not the feed, decides what year arrives.

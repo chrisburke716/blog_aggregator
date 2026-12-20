@@ -67,3 +67,11 @@ def test_year_1_updated_parses_as_undated() -> None:
     (entry,) = parse(atom).entries
     assert entry.source_updated_at is None
     assert entry.published_at == datetime(2024, 1, 2, 10, 0, tzinfo=UTC)
+
+
+def test_year_1_with_positive_offset_parses_as_undated() -> None:
+    # feedparser turns this into year 100, not year 1.
+    rss = b"""<?xml version="1.0"?><rss version="2.0"><channel><title>t</title>
+    <item><title>FAQ</title><link>https://x.example.com/faq/</link>
+    <pubDate>Mon, 01 Jan 0001 00:00:00 +0100</pubDate></item></channel></rss>"""
+    assert parse(rss).entries[0].published_at is None

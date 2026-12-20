@@ -20,9 +20,10 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    # SQLite stores UTCDateTime as text ('0001-01-01 00:00:00.000000'), so this compare is exact.
+    # Same pre-1900 floor as the parser. SQLite stores UTCDateTime as zero-padded text
+    # ('0001-01-01 00:00:00.000000'), so a string compare is a date compare.
     for column in ("published_at", "source_updated_at"):
-        op.execute(f"UPDATE document SET {column} = NULL WHERE {column} < '0002-01-01'")
+        op.execute(f"UPDATE document SET {column} = NULL WHERE {column} < '1900-01-01'")
 
 
 def downgrade() -> None:

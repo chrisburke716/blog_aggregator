@@ -59,9 +59,14 @@ def test_year_1_dates_become_null_and_real_dates_stay(tmp_path: Path) -> None:
     command.upgrade(cfg, "53a0348f1ae1")
     engine = create_db_engine(db_url)
     year_1 = "0001-01-01 00:00:00.000000"
+    year_100 = "0100-01-01 01:00:00.000000"  # feedparser's reading of year 1 at +0100
     real = "2024-01-02 10:00:00.000000"
     with engine.begin() as conn:
-        for key, published, updated in [("faq", year_1, year_1), ("post", real, real)]:
+        for key, published, updated in [
+            ("faq", year_1, year_1),
+            ("faq2", year_100, None),
+            ("post", real, real),
+        ]:
             conn.execute(
                 text(
                     "INSERT INTO document (source, dedupe_key, url, published_at,"
@@ -77,4 +82,4 @@ def test_year_1_dates_become_null_and_real_dates_stay(tmp_path: Path) -> None:
             text("SELECT dedupe_key, published_at, source_updated_at FROM document ORDER BY id")
         ).all()
     engine.dispose()
-    assert rows == [("faq", None, None), ("post", real, real)]
+    assert rows == [("faq", None, None), ("faq2", None, None), ("post", real, real)]
