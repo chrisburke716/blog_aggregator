@@ -1,7 +1,8 @@
 /* eslint-disable react/no-danger -- the one place article HTML is rendered, after DOMPurify */
 import Box from '@mui/material/Box';
 import DOMPurify from 'dompurify';
-import { tidySpacing } from './articleHtml';
+import 'katex/dist/katex.min.css';
+import { renderMath, tidySpacing } from './articleHtml';
 
 // DOMPurify strips `target`, so links get it back here, along with `rel` (overwriting the feed's) and lazy images.
 DOMPurify.addHook('afterSanitizeAttributes', (node) => {
@@ -20,6 +21,7 @@ function render(html: string): string {
   const template = document.createElement('template');
   template.innerHTML = DOMPurify.sanitize(html);
   tidySpacing(template.content);
+  renderMath(template.content);
   return template.innerHTML;
 }
 

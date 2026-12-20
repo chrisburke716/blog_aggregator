@@ -88,3 +88,9 @@ run kept); the 3 "keeps" tests passed, as they should. Built `tidySpacing` and w
 Deviation: instead of `RETURN_DOM_FRAGMENT`, the sanitized string goes into a `<template>` (DOMPurify types the
 DOM returns as nullable; a template is inert and never null). The existing article-page tests (scripts stripped,
 link `target`, lazy images) still pass.
+
+**Step 2** Red: the 5 render tests failed against a no-op `renderMath`; the 10 "leaves ... as text" tests passed,
+as they should with nothing rendered. Added `katex` 0.19 and built `renderMath` (one regex per text node, code and
+`pre` skipped, only `katex.ParseError` is caught, so other errors still surface), run after `tidySpacing` in
+`ArticleContent`, which imports KaTeX's CSS. The JS bundle goes from 650 kB to 911 kB. Vite's 500 kB chunk warning
+was already showing on `main`.
