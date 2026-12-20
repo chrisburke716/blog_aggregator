@@ -166,3 +166,5 @@ Run against your real DB (`make dev` + `make dev-fe`); article ids are from the 
 8. [x] Footnote-style `#` links still work in a post that has them, and links still open in a new tab. (QA: post 939 `#test_time_compute` has no `target` and jumps in page; external links `_blank`)
 9. [x] Console: no errors or warnings on any page above. (QA: no errors or warnings across the run)
 10. [x] Article with no `content_html` (stub) still shows the excerpt and "Read the full article" link. (QA: stub 80 and failed 31 show the excerpt and "Read the full article on the site")
+
+Explainer: ~/explainers/2026-12-19-T-020-article-rendering.html at cb5cd99
