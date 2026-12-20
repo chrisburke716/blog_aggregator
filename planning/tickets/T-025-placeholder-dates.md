@@ -30,7 +30,7 @@ moves from the bottom of "All articles" to wherever its `created_at` puts it. No
    - an entry with `pubDate` `Mon, 01 Jan 0001 00:00:00 +0000` parses with `published_at` `None`;
    - a year-1 `updated` (Atom) parses with `source_updated_at` `None`;
    - a normal date in the same feed still parses (guards against over-matching).
-   The Blogger adapter delegates entry parsing to the generic one, so it is covered too.
+   Every feed (Blogger included) is parsed by the generic adapter, so this covers all of them.
 2. **Data migration** (`alembic/versions/<rev>_clear_year_1_dates.py`, data only, like the T-017 one):
    `UPDATE document SET published_at = NULL WHERE published_at < '0002-01-01'`, same for `source_updated_at`.
    SQLite stores `UTCDateTime` as text (`'0001-01-01 00:00:00.000000'`), so the string compare is exact.
