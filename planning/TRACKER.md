@@ -24,7 +24,7 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | M6 | Suggestions (from feeds) | todo | Blocked on Q-02. Views and article states settled in [views-and-states.md](views-and-states.md) (`document_state`, Suggestions/Feeds/Library) |
 | M7 | Suggestions from in-article links | todo | Needs link classification (is it an article?). From T-012: decide where `candidate` feeds and their articles show (feed list and article list hide only what T-012/T-010 say today). From T-008: feedless documents need the partial unique index and `feed_id=None` repo lookups in architecture.md "Sketched, not built". From Q-11: suggested feeds and declining them (not a blocklist, revisitable; status and threshold) |
 | M8 | Accepting feedback (my ratings) | todo | Blocked on Q-06. Includes a one-click "great" rating (replaces favorites, Q-03). Feedback later feeds a personalized relevance score (a profile built over time), on top of the topic scores |
-| M9 | Using feedback: prompt tuning + evals | todo | Wait for real feedback data, not synthetic |
+| M9 | Using feedback: prompt tuning + evals | todo | Wait for real feedback data, not synthetic. Includes comparing the relevance model (OpenAI Decisions, T-021) against Jev and Haiku on that data |
 | M10 | Suggestions from web search | todo | Blocked on Q-10 |
 
 ## Tickets
@@ -51,7 +51,7 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | [T-018](tickets/T-018-opml-import.md) | OPML import | M3 | done | — |
 | [T-019](tickets/T-019-scheduled-polling.md) | Scheduled polling + parallel refresh | M3 | done | — |
 | [T-020](tickets/T-020-article-rendering.md) | Article rendering: math and `<br>` runs | M3 | done | — |
-| [T-021](tickets/T-021-topic-relevance-scoring.md) | Topic relevance scoring (LLM plumbing + first signal) | M5 | in-progress | — |
+| [T-021](tickets/T-021-topic-relevance-scoring.md) | Topic relevance scoring (LLM plumbing + first signal) | M5 | done | — |
 | [T-022](tickets/T-022-fe-scores-sort.md) | FE: show relevance scores, sort by priority | M5 | todo | T-021 |
 | [T-023](tickets/T-023-criteria-scores.md) | Criteria scores (self-promotion, sensationalism) in priority | M5 | todo | T-021 |
 | [T-024](tickets/T-024-summaries.md) | Summaries: decide whether to read | M4 | todo | T-021 |

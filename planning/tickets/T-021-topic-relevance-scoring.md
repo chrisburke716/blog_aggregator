@@ -2,7 +2,7 @@
 id: T-021
 title: "Topic relevance scoring (LLM plumbing + first signal)"
 milestone: M5
-status: in-progress
+status: done
 blocked_by: []
 ---
 
@@ -227,7 +227,7 @@ required in the generated TS types. Frontend test fixtures gained `priority` and
 ### Walkthrough
 1. [x] `make migrate`, then `make score`, and answer `n`. → It prints "520 articles to score on agent_building,
    llm_evals, agentic_sdlc: ~880k input tokens, ~$0.09" and scores nothing.
-2. [ ] `make dev`, and watch the log for a minute. → No warning about the key. After the first tick:
+2. [x] `make dev`, and watch the log for a minute. → No warning about the key. After the first tick:
    `scored N of N pending articles`.
 3. [x] `curl -s 'localhost:8000/api/documents?sort=priority&limit=10' | jq '.items[] | [.priority, .title]'`. →
    Articles about evals or agents first, with priorities near 1.
