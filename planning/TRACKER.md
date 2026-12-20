@@ -50,7 +50,7 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | [T-017](tickets/T-017-second-feed-quirks.md) | Second feed: hamel stubs extraction + Blogger backfill | M3 | done | — |
 | [T-018](tickets/T-018-opml-import.md) | OPML import | M3 | done | — |
 | [T-019](tickets/T-019-scheduled-polling.md) | Scheduled polling + parallel refresh | M3 | done | — |
-| [T-020](tickets/T-020-article-rendering.md) | Article rendering: math and `<br>` runs | M3 | todo | — |
+| [T-020](tickets/T-020-article-rendering.md) | Article rendering: math and `<br>` runs | M3 | in-progress | — |
 | [T-021](tickets/T-021-topic-relevance-scoring.md) | Topic relevance scoring (LLM plumbing + first signal) | M5 | todo | — |
 | [T-022](tickets/T-022-fe-scores-sort.md) | FE: show relevance scores, sort by priority | M5 | todo | T-021 |
 | [T-023](tickets/T-023-criteria-scores.md) | Criteria scores (self-promotion, sensationalism) in priority | M5 | todo | T-021 |
