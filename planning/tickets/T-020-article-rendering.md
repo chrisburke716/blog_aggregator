@@ -150,18 +150,19 @@ Run against your real DB (`make dev` + `make dev-fe`); article ids are from the 
   renders as math even with the spaces inside the `$`.
 
 ### /qa checks
-1. [ ] `\(...\)` math renders: GaussDB-Global (`/articles/191`) has KaTeX math and no raw `\(` outside code.
-2. [ ] `\frac` and `\text` render: "Writing Code vs. Shipping Code" (`/articles/88`) has no raw `$` left outside
-   code.
-3. [ ] Money posts stay text: `/articles/12` ("$9.60 to build, and GEPA cost $12.16"), `/articles/422` ("$40,000
-   bonus ... $61,000"), `/articles/725` and `/articles/1048` have no math where the prose has dollar amounts.
-4. [ ] Code is untouched: a post with `$` inside `<pre>`/`<code>` shows it raw, in monospace.
-5. [ ] lilian primes: "Predict Stock Prices Using RNN: Part 1" (`/articles/1229`) renders `W’_t` as math, and the
-   console has no KaTeX warnings.
-6. [ ] No horizontal page scroll at 1280px on the math posts (13, 88, 191, 1229); a display formula wider than
-   the column scrolls inside its own box (check at 800px wide).
-7. [ ] Spacing: `/articles/1` has no empty `<p><br></p>` in the DOM, and no run of more than 2 `<br>` anywhere in
-   murat posts 91, 113, 115.
-8. [ ] Footnote-style `#` links still work in a post that has them, and links still open in a new tab.
-9. [ ] Console: no errors or warnings on any page above.
-10. [ ] Article with no `content_html` (stub) still shows the excerpt and "Read the full article" link.
+/qa run 2026-12-19 at ed959ba: 10 pass, 0 fail, 0 needs you (copy of the real DB, headless Chromium; screenshots in `$TMPDIR/blog-agg-qa/screens/`).
+1. [x] `\(...\)` math renders: GaussDB-Global (`/articles/191`) has KaTeX math and no raw `\(` outside code. (QA: 8 KaTeX formulas, no raw `\(` outside code)
+2. [x] `\frac` and `\text` render: "Writing Code vs. Shipping Code" (`/articles/88`) has no raw `$` left outside
+   code. (QA: 34 formulas, no raw `$` outside code)
+3. [x] Money posts stay text: `/articles/12` ("$9.60 to build, and GEPA cost $12.16"), `/articles/422` ("$40,000
+   bonus ... $61,000"), `/articles/725` and `/articles/1048` have no math where the prose has dollar amounts. (QA: 0 formulas on all four; amounts like "$1.6 million", "6.75M$", "$1,000 monthly" read as text)
+4. [x] Code is untouched: a post with `$` inside `<pre>`/`<code>` shows it raw, in monospace. (QA: hamel 26 `<code>"$sourceDir"</code>` stays raw, monospace, no KaTeX)
+5. [x] lilian primes: "Predict Stock Prices Using RNN: Part 1" (`/articles/1229`) renders `W’_t` as math, and the
+   console has no KaTeX warnings. (QA: `W’_t` rendered, no console output)
+6. [x] No horizontal page scroll at 1280px on the math posts (13, 88, 191, 1229); a display formula wider than
+   the column scrolls inside its own box (check at 800px wide). (QA: no page overflow at 1280 or 800 on 13, 88, 191, 1229, 1230; no real formula is that wide, so an injected 30-term `$$..$$` at 800px scrolled inside its box (`overflow-x: auto`) with the page unchanged; 6-wide.png)
+7. [x] Spacing: `/articles/1` has no empty `<p><br></p>` in the DOM, and no run of more than 2 `<br>` anywhere in
+   murat posts 91, 113, 115. (QA: 0 spacer paragraphs on 1, no 3+ `<br>` run on 91, 113, 115; 7-best.png)
+8. [x] Footnote-style `#` links still work in a post that has them, and links still open in a new tab. (QA: post 939 `#test_time_compute` has no `target` and jumps in page; external links `_blank`)
+9. [x] Console: no errors or warnings on any page above. (QA: no errors or warnings across the run)
+10. [x] Article with no `content_html` (stub) still shows the excerpt and "Read the full article" link. (QA: stub 80 and failed 31 show the excerpt and "Read the full article on the site")
