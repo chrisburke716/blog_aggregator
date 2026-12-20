@@ -2,7 +2,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # backend/ directory; the repo root is its parent.
@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     log_dir: Path = REPO_ROOT / "data" / "logs"
     poll_feeds: bool = True
     poll_interval_minutes: int = Field(default=60, gt=0)
+    openai_api_key: SecretStr | None = None
+    decision_model: str = "gpt-6-luna"
 
 
 @lru_cache

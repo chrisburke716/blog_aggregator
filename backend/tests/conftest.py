@@ -21,6 +21,7 @@ def settings(tmp_path: Path) -> Settings:
         database_url=f"sqlite:///{tmp_path / 'test.db'}",
         log_dir=tmp_path / "logs",
         poll_feeds=False,
+        openai_api_key=None,  # never the real key from backend/.env
     )
 
 

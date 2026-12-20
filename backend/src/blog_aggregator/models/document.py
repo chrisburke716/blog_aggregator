@@ -49,5 +49,6 @@ class Document(TimestampMixin, Base):
     word_count: Mapped[int | None]
     extra: Mapped[dict[str, Any]] = mapped_column(MutableDict.as_mutable(JSON), default=dict)
     fetched_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    priority: Mapped[float | None] = mapped_column(index=True)  # max of current topic relevance
 
     feed: Mapped[Feed | None] = relationship()
