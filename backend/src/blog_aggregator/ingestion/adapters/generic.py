@@ -41,5 +41,7 @@ def _entry(e: Any) -> EntryData | None:
 
 
 def _utc(value: time.struct_time | None) -> datetime | None:
-    # feedparser normalizes *_parsed to UTC.
-    return datetime(*value[:6], tzinfo=UTC) if value else None
+    # feedparser normalizes *_parsed to UTC. Hugo sends year 1 for pages with no date.
+    if not value or value.tm_year == 1:
+        return None
+    return datetime(*value[:6], tzinfo=UTC)

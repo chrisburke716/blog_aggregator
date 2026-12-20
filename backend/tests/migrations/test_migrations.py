@@ -50,3 +50,31 @@ def test_t017_migration_clears_cached_headers_so_feeds_refetch(tmp_path: Path) -
     with engine.connect() as conn:
         assert conn.execute(text("SELECT etag, last_modified FROM feed")).one() == (None, None)
     engine.dispose()
+
+
+def test_year_1_dates_become_null_and_real_dates_stay(tmp_path: Path) -> None:
+    db_url = f"sqlite:///{tmp_path / 'm.db'}"
+    cfg = Config(BACKEND_DIR / "alembic.ini")
+    cfg.cmd_opts = type("Opts", (), {"x": [f"db_url={db_url}"]})()  # type: ignore[assignment]
+    command.upgrade(cfg, "53a0348f1ae1")
+    engine = create_db_engine(db_url)
+    year_1 = "0001-01-01 00:00:00.000000"
+    real = "2024-01-02 10:00:00.000000"
+    with engine.begin() as conn:
+        for key, published, updated in [("faq", year_1, year_1), ("post", real, real)]:
+            conn.execute(
+                text(
+                    "INSERT INTO document (source, dedupe_key, url, published_at,"
+                    " source_updated_at, content_status, extra, created_at, updated_at)"
+                    " VALUES ('feed', :key,"
+                    " 'https://x.example.com/', :published, :updated, 'full', '{}', :real, :real)"
+                ),
+                {"key": key, "published": published, "updated": updated, "real": real},
+            )
+    command.upgrade(cfg, "head")
+    with engine.connect() as conn:
+        rows = conn.execute(
+            text("SELECT dedupe_key, published_at, source_updated_at FROM document ORDER BY id")
+        ).all()
+    engine.dispose()
+    assert rows == [("faq", None, None), ("post", real, real)]

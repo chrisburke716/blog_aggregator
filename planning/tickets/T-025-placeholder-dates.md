@@ -57,3 +57,14 @@ Checked, no change needed:
 No architecture exceptions needed.
 
 *Go-ahead 2026-12-19*
+
+## Build log
+**Step 1** Red: both new adapter tests failed with `datetime(1, 1, 1, tzinfo=UTC) is not None` (year-1
+`pubDate` and Atom `updated`). `_utc` now returns `None` for `tm_year == 1`; ingestion tests green.
+
+**Step 2** Red: the migration test kept `'0001-01-01 00:00:00.000000'` after upgrading to head (no migration
+yet). Added data-only revision `31cd80d5b3f1`; migration tests green.
+
+**Step 3** `make check` green (193 backend, 81 frontend). `make migrate` on `data/app.db` (backed up first):
+row 1231 (Lil'Log FAQ) now has `published_at` and `source_updated_at` NULL; no year-1 dates remain.
+No deviations from the plan.
