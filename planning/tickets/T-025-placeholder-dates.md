@@ -118,3 +118,5 @@ a pre-migration copy is at
   FAQ's `published_at` stays null and no second FAQ row appears. (needs you: hits the live feed, which the QA stack never fetches; after `make dev` polls, `sqlite3 data/app.db "select id, published_at from document where title='FAQ'"` should show one row, NULL)
 - [x] UI on the migrated copy: the FAQ row in the Lil'Log list shows a blank date, no layout gap or "Invalid
   Date"; no console errors. (QA: Lil'Log list row reads "FAQ / Lil'Log / Q: How can I…" with no "·" or date, other rows "Lil'Log · Jul 3, 2026"; article view has no 0001/Invalid Date; console only vite debug + DevTools hint; /private/tmp/claude-503/-Users-chris-Projects-blog-aggregator/6ce937b7-9c0c-4c24-9529-9c327f767bfd/scratchpad/qa/screens/5-faq-list.png, 5-faq-article.png)
+
+Explainer: ~/explainers/2026-12-19-T-025-placeholder-dates.html at 679053b
