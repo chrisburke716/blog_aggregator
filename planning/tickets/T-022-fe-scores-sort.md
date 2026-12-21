@@ -75,3 +75,9 @@ the missing `DocumentList.top_topics`, the API test on the missing `top_topic` k
 `latest_for`, `RatingRepo.latest_by_document` takes an optional `document_ids` (one method, scoring keeps
 using it unfiltered). `topic_scores` and the top topic share one `_scores` helper. The generated TS type has
 `top_topic?:` (optional, like any defaulted field); the frontend treats missing and null alike.
+
+**Step 2** (sort in the URL). Red: the six sort tests failed on the missing Top/Newest buttons, the unsent
+`sort` param and the dropped `sort` on paging and Refresh; the sidebar test first failed for the wrong reason
+(it read the nav before it rendered), fixed to wait for it, then failed on the hrefs. `SortToggle` is
+presentational (value + onChange), and each page wires it to `navigate`; MUI's null on re-clicking the pressed
+button is ignored, so one option is always pressed.

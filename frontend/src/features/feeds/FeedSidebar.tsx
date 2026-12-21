@@ -18,13 +18,16 @@ const NavItem = createLink(ListItemButton);
 // Exact, and ignoring ?page=, so only the page you're on is marked current.
 const activeOptions = { exact: true, includeSearch: false };
 
+// Top is a reading mode, so it follows you across feeds; the page number doesn't.
+const keepSort = (prev: { sort?: 'priority' }) => ({ sort: prev.sort });
+
 export function FeedSidebar() {
   return (
     <Box component="nav" aria-label="Feeds" sx={{ width: 240, flexShrink: 0 }}>
       <AddFeedButton />
       <ImportOpmlButton />
       <List component="div" disablePadding>
-        <NavItem to="/" activeOptions={activeOptions} activeProps={{ selected: true }}>
+        <NavItem to="/" search={keepSort} activeOptions={activeOptions} activeProps={{ selected: true }}>
           <ListItemText primary="All feeds" />
         </NavItem>
       </List>
@@ -71,6 +74,7 @@ function FeedLinks() {
           key={feed.id}
           to="/feeds/$feedId"
           params={{ feedId: String(feed.id) }}
+          search={keepSort}
           activeOptions={activeOptions}
           activeProps={{ selected: true }}
         >

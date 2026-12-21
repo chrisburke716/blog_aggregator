@@ -10,14 +10,15 @@ import { useFeeds } from '../api/feeds';
 import { NavLink } from '../components/NavLink';
 import { ArticlesView } from '../features/articles/ArticlesView';
 import { RefreshButton } from '../features/articles/RefreshButton';
+import { SortToggle } from '../features/articles/SortToggle';
 import { RemoveFeedButton } from '../features/feeds/RemoveFeedButton';
 import { feedName } from '../format';
-import { feedsLayoutRoute, validatePageSearch } from './feeds';
+import { feedsLayoutRoute, validateListSearch } from './feeds';
 
 export const feedRoute = createRoute({
   getParentRoute: () => feedsLayoutRoute,
   path: '/feeds/$feedId',
-  validateSearch: validatePageSearch,
+  validateSearch: validateListSearch,
   component: FeedPage,
 });
 
@@ -58,9 +59,9 @@ function FeedPage() {
 }
 
 function FeedView({ feed }: { feed: Schemas['FeedResponse'] }) {
-  const { page = 1 } = feedRoute.useSearch();
+  const { page = 1, sort } = feedRoute.useSearch();
   const navigate = feedRoute.useNavigate();
-  const goToPage = (p: number) => navigate({ search: { page: p > 1 ? p : undefined } });
+  const goToPage = (p: number) => navigate({ search: { page: p > 1 ? p : undefined, sort } });
 
   return (
     <Stack spacing={3}>
@@ -77,6 +78,7 @@ function FeedView({ feed }: { feed: Schemas['FeedResponse'] }) {
           )}
         </Stack>
         <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
+          <SortToggle value={sort} onChange={(s) => navigate({ search: { sort: s } })} />
           <RemoveFeedButton feed={feed} />
           <RefreshButton onRefreshed={() => goToPage(1)} />
         </Stack>
@@ -84,7 +86,7 @@ function FeedView({ feed }: { feed: Schemas['FeedResponse'] }) {
       {feed.last_fetch_status === 'error' && (
         <Alert severity="warning">Last fetch failed: {feed.last_fetch_error ?? 'unknown error'}</Alert>
       )}
-      <ArticlesView feedId={feed.id} page={page} onPageChange={goToPage} />
+      <ArticlesView feedId={feed.id} page={page} sort={sort} onPageChange={goToPage} />
     </Stack>
   );
 }

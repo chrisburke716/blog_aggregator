@@ -49,3 +49,13 @@ test('with no feeds, the sidebar says how to add one', async () => {
   renderRoute('/');
   expect(await within(await sidebar()).findByText(/No feeds yet/)).toBeInTheDocument();
 });
+
+test('feed links keep the Top sort and drop the page', async () => {
+  renderRoute('/?page=2&sort=priority');
+  const nav = await sidebar();
+  expect(await within(nav).findByRole('link', { name: 'Metadata' })).toHaveAttribute(
+    'href',
+    '/feeds/1?sort=priority',
+  );
+  expect(within(nav).getByRole('link', { name: 'All feeds' })).toHaveAttribute('href', '/?sort=priority');
+});
