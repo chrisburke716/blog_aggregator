@@ -97,3 +97,10 @@ Known limit: two worktrees running `ports.sh` for the first time in the same ins
 offset. Add a lock only if that ever happens (the `ports.sh` code gets a `shortcut:` comment).
 
 *Go-ahead 2026-12-20*
+
+## Build log
+**Step 1** `scripts/ports.sh`. Red: `scripts/ports.sh` → `no such file or directory` (exit 127). Green, with
+two throwaway worktrees: main prints 8000/5173/8100/5273 and `QA_DIR=$TMPDIR/blog-agg-qa-0`; wt1 → 8001/5174 on
+both runs; wt2 → 8002/5175; after `git worktree remove wt1`, a new wt3 reuses 8001 and wt2 keeps 8002; with
+`TMPDIR` unset, `QA_DIR=/tmp/blog-agg-qa-0`. Existing worktrees (the T3 one, `blog_aggregator-ai-planning`) get an
+offset the first time they run it.
