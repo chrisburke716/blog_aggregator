@@ -140,16 +140,17 @@ Run from this worktree: `make dev` + `make dev-fe` (API :8002, app :5175). The w
 5. [ ] Back, then click **Newest**. → The URL loses `sort`, and the list is newest first again.
 
 ### /qa checks
-1. [ ] `GET /api/documents?sort=priority`: each scored item's `top_topic` has topic, name, score, model and
-   `scored_at`, and its score equals the item's `priority`; unscored items have `top_topic: null`.
-2. [ ] `GET /api/documents/<scored id>` has `scores` and no `top_topic` key.
-3. [ ] `/?sort=bogus` shows Newest pressed and the list newest first; `/?page=2&sort=priority`, then clicking
-   page 3, keeps `sort=priority`.
-4. [ ] Top on page 2 goes to page 1 (`/?sort=priority`, no `page`).
-5. [ ] Refresh on a Top page keeps `sort=priority` and goes to page 1.
-6. [ ] Layout: the toggle sits beside Refresh (and beside Remove feed on a feed page) without wrapping at a
-   desktop width; a list row with a long feed title wraps the chip under it rather than overflowing. Screenshots.
+/qa run 2026-12-21 at 97b4cf9 (fixture feeds, hand-inserted ratings for 8 articles incl. one all-zero, 50 filler articles for paging, one feed renamed to a long title):
+1. [x] `GET /api/documents?sort=priority`: each scored item's `top_topic` has topic, name, score, model and
+   `scored_at`, and its score equals the item's `priority`; unscored items have `top_topic: null`. (QA: 200; 8 scored items, e.g. `llm_evals`/"LLM evals"/0.97/gpt-6-luna/`2026-12-21T10:00:00Z`, score == priority on all; a 0.7/0.7 tie went to LLM evals (earlier topic); the 3 unscored have `top_topic: null` and sort last)
+2. [x] `GET /api/documents/<scored id>` has `scores` and no `top_topic` key. (QA: 200; `top_topic` absent; scores agent building 0.8, LLM evals 0.86, agentic SDLC 0.16)
+3. [x] `/?sort=bogus` shows Newest pressed and the list newest first; `/?page=2&sort=priority`, then clicking
+   page 3, keeps `sort=priority`. (QA: Newest aria-pressed=true, first item "A Field Guide to Evals" (newest); page 3 URL `?page=3&sort=priority`; 3-bogus.png, 3-page3.png)
+4. [x] Top on page 2 goes to page 1 (`/?sort=priority`, no `page`). (QA: URL `?sort=priority`, first item "LLM evals 0.97"; 4-top.png)
+5. [x] Refresh on a Top page keeps `sort=priority` and goes to page 1. (QA: from `?page=2&sort=priority` to `?sort=priority`; 5-refresh.png)
+6. [x] Layout: the toggle sits beside Refresh (and beside Remove feed on a feed page) without wrapping at a
+   desktop width; a list row with a long feed title wraps the chip under it rather than overflowing. Screenshots. (QA: toggle and Refresh share y=96; on the feed page toggle, Remove feed, Refresh share a row beside a 3-line title; the 77-char feed title row at 1280px fits the chip on the same line inside the row (chip right edge 1092 < row 1216), so wrapping wasn't needed; 6-list-top.png, 6-feed-top.png)
 7. [ ] An article scored 0 on every topic shows a "… 0.00" chip in the list. (needs you: is a 0.00 chip useful or
-   noise?)
-8. [ ] No console errors or warnings on the list (both sorts), a feed page and an article page.
-9. [ ] Keyboard: Tab reaches the toggle, arrow/Enter/Space switch it, and focus is visible.
+   noise? It shows "agent building 0.00" (ties at 0 go to the first topic); /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-2/screens/7-zero-chip.png)
+8. [x] No console errors or warnings on the list (both sorts), a feed page and an article page. (QA: console clean across all pages, incl. the keyboard run; article chips "agent building 0.80", "LLM evals 0.86", "agentic SDLC 0.16" under the byline; 8-article.png, 8-list-newest.png)
+9. [x] Keyboard: Tab reaches the toggle, arrow/Enter/Space switch it, and focus is visible. (QA: MUI 9 makes the group one tab stop (Newest tabIndex 0, Top -1): Tab lands on the pressed option, ArrowRight moves to Top, Enter sets `?sort=priority`, ArrowLeft + Space back to the bare URL; focus shows as MUI's pulsing ripple on the focused option; 9-focus-newest.png, 9-focus-top.png)
