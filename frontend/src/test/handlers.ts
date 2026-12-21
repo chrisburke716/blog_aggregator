@@ -1,7 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import type { Schemas } from '../api/client';
 
-const first: Schemas['DocumentSummary'] = {
+const first: Schemas['DocumentListItem'] = {
   id: 1,
   feed_id: 1,
   feed_title: 'Metadata',
@@ -12,10 +12,17 @@ const first: Schemas['DocumentSummary'] = {
   excerpt: 'A look back at the year.',
   word_count: 1200,
   content_status: 'full',
-  priority: 0.8,
+  priority: 0.855,
+  top_topic: {
+    topic: 'evals',
+    name: 'LLM evals',
+    score: 0.855,
+    model: 'gpt-6-luna',
+    scored_at: '2026-12-02T10:00:00Z',
+  },
 };
 
-export const summaries: Schemas['DocumentSummary'][] = [
+export const summaries: Schemas['DocumentListItem'][] = [
   first,
   {
     id: 2,

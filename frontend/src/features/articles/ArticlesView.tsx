@@ -4,17 +4,23 @@ import Pagination from '@mui/material/Pagination';
 import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { useDocuments } from '../../api/documents';
+import { type ListSort, useDocuments } from '../../api/documents';
 import { NavLink } from '../../components/NavLink';
 import { ArticleList } from './ArticleList';
 
 const PAGE_SIZE = 25;
 
-type Props = { page: number; onPageChange: (page: number) => void; feedId?: number };
+type Props = {
+  page: number;
+  sort?: ListSort;
+  onPageChange: (page: number) => void;
+  feedId?: number;
+};
 
-export function ArticlesView({ page, onPageChange, feedId }: Props) {
+export function ArticlesView({ page, sort, onPageChange, feedId }: Props) {
   const { data, error, isPending, isFetching, isPlaceholderData, refetch } = useDocuments({
     feed_id: feedId,
+    sort,
     limit: PAGE_SIZE,
     offset: (page - 1) * PAGE_SIZE,
   });

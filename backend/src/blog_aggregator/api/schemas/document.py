@@ -5,6 +5,16 @@ from pydantic import AliasPath, BaseModel, ConfigDict, Field
 from blog_aggregator.models import ContentStatus
 
 
+class TopicScore(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    topic: str
+    name: str
+    score: float
+    model: str | None
+    scored_at: datetime
+
+
 class DocumentSummary(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -21,23 +31,17 @@ class DocumentSummary(BaseModel):
     priority: float | None
 
 
-class TopicScore(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    topic: str
-    name: str
-    score: float
-    model: str | None
-    scored_at: datetime
-
-
 class DocumentDetail(DocumentSummary):
     content_html: str | None
     scores: list[TopicScore] = []  # filled by the router; required in the response schema
 
 
+class DocumentListItem(DocumentSummary):
+    top_topic: TopicScore | None = None  # filled by the router
+
+
 class DocumentPage(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    items: list[DocumentSummary]
+    items: list[DocumentListItem]
     total: int

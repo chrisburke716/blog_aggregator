@@ -279,7 +279,9 @@ which *database row* came from which prompt, though. So:
 - All routes under `/api`. Plural resources: `/api/feeds`, `/api/documents`.
 - List endpoints are paginated (`limit`/`offset` to start) and return list-shaped schemas without article bodies.
   A page is `{items, total}` (`GET /api/documents`: newest first by `published_at`, falling back to `created_at`,
-  then `id`; `sort=priority` puts the highest `priority` first, unscored last, ties newest first). Documents of `removed` feeds are hidden from the list and the `feed_id` filter but still open by id.
+  then `id`; `sort=priority` puts the highest `priority` first, unscored last, ties newest first). Each list item
+  carries `top_topic` (name and score of its highest current topic, ties to the earlier topic in the file; null
+  when unscored), loaded for the whole page in one rating query; the detail has the full `scores` instead. Documents of `removed` feeds are hidden from the list and the `feed_id` filter but still open by id.
   Exception: `GET /api/feeds` is a plain unpaginated list (one user follows tens of feeds), the feeds I follow:
   not `removed`, not `candidate`. `POST /api/feeds` is 201 for a new feed, 200 for an existing one, 422 when
   no feed is found, 502 when the fetch fails; `DELETE /api/feeds/{id}` is a soft delete (204, idempotent).

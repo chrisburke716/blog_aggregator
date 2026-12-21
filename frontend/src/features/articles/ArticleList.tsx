@@ -1,13 +1,14 @@
+import Chip from '@mui/material/Chip';
 import List from '@mui/material/List';
 import ListItem from '@mui/material/ListItem';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import type { Schemas } from '../../api/client';
 import { NavLink } from '../../components/NavLink';
-import { formatDate } from '../../format';
+import { formatDate, formatScore } from '../../format';
 
 // `loading`: the next page is on its way and these items are the previous page's.
-type Props = { items: Schemas['DocumentSummary'][]; loading?: boolean };
+type Props = { items: Schemas['DocumentListItem'][]; loading?: boolean };
 
 export function ArticleList({ items, loading = false }: Props) {
   return (
@@ -30,9 +31,19 @@ export function ArticleList({ items, loading = false }: Props) {
                 {doc.title ?? 'Untitled'}
               </NavLink>
             </Typography>
-            <Typography variant="body2" color="text.secondary">
-              {[doc.feed_title, formatDate(doc.published_at)].filter(Boolean).join(' · ')}
-            </Typography>
+            <Stack direction="row" sx={{ alignItems: 'center', flexWrap: 'wrap', columnGap: 1, rowGap: 0.5 }}>
+              <Typography variant="body2" color="text.secondary">
+                {[doc.feed_title, formatDate(doc.published_at)].filter(Boolean).join(' · ')}
+              </Typography>
+              {doc.top_topic && (
+                <Chip
+                  size="small"
+                  variant="outlined"
+                  label={`${doc.top_topic.name} ${formatScore(doc.top_topic.score)}`}
+                  title="Top topic and its relevance score"
+                />
+              )}
+            </Stack>
             {doc.excerpt && <Typography variant="body2">{doc.excerpt}</Typography>}
           </Stack>
         </ListItem>

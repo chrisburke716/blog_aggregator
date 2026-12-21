@@ -165,3 +165,31 @@ def test_detail_shows_the_latest_score_per_current_topic(
         "gpt-6-luna",
     )
     assert score["scored_at"].endswith("Z")
+
+
+def test_list_items_carry_their_top_topic(
+    client: TestClient, session: Session, make_document: Callable[..., Document]
+) -> None:
+    scored = make_document(published_at=datetime(2026, 3, 2, tzinfo=UTC), priority=0.7)
+    unscored = make_document(published_at=datetime(2026, 3, 1, tzinfo=UTC))
+    topic = load_topics()[0]
+    PromptRepo(session).ensure(topic.prompt_hash, topic.dimension, topic.instructions)
+    RatingRepo(session).add(
+        Rating(
+            document_id=scored.id,
+            dimension=topic.dimension,
+            score=0.7,
+            scale="prob",
+            rater=Rater.LLM,
+            model="gpt-6-luna",
+        )
+    )
+    session.commit()
+
+    first, second = client.get("/api/documents").json()["items"]
+
+    assert first["id"] == scored.id
+    assert (first["top_topic"]["name"], first["top_topic"]["score"]) == (topic.name, 0.7)
+    assert second["id"] == unscored.id
+    assert second["top_topic"] is None
+    assert "top_topic" not in client.get(f"/api/documents/{scored.id}").json()

@@ -1,5 +1,6 @@
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
+import Chip from '@mui/material/Chip';
 import Container from '@mui/material/Container';
 import Link from '@mui/material/Link';
 import Skeleton from '@mui/material/Skeleton';
@@ -9,7 +10,7 @@ import { createRoute } from '@tanstack/react-router';
 import { useDocument } from '../api/documents';
 import { NavLink } from '../components/NavLink';
 import { ArticleContent } from '../features/articles/ArticleContent';
-import { formatDate } from '../format';
+import { formatDate, formatScore } from '../format';
 import { rootRoute } from './__root';
 
 export const articleRoute = createRoute({
@@ -69,6 +70,19 @@ function ArticleView({ id }: { id: number }) {
         <Typography color="text.secondary">
           {[doc.feed_title, doc.author, formatDate(doc.published_at)].filter(Boolean).join(' · ')}
         </Typography>
+        {doc.scores.length > 0 && (
+          <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 1 }}>
+            {doc.scores.map((s) => (
+              <Chip
+                key={s.topic}
+                size="small"
+                variant="outlined"
+                label={`${s.name} ${formatScore(s.score)}`}
+                title="Topic relevance score"
+              />
+            ))}
+          </Stack>
+        )}
         <Link href={doc.url} target="_blank" rel="noopener noreferrer" sx={{ alignSelf: 'flex-start' }}>
           Open original
         </Link>

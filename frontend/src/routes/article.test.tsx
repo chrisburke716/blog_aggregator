@@ -159,3 +159,23 @@ test('an id that only looks like a number (1e2) is not found', async () => {
   renderRoute('/articles/1e2');
   expect(await screen.findByRole('heading', { level: 1, name: 'Article not found' })).toBeInTheDocument();
 });
+
+test('shows each topic’s score in the order the API gives, and none when unscored', async () => {
+  const score = (topic: string, name: string, value: number) => ({
+    topic,
+    name,
+    score: value,
+    model: 'gpt-6-luna',
+    scored_at: '2026-12-02T10:00:00Z',
+  });
+  serve({ scores: [score('evals', 'LLM evals', 0.855), score('db', 'Databases', 0.1)] });
+  const { unmount } = renderRoute('/articles/1');
+  const labels = await screen.findAllByText(/^(LLM evals|Databases) \d\.\d\d$/);
+  expect(labels.map((l) => l.textContent)).toEqual(['LLM evals 0.86', 'Databases 0.10']);
+  unmount();
+
+  serve({ scores: [] });
+  renderRoute('/articles/1');
+  await screen.findByRole('heading', { level: 1 });
+  expect(screen.queryByText(/\d\.\d\d$/)).not.toBeInTheDocument();
+});

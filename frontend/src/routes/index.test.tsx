@@ -7,7 +7,7 @@ import { summaries } from '../test/handlers';
 import { renderRoute } from '../test/render';
 import { server } from '../test/server';
 
-const page = (items: Schemas['DocumentSummary'][], total = items.length) =>
+const page = (items: Schemas['DocumentListItem'][], total = items.length) =>
   HttpResponse.json({ items, total } satisfies Schemas['DocumentPage']);
 
 test('shows skeleton rows while loading', async () => {
@@ -26,6 +26,13 @@ test('lists each article with its title linked to the article page, feed, date a
   expect(first).toHaveTextContent('Metadata');
   expect(first).toHaveTextContent('2026');
   expect(first).toHaveTextContent('A look back at the year.');
+});
+
+test('a scored article shows its top topic and score, an unscored one shows none', async () => {
+  renderRoute('/');
+  const [scored, unscored] = await screen.findAllByRole('listitem');
+  expect(scored).toHaveTextContent('LLM evals 0.86');
+  expect(unscored).not.toHaveTextContent(/\d\.\d\d/);
 });
 
 test('an untitled article is listed as Untitled', async () => {
@@ -223,4 +230,62 @@ test('the list is marked busy while the next page loads', async () => {
   await waitFor(() =>
     expect(screen.getByRole('list', { name: 'Articles' })).toHaveAttribute('aria-busy', 'false'),
   );
+});
+
+const sortsRequested = () => {
+  const sorts: (string | null)[] = [];
+  server.use(
+    http.get('/api/documents', ({ request }) => {
+      sorts.push(new URL(request.url).searchParams.get('sort'));
+      return page(summaries, 30);
+    }),
+  );
+  return sorts;
+};
+
+test('?sort=priority asks the API for priority order and shows Top pressed', async () => {
+  const sorts = sortsRequested();
+  renderRoute('/?sort=priority');
+  await screen.findAllByRole('listitem');
+  expect(sorts).toEqual(['priority']);
+  expect(screen.getByRole('button', { name: 'Top' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('button', { name: 'Newest' })).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('an unknown sort is Newest', async () => {
+  const sorts = sortsRequested();
+  renderRoute('/?sort=bogus');
+  await screen.findAllByRole('listitem');
+  expect(sorts).toEqual([null]);
+  expect(screen.getByRole('button', { name: 'Newest' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('Top sorts by priority from page 1, and Newest goes back to the bare URL', async () => {
+  const sorts = sortsRequested();
+  const { router } = renderRoute('/?page=2');
+  await screen.findAllByRole('listitem');
+
+  await userEvent.click(screen.getByRole('button', { name: 'Top' }));
+  await waitFor(() => expect(router.state.location.search).toEqual({ sort: 'priority' }));
+  await waitFor(() => expect(sorts).toContain('priority'));
+
+  await userEvent.click(screen.getByRole('button', { name: 'Newest' }));
+  await waitFor(() => expect(router.state.location.search).toEqual({}));
+});
+
+test('paging keeps the sort', async () => {
+  sortsRequested();
+  const { router } = renderRoute('/?sort=priority');
+  await userEvent.click(await screen.findByRole('button', { name: 'Go to page 2' }));
+  await waitFor(() => expect(router.state.location.search).toEqual({ page: 2, sort: 'priority' }));
+});
+
+test('Refresh goes to page 1 and keeps the sort', async () => {
+  server.use(http.post('/api/feeds/refresh', () => HttpResponse.json([result({})])));
+  sortsRequested();
+  const { router } = renderRoute('/?page=2&sort=priority');
+  await screen.findAllByRole('listitem');
+  await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  await screen.findByRole('alert');
+  expect(router.state.location.search).toEqual({ sort: 'priority' });
 });

@@ -108,3 +108,18 @@ test('a site URL that isn’t http(s) gets no link', async () => {
   await screen.findByRole('heading', { level: 1, name: 'Metadata' });
   expect(screen.queryByRole('link', { name: 'Visit site' })).not.toBeInTheDocument();
 });
+
+test('a feed page sorts by priority with Top, keeping the feed', async () => {
+  const requests: string[] = [];
+  server.use(
+    http.get('/api/documents', ({ request }) => {
+      const q = new URL(request.url).searchParams;
+      requests.push(`${q.get('feed_id')}:${q.get('sort')}`);
+      return HttpResponse.json({ items: summaries, total: 2 } satisfies Schemas['DocumentPage']);
+    }),
+  );
+  const { router } = renderRoute('/feeds/1');
+  await userEvent.click(await screen.findByRole('button', { name: 'Top' }));
+  await waitFor(() => expect(router.state.location.href).toBe('/feeds/1?sort=priority'));
+  await waitFor(() => expect(requests).toContain('1:priority'));
+});
