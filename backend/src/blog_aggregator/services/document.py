@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from datetime import datetime
 
-from blog_aggregator.models import Document, FeedStatus
+from blog_aggregator.models import Document, FeedStatus, Rating
 from blog_aggregator.repos.document import DocumentRepo, DocumentSort
 from blog_aggregator.repos.rating import RatingRepo
 from blog_aggregator.services.topics import Topic, load_topics
@@ -17,18 +17,19 @@ class DocumentNotFoundError(Exception):
 
 
 @dataclass(frozen=True)
-class DocumentList:
-    items: list[Document]
-    total: int
-
-
-@dataclass(frozen=True)
 class TopicScore:
     topic: str
     name: str
     score: float
     model: str | None
     scored_at: datetime
+
+
+@dataclass(frozen=True)
+class DocumentList:
+    items: list[Document]
+    total: int
+    top_topics: dict[int, TopicScore]
 
 
 class DocumentService:
@@ -46,11 +47,19 @@ class DocumentService:
         offset: int,
         sort: DocumentSort = DocumentSort.NEWEST,
     ) -> DocumentList:
+        items = self._repo.list_page(feed_id, limit, offset, exclude_feed_status=HIDDEN, sort=sort)
+        latest = self._ratings.latest_by_document(
+            [t.dimension for t in self._topics], [d.id for d in items]
+        )
         return DocumentList(
-            items=self._repo.list_page(
-                feed_id, limit, offset, exclude_feed_status=HIDDEN, sort=sort
-            ),
+            items=items,
             total=self._repo.count(feed_id, exclude_feed_status=HIDDEN),
+            # max keeps the first of equal scores: ties go to the earlier topic in the file
+            top_topics={
+                doc_id: max(scores, key=lambda s: s.score)
+                for doc_id, ratings in latest.items()
+                if (scores := self._scores(ratings))
+            },
         )
 
     def get_document(self, document_id: int) -> Document:
@@ -61,7 +70,9 @@ class DocumentService:
 
     def topic_scores(self, document: Document) -> list[TopicScore]:
         """Latest score per current topic, in topic-file order; unscored topics are left out."""
-        latest = self._ratings.latest(document.id)
+        return self._scores(self._ratings.latest(document.id))
+
+    def _scores(self, latest: dict[str, Rating]) -> list[TopicScore]:
         return [
             TopicScore(t.key, t.name, r.score, r.model, r.created_at)
             for t in self._topics

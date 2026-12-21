@@ -122,3 +122,20 @@ def test_ensure_prompt_is_idempotent(session: Session) -> None:
     session.flush()
 
     assert repo.get("h1") is not None
+
+
+@pytest.mark.usefixtures("prompts")
+def test_latest_by_document_can_be_limited_to_some_documents(
+    session: Session, make_document: Callable[..., Document]
+) -> None:
+    asked, other = make_document(), make_document()
+    _rate(session, asked, "relevance:a", 0.2, "hash-a1")
+    _rate(session, asked, "relevance:a", 0.6, "hash-a2")
+    _rate(session, asked, "relevance:b", 0.4, "hash-b1")
+    _rate(session, other, "relevance:a", 0.9, "hash-a2")
+
+    latest = RatingRepo(session).latest_by_document(["relevance:a"], document_ids=[asked.id])
+
+    assert {doc: {d: r.score for d, r in rs.items()} for doc, rs in latest.items()} == {
+        asked.id: {"relevance:a": 0.6}
+    }

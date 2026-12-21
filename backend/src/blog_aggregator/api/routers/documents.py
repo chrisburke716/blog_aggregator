@@ -17,7 +17,12 @@ def list_documents(
     offset: Annotated[int, Query(ge=0)] = 0,
     sort: DocumentSort = DocumentSort.NEWEST,
 ) -> DocumentPage:
-    return DocumentPage.model_validate(service.list_documents(feed_id, limit, offset, sort))
+    documents = service.list_documents(feed_id, limit, offset, sort)
+    page = DocumentPage.model_validate(documents)
+    for item in page.items:
+        if (top := documents.top_topics.get(item.id)) is not None:
+            item.top_topic = TopicScore.model_validate(top)
+    return page
 
 
 @router.get(

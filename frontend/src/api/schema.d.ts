@@ -216,6 +216,7 @@ export interface components {
       content_status: components['schemas']['ContentStatus'];
       /** Priority */
       priority: number | null;
+      top_topic?: components['schemas']['TopicScore'] | null;
       /** Content Html */
       content_html: string | null;
       /**
@@ -259,6 +260,7 @@ export interface components {
       content_status: components['schemas']['ContentStatus'];
       /** Priority */
       priority: number | null;
+      top_topic?: components['schemas']['TopicScore'] | null;
     };
     /** ErrorDetail */
     ErrorDetail: {

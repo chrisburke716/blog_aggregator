@@ -23,11 +23,15 @@ class RatingRepo:
         )
         return {r.dimension: r for r in rows}
 
-    def latest_by_document(self, dimensions: list[str]) -> dict[int, dict[str, Rating]]:
-        """Newest rating per (document, dimension) for `dimensions`, across all documents."""
-        rows = self.session.scalars(
-            select(Rating).where(Rating.dimension.in_(dimensions)).order_by(Rating.id)
-        )
+    def latest_by_document(
+        self, dimensions: list[str], document_ids: list[int] | None = None
+    ) -> dict[int, dict[str, Rating]]:
+        """Newest rating per (document, dimension) for `dimensions`, across all documents
+        or only `document_ids`."""
+        query = select(Rating).where(Rating.dimension.in_(dimensions))
+        if document_ids is not None:
+            query = query.where(Rating.document_id.in_(document_ids))
+        rows = self.session.scalars(query.order_by(Rating.id))
         latest: dict[int, dict[str, Rating]] = {}
         for r in rows:
             latest.setdefault(r.document_id, {})[r.dimension] = r

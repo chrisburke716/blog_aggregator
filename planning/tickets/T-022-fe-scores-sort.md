@@ -68,3 +68,10 @@ architecture exceptions needed.
    *Settled 2026-12-21: Newest stays the default (the bare URL) until M6's Suggestions view lands on Top.*
 
 *Go-ahead 2026-12-21*
+
+## Build log
+**Step 1** (top_topic). Red: the repo test failed on the unknown `document_ids` argument, the service test on
+the missing `DocumentList.top_topics`, the API test on the missing `top_topic` key. Deviation: rather than a new
+`latest_for`, `RatingRepo.latest_by_document` takes an optional `document_ids` (one method, scoring keeps
+using it unfiltered). `topic_scores` and the top topic share one `_scores` helper. The generated TS type has
+`top_topic?:` (optional, like any defaulted field); the frontend treats missing and null alike.
