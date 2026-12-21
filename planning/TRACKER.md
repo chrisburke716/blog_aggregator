@@ -56,7 +56,7 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | [T-023](tickets/T-023-criteria-scores.md) | Criteria scores (self-promotion, sensationalism) in priority | M5 | todo | T-021 |
 | [T-024](tickets/T-024-summaries.md) | Summaries: decide whether to read | M4 | todo | T-021 |
 | [T-025](tickets/T-025-placeholder-dates.md) | Treat year-1 placeholder dates as undated | M3 | done | — |
-| [T-026](tickets/T-026-qa-stack-per-worktree.md) | /qa stack per worktree: no port or QA_DIR collisions | — | todo | — |
+| [T-026](tickets/T-026-qa-stack-per-worktree.md) | Parallel worktrees: own ports, data and env per worktree | — | done | — |
 
 M5 and M4 tickets written 2026-12-19 (T-021..T-024); M6+ tickets still to write.
 
@@ -150,3 +150,4 @@ M5 and M4 tickets written 2026-12-19 (T-021..T-024); M6+ tickets still to write.
 | 2026-12-12 | T-004 | Architecture v0 accepted: sync everywhere (threads for parallel fetch/LLM); user + LLM scores in one `rating` table; suggestions as a query; candidate feeds for link/web docs; prompt_hash + `prompt` table for versioning; Vitest + RTL + MSW for FE | [docs/architecture.md](../docs/architecture.md) |
 | 2026-12-11 | Q-12 | "Jev filter" = cheap classifier tier (Jev or similar) for pre-filtering before full LLM | Provider-agnostic |
 | 2026-12-19 | D-07 (cheap tier) | OpenAI Decisions API (`gpt-6-luna`, predicate probabilities) for topic relevance | Spike in T-021: all options cost cents, so we picked the one with native 0-1 probabilities and an existing key. Jev / Haiku comparison deferred to M8/M9 feedback |
+| 2026-12-20 | T-026 | Parallel work: one worktree per session; a port offset assigned per worktree and kept in its git dir (main checkout keeps :8000/:5173, /qa :8100/:5273); a new worktree gets a snapshot of main's DB, not a shared one | Shared DB rejected: a branch migration would upgrade it under main. `make worktree-init` runs as a T3 setup script |

@@ -62,7 +62,8 @@ frontend/                       # Vite + React + TS (layout and conventions: `.c
 docs/
 planning/
 data/                           # SQLite file + logs live here (gitignored)
-Makefile                        # dev / test / lint / check / migrate
+scripts/                        # ports.sh (per-worktree ports), worktree-init.sh (new-worktree setup)
+Makefile                        # dev / test / lint / check / migrate / worktree-init
 ```
 
 ## SQLite setup
@@ -289,7 +290,8 @@ which *database row* came from which prompt, though. So:
   (frontend skill, "Article HTML"), so stored HTML stays as ingested.
 - The frontend gets a typed client generated from FastAPI's OpenAPI schema (`openapi-typescript` + `openapi-fetch`; see the frontend skill). `make gen-api` regenerates
   `frontend/src/api/schema.d.ts` from `create_app().openapi()` without a running server; the file is committed.
-  In dev, Vite on :5173 proxies `/api` to the backend on :8000.
+  In dev, Vite on :5173 proxies `/api` to the backend on :8000 (other worktrees: their own ports from
+  `scripts/ports.sh`, which the Makefile passes to both).
 
 ## Logging
 - stdlib `logging`, configured once at startup: stdout plus a rotating file at `data/logs/app.log` (a few files

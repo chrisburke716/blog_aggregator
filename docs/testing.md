@@ -99,8 +99,8 @@ across folders.
 Each ticket lists checks to try in the running app or against the API (`## Manual QA` in the ticket), run
 after review and before merge, in two lists: a short happy-path `### Walkthrough` the user runs to see what was
 built, and `### /qa checks` for everything else, which Claude runs. They cover what automated tests can't: real layout and colors, the real
-backend and data, and flows across pages. `/qa` (`.claude/skills/qa/`) runs the `/qa checks`: an isolated stack on :8100/:5273
-with a temp DB, `curl` for the API, a headless Playwright browser (a frontend dev dependency) for the UI, with
+backend and data, and flows across pages. `/qa` (`.claude/skills/qa/`) runs the `/qa checks`: an isolated stack (:8100/:5273 in the main checkout, its own ports and temp dir in each other worktree, from
+`scripts/ports.sh`) with a temp DB, `curl` for the API, a headless Playwright browser (a frontend dev dependency) for the UI, with
 screenshots and the console as evidence. Checks that need taste or real external data are marked "needs you"
 for the user. A check that keeps finding bugs should become an automated test. `make seed-fixtures` fills a DB
 offline from `tests/fixtures/feeds` (`paused` feeds with `fixture://` URLs, ingested through the real service) so QA
