@@ -56,7 +56,7 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | [T-023](tickets/T-023-criteria-scores.md) | Criteria scores (self-promotion, sensationalism) in priority | M5 | todo | T-021 |
 | [T-024](tickets/T-024-summaries.md) | Summaries: decide whether to read | M4 | todo | T-021 |
 | [T-025](tickets/T-025-placeholder-dates.md) | Treat year-1 placeholder dates as undated | M3 | done | — |
-| [T-026](tickets/T-026-qa-stack-per-worktree.md) | Parallel worktrees: own ports, data and env per worktree | — | in-progress | — |
+| [T-026](tickets/T-026-qa-stack-per-worktree.md) | Parallel worktrees: own ports, data and env per worktree | — | done | — |
 
 M5 and M4 tickets written 2026-12-19 (T-021..T-024); M6+ tickets still to write.
 

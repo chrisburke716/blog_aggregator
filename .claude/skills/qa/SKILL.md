@@ -20,7 +20,7 @@ failed check is reported, not fixed.
 
 ## 2. Start the stack
 ```sh
-.claude/skills/qa/stack.sh up         # fresh temp DB, migrated; starts API + frontend, prints QA_DIR, API and FE URLs
+.claude/skills/qa/stack.sh up         # fresh temp DB, migrated; starts API + frontend, prints QA_DIR, QA_API and QA_FE
 .claude/skills/qa/stack.sh stop-api   # for error states: the frontend stays up, /api returns 502
 .claude/skills/qa/stack.sh start-api  # same DB
 .claude/skills/qa/stack.sh start-api broken-db  # (after stop-api) DB can't be opened: /api/health -> 503

@@ -2,7 +2,7 @@
 id: T-026
 title: "Parallel worktrees: own ports, data and env per worktree"
 milestone: —
-status: in-progress
+status: done
 blocked_by: []
 ---
 
@@ -207,3 +207,13 @@ worktrees go under a temp dir and are removed afterwards.
    shows only the original worktrees. (QA: `pgrep` for the ports used came back empty; `git worktree list` showed the three original worktrees)
 
 Explainer: ~/explainers/2026-12-20-T-026-parallel-worktrees.html at df66512
+
+## Outcome
+All Scope items are done. The plan changed in three ways:
+- port offsets are assigned, not hashed (settled at the plan gate);
+- `make install` runs before the snapshot (migrate needs the deps);
+- `/plan-ticket` renames T3's `t3/...` branch.
+
+The user's walkthrough passed, including T3 running "Worktree init" on a real new worktree. Nothing was deferred.
+The `shortcut:` in `ports.sh` (two worktrees assigning an offset at the same instant) is a known limit, not a
+follow-up.

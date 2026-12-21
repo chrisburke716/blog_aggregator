@@ -62,7 +62,8 @@ frontend/                       # Vite + React + TS (layout and conventions: `.c
 docs/
 planning/
 data/                           # SQLite file + logs live here (gitignored)
-Makefile                        # dev / test / lint / check / migrate
+scripts/                        # ports.sh (per-worktree ports), worktree-init.sh (new-worktree setup)
+Makefile                        # dev / test / lint / check / migrate / worktree-init
 ```
 
 ## SQLite setup
