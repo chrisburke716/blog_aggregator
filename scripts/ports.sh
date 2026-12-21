@@ -13,7 +13,9 @@ elif [ -f "$git_dir/port-offset" ]; then
   k="$(cat "$git_dir/port-offset")"
 else
   # shortcut: two worktrees assigning at the same instant can pick the same offset; add a lock if that happens.
+  git worktree prune  # frees the offsets of worktrees deleted without `git worktree remove`
   taken="$(cat "$common_dir"/worktrees/*/port-offset 2>/dev/null || true)"
+  # k < 100 keeps dev ports (8000+k, 5173+k) below the /qa ranges (8100+, 5273+).
   for k in $(seq 99); do grep -qx "$k" <<<"$taken" || break; done
   grep -qx "$k" <<<"$taken" && { echo "no free port offset (99 worktrees?)" >&2; exit 1; }
   echo "$k" >"$git_dir/port-offset"

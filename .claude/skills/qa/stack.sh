@@ -53,7 +53,7 @@ case "${1:-}" in
       --strictPort) </dev/null >"$QA_DIR/fe.log" 2>&1 &
     wait_for "http://localhost:$FE_PORT/" fe
     trap - EXIT
-    echo "QA_DIR=$QA_DIR API=http://localhost:$API_PORT FE=http://localhost:$FE_PORT"
+    echo "QA_DIR=$QA_DIR QA_API=http://localhost:$API_PORT QA_FE=http://localhost:$FE_PORT"
     ;;
   stop-api) kill_port $API_PORT ;;
   start-api) start_api "${2:-}" ;;

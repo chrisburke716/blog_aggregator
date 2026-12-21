@@ -27,8 +27,9 @@ failed check is reported, not fixed.
 .claude/skills/qa/stack.sh down       # always, even when a check fails or the run is aborted
 ```
 Ports and `QA_DIR` come from `scripts/ports.sh`. The main checkout gets :8100/:5273 and `$TMPDIR/blog-agg-qa-0`;
-each other worktree gets its own, so parallel runs don't collide. Use the values `up` printed: `$QA_API` and
-`$QA_FE` below. `QA_DIR` holds the DB, `api.log`, `fe.log` and `screens/`. `up` refuses to start if a port is
+each other worktree gets its own, so parallel runs don't collide. `up` prints a line `QA_DIR=… QA_API=… QA_FE=…`.
+Shell variables don't carry over between tool calls, so start each command that uses `$QA_DIR`, `$QA_API` or
+`$QA_FE` with that line, or put the values in directly. `QA_DIR` holds the DB, `api.log`, `fe.log` and `screens/`. `up` refuses to start if a port is
 busy: run `down` and retry.
 
 Seed realistic data offline with `BLOG_AGG_DATABASE_URL=sqlite:///$QA_DIR/app.db make seed-fixtures` (after `up`):

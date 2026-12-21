@@ -2,7 +2,8 @@
 
 BACKEND := cd backend &&
 FRONTEND := cd frontend &&
-PORTS := eval "$$(scripts/ports.sh)" &&
+# Assign first: `eval "$(cmd)"` alone exits 0 even when cmd fails.
+PORTS := p="$$(scripts/ports.sh)" && eval "$$p" &&
 
 install:  ## Install backend and frontend dependencies
 	$(BACKEND) uv sync
@@ -14,6 +15,7 @@ worktree-init:  ## Set up a new worktree: link main's backend/.env, install deps
 dev:  ## Run the backend with auto-reload on :8000 or this worktree's port (single worker: the scheduler must not run twice)
 	$(PORTS) $(BACKEND) uv run uvicorn blog_aggregator.main:create_app --factory --reload --port $$API_PORT
 
+# --strictPort: fail on a busy port instead of sliding onto another worktree's.
 dev-fe:  ## Run the frontend dev server on :5173 or this worktree's port (proxies /api to make dev's port)
 	$(PORTS) $(FRONTEND) BLOG_AGG_API_URL=http://localhost:$$API_PORT npm run dev -- --port $$FE_PORT --strictPort
 
