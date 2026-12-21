@@ -111,3 +111,7 @@ and `make dev-fe` slid to :5174 while still proxying to main's :8000 (the wrong 
 main's feeds. In main, `make -n` expands to `--port $API_PORT` / `--port $FE_PORT --strictPort`, and `ports.sh`
 gives 8000/5173 there. The user's running servers were left alone, so the main checkout's live run under the new
 Makefile happens in the walkthrough.
+**Step 3** `stack.sh` reads its QA ports and `QA_DIR` from `ports.sh`. Red, using the old script: with main's
+stack up, wt2's `up` printed `port 8100 is busy`. Green: main's stack came up on :8100/:5273 with `blog-agg-qa-0`,
+and wt2's on :8102/:5275 with `blog-agg-qa-2`. All four `/api/health` (direct and through the proxy) returned 200.
+`down` in wt2 left main's :8100 answering. After both `down`s, nothing was left running.

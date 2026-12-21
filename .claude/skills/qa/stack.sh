@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Isolated app stack for /qa: own ports, own temp DB, never the user's data/app.db or dev servers.
-#   stack.sh up         migrate a fresh DB, start API (:8100) and frontend (:5273), wait until both answer
+#   stack.sh up         migrate a fresh DB, start API and frontend, wait until both answer, print their URLs
+#                       (ports from scripts/ports.sh: :8100/:5273 in the main checkout, per-worktree elsewhere)
 #   stack.sh stop-api   stop only the API (to see the frontend's error states)
 #   stack.sh start-api  start the API again on the same DB
 #   stack.sh start-api broken-db   start the API on a DB path it can't open (health -> 503, database: false)
@@ -8,9 +9,9 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
-QA_DIR="${TMPDIR:-/tmp}/blog-agg-qa"
-API_PORT=8100
-FE_PORT=5273
+eval "$(cd "$ROOT" && scripts/ports.sh)"
+API_PORT=$QA_API_PORT
+FE_PORT=$QA_FE_PORT
 export BLOG_AGG_DATABASE_URL="sqlite:///$QA_DIR/app.db"
 export BLOG_AGG_POLL_FEEDS=false  # never fetch real feeds from a QA stack
 export BLOG_AGG_LOG_DIR="$QA_DIR/logs"
