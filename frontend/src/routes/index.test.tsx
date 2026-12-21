@@ -7,7 +7,7 @@ import { summaries } from '../test/handlers';
 import { renderRoute } from '../test/render';
 import { server } from '../test/server';
 
-const page = (items: Schemas['DocumentSummary'][], total = items.length) =>
+const page = (items: Schemas['DocumentListItem'][], total = items.length) =>
   HttpResponse.json({ items, total } satisfies Schemas['DocumentPage']);
 
 test('shows skeleton rows while loading', async () => {

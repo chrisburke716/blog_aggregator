@@ -192,3 +192,4 @@ def test_list_items_carry_their_top_topic(
     assert (first["top_topic"]["name"], first["top_topic"]["score"]) == (topic.name, 0.7)
     assert second["id"] == unscored.id
     assert second["top_topic"] is None
+    assert "top_topic" not in client.get(f"/api/documents/{scored.id}").json()

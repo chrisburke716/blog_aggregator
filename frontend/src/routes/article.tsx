@@ -78,6 +78,7 @@ function ArticleView({ id }: { id: number }) {
                 size="small"
                 variant="outlined"
                 label={`${s.name} ${formatScore(s.score)}`}
+                title="Topic relevance score"
               />
             ))}
           </Stack>

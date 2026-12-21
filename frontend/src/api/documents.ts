@@ -1,8 +1,11 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { client, ensureOk } from './client';
+import { client, ensureOk, type Schemas } from './client';
 import type { paths } from './schema';
 
 export type DocumentListParams = NonNullable<paths['/api/documents']['get']['parameters']['query']>;
+
+// Newest is the URL's default, so only the non-default sort is ever stored.
+export type ListSort = Exclude<Schemas['DocumentSort'], 'newest'>;
 
 export const documentKeys = {
   all: ['documents'] as const,

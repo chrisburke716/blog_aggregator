@@ -4,7 +4,7 @@ import Pagination from '@mui/material/Pagination';
 import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { useDocuments } from '../../api/documents';
+import { type ListSort, useDocuments } from '../../api/documents';
 import { NavLink } from '../../components/NavLink';
 import { ArticleList } from './ArticleList';
 
@@ -12,7 +12,7 @@ const PAGE_SIZE = 25;
 
 type Props = {
   page: number;
-  sort?: 'priority';
+  sort?: ListSort;
   onPageChange: (page: number) => void;
   feedId?: number;
 };

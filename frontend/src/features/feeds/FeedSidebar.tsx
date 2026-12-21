@@ -8,6 +8,7 @@ import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { createLink } from '@tanstack/react-router';
+import type { ListSort } from '../../api/documents';
 import { useFeeds } from '../../api/feeds';
 import { feedName } from '../../format';
 import { AddFeedButton } from './AddFeedButton';
@@ -19,7 +20,7 @@ const NavItem = createLink(ListItemButton);
 const activeOptions = { exact: true, includeSearch: false };
 
 // Top is a reading mode, so it follows you across feeds; the page number doesn't.
-const keepSort = (prev: { sort?: 'priority' }) => ({ sort: prev.sort });
+const keepSort = (prev: { sort?: ListSort }) => ({ sort: prev.sort });
 
 export function FeedSidebar() {
   return (

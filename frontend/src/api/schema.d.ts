@@ -216,7 +216,6 @@ export interface components {
       content_status: components['schemas']['ContentStatus'];
       /** Priority */
       priority: number | null;
-      top_topic?: components['schemas']['TopicScore'] | null;
       /** Content Html */
       content_html: string | null;
       /**
@@ -225,20 +224,8 @@ export interface components {
        */
       scores: components['schemas']['TopicScore'][];
     };
-    /** DocumentPage */
-    DocumentPage: {
-      /** Items */
-      items: components['schemas']['DocumentSummary'][];
-      /** Total */
-      total: number;
-    };
-    /**
-     * DocumentSort
-     * @enum {string}
-     */
-    DocumentSort: 'newest' | 'priority';
-    /** DocumentSummary */
-    DocumentSummary: {
+    /** DocumentListItem */
+    DocumentListItem: {
       /** Id */
       id: number;
       /** Feed Id */
@@ -262,6 +249,18 @@ export interface components {
       priority: number | null;
       top_topic?: components['schemas']['TopicScore'] | null;
     };
+    /** DocumentPage */
+    DocumentPage: {
+      /** Items */
+      items: components['schemas']['DocumentListItem'][];
+      /** Total */
+      total: number;
+    };
+    /**
+     * DocumentSort
+     * @enum {string}
+     */
+    DocumentSort: 'newest' | 'priority';
     /** ErrorDetail */
     ErrorDetail: {
       /** Detail */

@@ -8,7 +8,7 @@ import { NavLink } from '../../components/NavLink';
 import { formatDate, formatScore } from '../../format';
 
 // `loading`: the next page is on its way and these items are the previous page's.
-type Props = { items: Schemas['DocumentSummary'][]; loading?: boolean };
+type Props = { items: Schemas['DocumentListItem'][]; loading?: boolean };
 
 export function ArticleList({ items, loading = false }: Props) {
   return (
@@ -31,7 +31,7 @@ export function ArticleList({ items, loading = false }: Props) {
                 {doc.title ?? 'Untitled'}
               </NavLink>
             </Typography>
-            <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+            <Stack direction="row" sx={{ alignItems: 'center', flexWrap: 'wrap', columnGap: 1, rowGap: 0.5 }}>
               <Typography variant="body2" color="text.secondary">
                 {[doc.feed_title, formatDate(doc.published_at)].filter(Boolean).join(' · ')}
               </Typography>
@@ -40,6 +40,7 @@ export function ArticleList({ items, loading = false }: Props) {
                   size="small"
                   variant="outlined"
                   label={`${doc.top_topic.name} ${formatScore(doc.top_topic.score)}`}
+                  title="Top topic and its relevance score"
                 />
               )}
             </Stack>

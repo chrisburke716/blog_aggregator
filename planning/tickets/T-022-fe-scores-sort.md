@@ -94,3 +94,32 @@ outlined chips under the byline, wrapping, hidden when `scores` is empty.
 unscored items have `top_topic: null`. An article scored 0 on every topic still gets a "… 0.00" chip, which is
 correct but may read as noise: a needs-you look in `/qa`. The browser check is left to `/qa` (headless) and the
 walkthrough.
+
+## Review
+`/multi-review` (bugs, ponytail, spec, frontend): nothing to fix before merge.
+
+Fixed:
+- `top_topic` moved off `DocumentSummary` into a list-only `DocumentListItem`, so the article detail no longer
+  carries an always-null field (bugs). The API test asserts the detail has none.
+- `formatScore` pinned to `en-US`: with the system locale, a de/fr machine prints "0,86" and the tests fail
+  (bugs). The decision was "0.86" anyway.
+- The sort type comes from the generated `Schemas['DocumentSort']` (`ListSort` in `api/documents.ts`) instead
+  of `'priority'` typed by hand in four places (frontend).
+- The list's feed/date/chip row wraps, so a long feed title doesn't squeeze the chip (frontend).
+- Chips get a `title` saying what the number is ("Top topic and its relevance score") (frontend).
+
+Dropped:
+- Chip vs Top order after a topics-file edit (bugs, ponytail, spec): `priority` is stored and only refreshed by
+  the scoring pass, while `top_topic` is computed per request, so after removing a topic they disagree until the
+  next pass. This predates the change (T-021's stored priority); the ticket that revisits the chip (T-023) gets
+  it as a carried-over note.
+- The header "Feeds" link drops Top (ponytail): the article page's URL has no sort to carry, so keeping it would
+  mean threading `sort` through article links. Back keeps it. Accepted as a known limit.
+
+### Lessons
+- A field on a shared base schema leaks to every subclass response; ask "which endpoints fill this?" before
+  adding to `DocumentSummary`.
+- `Intl` with an `undefined` locale makes tests machine-dependent; pin the locale for any format a decision
+  fixes.
+- The `code-review` reviewer hung on `gh pr diff` behind a hook; giving reviewers `git diff main...<branch>`
+  directly would avoid it.

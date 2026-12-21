@@ -1,7 +1,8 @@
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
+import type { ListSort } from '../../api/documents';
 
-type Props = { value?: 'priority'; onChange: (sort: 'priority' | undefined) => void };
+type Props = { value?: ListSort; onChange: (sort: ListSort | undefined) => void };
 
 export function SortToggle({ value, onChange }: Props) {
   return (

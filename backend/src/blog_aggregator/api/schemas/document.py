@@ -29,8 +29,6 @@ class DocumentSummary(BaseModel):
     word_count: int | None
     content_status: ContentStatus
     priority: float | None
-    # filled by the router on list items; always null on the detail, which has `scores`
-    top_topic: TopicScore | None = None
 
 
 class DocumentDetail(DocumentSummary):
@@ -38,8 +36,12 @@ class DocumentDetail(DocumentSummary):
     scores: list[TopicScore] = []  # filled by the router; required in the response schema
 
 
+class DocumentListItem(DocumentSummary):
+    top_topic: TopicScore | None = None  # filled by the router
+
+
 class DocumentPage(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    items: list[DocumentSummary]
+    items: list[DocumentListItem]
     total: int

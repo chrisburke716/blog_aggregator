@@ -1,3 +1,4 @@
+import type { ListSort } from '../api/documents';
 import Container from '@mui/material/Container';
 import Stack from '@mui/material/Stack';
 import { createRoute, Outlet } from '@tanstack/react-router';
@@ -11,7 +12,7 @@ export const feedsLayoutRoute = createRoute({
   component: FeedsLayout,
 });
 
-export type ListSearch = { page?: number; sort?: 'priority' };
+export type ListSearch = { page?: number; sort?: ListSort };
 
 // Page 1 and Newest are the bare URL, so links without them and the defaults agree.
 export function validateListSearch(search: Record<string, unknown>): ListSearch {

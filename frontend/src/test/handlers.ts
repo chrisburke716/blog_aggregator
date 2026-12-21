@@ -1,7 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import type { Schemas } from '../api/client';
 
-const first: Schemas['DocumentSummary'] = {
+const first: Schemas['DocumentListItem'] = {
   id: 1,
   feed_id: 1,
   feed_title: 'Metadata',
@@ -22,7 +22,7 @@ const first: Schemas['DocumentSummary'] = {
   },
 };
 
-export const summaries: Schemas['DocumentSummary'][] = [
+export const summaries: Schemas['DocumentListItem'][] = [
   first,
   {
     id: 2,
