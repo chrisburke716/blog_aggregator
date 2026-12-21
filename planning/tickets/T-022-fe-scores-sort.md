@@ -85,3 +85,6 @@ button is ignored, so one option is always pressed.
 **Step 3** (top-topic chip). Red: `formatScore` was not a function, and the list item had no "LLM evals 0.86".
 `formatScore` uses `Intl.NumberFormat` (same locale as `formatDate`): `toFixed(2)` turns 0.855 into "0.85"
 because the float is just below it.
+
+**Step 4** (topic scores on the article page). Red: no "LLM evals 0.86" / "Databases 0.10" labels. One row of
+outlined chips under the byline, wrapping, hidden when `scores` is empty.
