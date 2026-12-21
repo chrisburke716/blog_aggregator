@@ -16,6 +16,9 @@ Push down articles that are relevant but low quality, using cheap per-criterion 
 - Backfill stays opt-in per dimension (T-021 command); criteria are cheap, so backfilling them is the expected use.
 - FE: criteria scores on the article page; the list indicator reflects the combined priority (T-022).
 
+## Carried over
+- From T-022: the article list chip shows the top topic's name and score (`top_topic`), not the priority. Once priority combines criteria scores, the chip no longer matches the Top sort order; decide here what the list shows.
+
 ## Out of scope
 - More criteria until these two have run for a while. Personalized relevance (after M8).
 

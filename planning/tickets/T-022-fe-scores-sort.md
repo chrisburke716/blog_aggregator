@@ -23,37 +23,48 @@ See the T-021 signal in the app and use it to pick what to read.
 - **Default sort**: recommend Newest stays the default until the Suggestions view (M6) lands on Top.
 
 ## Plan
-Frontend only: T-021's API already has `priority` on every list item, `scores` on the article, and
-`sort=priority` (unscored last). User-visible: a sort toggle, a priority chip in the list, and topic scores on
-the article page. No `Q-`/`D-` questions resolved; no architecture exceptions needed.
+T-021's API already has `priority` on every list item, `scores` on the article, and `sort=priority` (unscored
+last). This ticket adds the top topic to list items (open point 1) and the UI. User-visible: a sort toggle, a
+top-topic chip in the list, and topic scores on the article page. No `Q-`/`D-` questions resolved; no
+architecture exceptions needed.
 
-1. **Sort in the URL** (`routes/feeds.tsx`, `routes/index.tsx`, `routes/feed.tsx`,
+1. **`top_topic` on list items** (`repos/rating.py`, `services/document.py`, `api/schemas/document.py`,
+   `api/routers/documents.py`, `make gen-api`). `RatingRepo.latest_for(document_ids, dimensions)`: one query
+   for a page's latest ratings. `DocumentService.list_documents` also returns `top_topics: dict[int,
+   TopicScore]`: per document, the current topic with the highest latest score (ties: topic-file order). The
+   router sets `DocumentSummary.top_topic: TopicScore | None` (null for unscored articles; always null on the
+   article detail, which has `scores`). Tests: repo: returns only the asked documents and dimensions, newest
+   row per pair; service: the top topic is the highest-scoring current topic, a tie goes to the earlier topic,
+   a removed topic's old rating is ignored, an unscored document has none; API: `GET /api/documents` items
+   carry `top_topic` with name and score, null when unscored.
+2. **Sort in the URL** (`routes/feeds.tsx`, `routes/index.tsx`, `routes/feed.tsx`,
    `features/articles/ArticlesView.tsx`, new `features/articles/SortToggle.tsx`). `validatePageSearch` becomes
    `validateListSearch`: `{ page?, sort?: 'priority' }`, anything else is Newest (the bare URL). An MUI
    `ToggleButtonGroup` "Newest | Top" in each page header; `ArticlesView` passes `sort` to `useDocuments`.
    Tests: `/?sort=priority` requests `sort=priority` and shows Top pressed; clicking Top goes to
    `?sort=priority` and back to page 1; clicking Newest drops `sort` from the URL; `?sort=bogus` is Newest;
    the same on a feed page; Refresh goes to page 1 and keeps the sort; a sidebar feed link from a Top page
-   keeps Top (open point 3).
-2. **Priority chip in the list** (`features/articles/ArticleList.tsx`, `format.ts`: `formatScore`). A small
-   outlined chip after the feed and date line, only when `priority` isn't null. Tests: a scored article shows
-   its priority; an unscored one shows no chip; `formatScore` formats 0, 0.855 and 1.
-3. **Topic scores on the article page** (`routes/article.tsx`). Under the byline, one line of
-   "Topic name score" chips in the API's order (topic-file order), hidden when `scores` is empty. Tests: an
+   keeps Top.
+3. **Top-topic chip in the list** (`features/articles/ArticleList.tsx`, `format.ts`: `formatScore`). A small
+   outlined chip "LLM evals 0.86" after the feed and date line, only when `top_topic` isn't null. Tests: a
+   scored article shows its top topic's name and score; an unscored one shows no chip; `formatScore` gives
+   "0.00", "0.86" (for 0.855) and "1.00".
+4. **Topic scores on the article page** (`routes/article.tsx`). Under the byline, one line of
+   "Topic name 0.86" chips in the API's order (topic-file order), hidden when `scores` is empty. Tests: an
    article with scores shows each topic's name and score; one without shows none.
-4. **Verify**: `make check`, and the list and article page in the browser against the worktree DB (real
+5. **Verify**: `make check`, and the list and article page in the browser against the worktree DB (real
    scores).
 
 ### Open points
-1. **What the list chip shows.** (a) The priority alone ("0.86"), with the per-topic breakdown on the article
-   page: frontend only. (b) The top topic's name and score ("LLM evals 0.86"): needs a backend change (a
-   `top_topic` field on list items, batch-loaded from `rating`).
-   **Recommend:** (a). T-023 makes priority a combination (topic relevance demoted by criteria scores) and
-   says "the list indicator reflects the combined priority", so a topic + score chip would stop matching the
-   sort order. The look is a needs-you item in `/qa`.
-2. **Number format.** "0.86" or "86%"? The scores are probabilities, but "86%" reads like "86% relevant".
-   **Recommend:** two decimals, "0.86", in the list and on the article page.
+1. **What the list chip shows.** (a) The priority alone ("0.86"), per-topic breakdown on the article page:
+   frontend only. (b) The top topic's name and score ("LLM evals 0.86"): needs a `top_topic` field on list items.
+   *Settled 2026-12-21: (b). Knowing which topic an article matches is worth the API change; T-023's
+   requirements (the chip showing combined priority) will be revisited there.* Design in step 1.
+2. **Number format.** "0.86" or "86%"?
+   *Settled 2026-12-21: two decimals, "0.86", in the list and on the article page.*
 3. **Sort when switching feeds.** Should a sidebar feed link keep `?sort=priority`?
-   **Recommend:** yes: the sort is a reading mode, not a per-feed setting. The page number is dropped as today.
-4. **Default sort.** **Recommend:** Newest stays the default (the bare URL) until M6's Suggestions view lands
-   on Top, as the ticket says.
+   *Settled 2026-12-21: yes, the sort is a reading mode, not a per-feed setting. The page number is dropped as today.*
+4. **Default sort.**
+   *Settled 2026-12-21: Newest stays the default (the bare URL) until M6's Suggestions view lands on Top.*
+
+*Go-ahead 2026-12-21*
