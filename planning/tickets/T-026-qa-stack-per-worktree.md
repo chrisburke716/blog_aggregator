@@ -104,3 +104,10 @@ two throwaway worktrees: main prints 8000/5173/8100/5273 and `QA_DIR=$TMPDIR/blo
 both runs; wt2 → 8002/5175; after `git worktree remove wt1`, a new wt3 reuses 8001 and wt2 keeps 8002; with
 `TMPDIR` unset, `QA_DIR=/tmp/blog-agg-qa-0`. Existing worktrees (the T3 one, `blog_aggregator-ai-planning`) get an
 offset the first time they run it.
+**Step 2** Makefile `dev` / `dev-fe` read `scripts/ports.sh`. Red, in worktree wt2 with the old Makefile while
+the user's `make dev`/`make dev-fe` held :8000/:5173 in main: `make dev` → `[Errno 48] Address already in use`,
+and `make dev-fe` slid to :5174 while still proxying to main's :8000 (the wrong API). Green: wt2 serves on
+:8002/:5175, and `curl :5175/api/feeds` returns `[]` (wt2's own empty DB) while `:5173/api/feeds` still returns
+main's feeds. In main, `make -n` expands to `--port $API_PORT` / `--port $FE_PORT --strictPort`, and `ports.sh`
+gives 8000/5173 there. The user's running servers were left alone, so the main checkout's live run under the new
+Makefile happens in the walkthrough.

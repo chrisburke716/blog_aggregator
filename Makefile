@@ -2,16 +2,17 @@
 
 BACKEND := cd backend &&
 FRONTEND := cd frontend &&
+PORTS := eval "$$(scripts/ports.sh)" &&
 
 install:  ## Install backend and frontend dependencies
 	$(BACKEND) uv sync
 	$(FRONTEND) npm ci
 
-dev:  ## Run the backend with auto-reload (single worker: the scheduler must not run twice)
-	$(BACKEND) uv run uvicorn blog_aggregator.main:create_app --factory --reload --port 8000
+dev:  ## Run the backend with auto-reload on :8000 or this worktree's port (single worker: the scheduler must not run twice)
+	$(PORTS) $(BACKEND) uv run uvicorn blog_aggregator.main:create_app --factory --reload --port $$API_PORT
 
-dev-fe:  ## Run the frontend dev server on :5173 (proxies /api to :8000)
-	$(FRONTEND) npm run dev
+dev-fe:  ## Run the frontend dev server on :5173 or this worktree's port (proxies /api to make dev's port)
+	$(PORTS) $(FRONTEND) BLOG_AGG_API_URL=http://localhost:$$API_PORT npm run dev -- --port $$FE_PORT --strictPort
 
 test:  ## Run backend and frontend tests
 	$(BACKEND) uv run pytest
