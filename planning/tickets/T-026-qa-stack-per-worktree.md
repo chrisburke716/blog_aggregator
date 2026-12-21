@@ -139,3 +139,5 @@ README, architecture.md and testing.md. Changes:
 - The worktree memory is updated.
 
 Green: the `grep` hits left only name the main checkout's defaults.
+**Step 6** Verify. The throwaway worktrees are removed (`git worktree list` shows only the three existing ones).
+`make check` is green: ruff clean, pyright 0 errors, 237 backend and 111 frontend tests passed.
