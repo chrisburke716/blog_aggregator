@@ -193,14 +193,15 @@ worktrees go under a temp dir and are removed afterwards.
    reuses its ports.
 
 ### /qa checks
-1. [ ] `scripts/ports.sh` in the main checkout prints 8000/5173/8100/5273 and `QA_DIR=…/blog-agg-qa-0`.
-2. [ ] Two new worktrees get distinct offsets (1, 2, or the lowest free ones), stable across runs.
-3. [ ] `make worktree-init` in the main checkout exits 1 with "this is the main checkout".
-4. [ ] `make worktree-init` in a fresh worktree links `.env` and creates `data/app.db` with main's feed count;
-   a second run says "kept" twice.
-5. [ ] With a worktree `.env` that sets `BLOG_AGG_DATABASE_URL`, init exits 1 before migrating.
-6. [ ] A worktree's `make dev` / `make dev-fe` serve its own DB: `curl <fe>/api/feeds` differs from main's when
-   the worktree's DB is empty.
-7. [ ] The main checkout's QA stack and a worktree's QA stack run at once; `down` in one leaves the other up.
-8. [ ] After everything is torn down, no `--port` process is left from any of these runs, and `git worktree list`
-   shows only the original worktrees.
+/qa run 2026-12-20 at ce96935:
+1. [x] `scripts/ports.sh` in the main checkout prints 8000/5173/8100/5273 and `QA_DIR=…/blog-agg-qa-0`. (QA: printed 8000/5173/8100/5273, `QA_DIR=$TMPDIR/blog-agg-qa-0`)
+2. [x] Two new worktrees get distinct offsets (1, 2, or the lowest free ones), stable across runs. (QA: worktree a → 8001, worktree b → 8002, the same on a second run)
+3. [x] `make worktree-init` in the main checkout exits 1 with "this is the main checkout". (QA: `this is the main checkout; worktree-init is for other worktrees`, make Error 1)
+4. [x] `make worktree-init` in a fresh worktree links `.env` and creates `data/app.db` with main's feed count;
+   a second run says "kept" twice. (QA: exit 0, `linked backend/.env -> …/blog_aggregator/backend/.env`, 11 feeds in the snapshot (main has 11), second run printed "kept" twice)
+5. [x] With a worktree `.env` that sets `BLOG_AGG_DATABASE_URL`, init exits 1 before migrating. (QA: make Error 1 with the shared-path message, no `data/app.db` created)
+6. [x] A worktree's `make dev` / `make dev-fe` serve its own DB: `curl <fe>/api/feeds` differs from main's when
+   the worktree's DB is empty. (QA: worktree b served :8002/:5175, `curl :5175/api/feeds` → `[]`, main's :5173 → 11 feeds)
+7. [x] The main checkout's QA stack and a worktree's QA stack run at once; `down` in one leaves the other up. (QA: main's stack on :8100/:5273 (`blog-agg-qa-0`) and worktree a's on :8101/:5274 (`blog-agg-qa-1`), all four health 200; after a's `down`: 8100 200, 8101 000)
+8. [x] After everything is torn down, no `--port` process is left from any of these runs, and `git worktree list`
+   shows only the original worktrees. (QA: `pgrep` for the ports used came back empty; `git worktree list` showed the three original worktrees)
