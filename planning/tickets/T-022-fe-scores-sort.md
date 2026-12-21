@@ -154,3 +154,5 @@ Run from this worktree: `make dev` + `make dev-fe` (API :8002, app :5175). The w
    noise? It shows "agent building 0.00" (ties at 0 go to the first topic); /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-2/screens/7-zero-chip.png)
 8. [x] No console errors or warnings on the list (both sorts), a feed page and an article page. (QA: console clean across all pages, incl. the keyboard run; article chips "agent building 0.80", "LLM evals 0.86", "agentic SDLC 0.16" under the byline; 8-article.png, 8-list-newest.png)
 9. [x] Keyboard: Tab reaches the toggle, arrow/Enter/Space switch it, and focus is visible. (QA: MUI 9 makes the group one tab stop (Newest tabIndex 0, Top -1): Tab lands on the pressed option, ArrowRight moves to Top, Enter sets `?sort=priority`, ArrowLeft + Space back to the bare URL; focus shows as MUI's pulsing ripple on the focused option; 9-focus-newest.png, 9-focus-top.png)
+
+Explainer: ~/explainers/2026-12-21-T-022-scores-sort.html at e111a39
