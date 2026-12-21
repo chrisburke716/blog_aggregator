@@ -28,6 +28,13 @@ test('lists each article with its title linked to the article page, feed, date a
   expect(first).toHaveTextContent('A look back at the year.');
 });
 
+test('a scored article shows its top topic and score, an unscored one shows none', async () => {
+  renderRoute('/');
+  const [scored, unscored] = await screen.findAllByRole('listitem');
+  expect(scored).toHaveTextContent('LLM evals 0.86');
+  expect(unscored).not.toHaveTextContent(/\d\.\d\d/);
+});
+
 test('an untitled article is listed as Untitled', async () => {
   renderRoute('/');
   expect(await screen.findByRole('link', { name: 'Untitled' })).toHaveAttribute('href', '/articles/2');

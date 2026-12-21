@@ -81,3 +81,7 @@ using it unfiltered). `topic_scores` and the top topic share one `_scores` helpe
 (it read the nav before it rendered), fixed to wait for it, then failed on the hrefs. `SortToggle` is
 presentational (value + onChange), and each page wires it to `navigate`; MUI's null on re-clicking the pressed
 button is ignored, so one option is always pressed.
+
+**Step 3** (top-topic chip). Red: `formatScore` was not a function, and the list item had no "LLM evals 0.86".
+`formatScore` uses `Intl.NumberFormat` (same locale as `formatDate`): `toFixed(2)` turns 0.855 into "0.85"
+because the float is just below it.
