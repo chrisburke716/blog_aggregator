@@ -17,9 +17,12 @@ make seed        # add the murat feed; make dev ingests it on startup (more: POS
 make score       # score articles on topic relevance (needs BLOG_AGG_OPENAI_API_KEY; asks first)
 make dev         # API at http://localhost:8000 (docs at /docs)
 make dev-fe      # frontend at http://localhost:5173 (run alongside make dev)
+make worktree-init  # in a new git worktree: link backend/.env, install deps, snapshot the main checkout's DB
 make gen-api     # regenerate frontend API types after changing backend schemas
 make check       # lint + typecheck + tests, backend and frontend
 ```
+
+In a git worktree, `make dev` / `make dev-fe` use that worktree's own ports (`scripts/ports.sh`) and print them.
 
 Claude's `/qa` skill drives a headless browser: install it once with `cd frontend && npx playwright install chromium`.
 

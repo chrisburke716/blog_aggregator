@@ -4,7 +4,7 @@ description: Run a ticket's `## Manual QA` checklist against the real app: start
 ---
 
 Run the manual QA checks yourself, so the user only reviews the report and the checks that need a human.
-Never touches the user's `data/app.db` or the dev servers on :8000/:5173. Changes no application code: a
+Never touches the user's `data/app.db` or their `make dev` / `make dev-fe` servers. Changes no application code: a
 failed check is reported, not fixed.
 
 ## 1. Find the checklist
@@ -15,19 +15,21 @@ failed check is reported, not fixed.
   stop and say so.
 - Run the `### /qa checks`. The walkthrough belongs to the user: don't tick or annotate it. If a
   walkthrough step would fail, that shows up as a failed `/qa` check covering the same behavior.
-- Read the checklist's steps as written for the user's setup (`make dev`, :8000, :5173) and map them to
-  the QA stack's ports below.
+- Read the checklist's steps as written for the user's setup (`make dev`, `make dev-fe`) and map them to
+  the QA stack's URLs below.
 
 ## 2. Start the stack
 ```sh
-.claude/skills/qa/stack.sh up         # fresh temp DB, migrated; API :8100, frontend :5273 (proxies /api to :8100)
+.claude/skills/qa/stack.sh up         # fresh temp DB, migrated; starts API + frontend, prints QA_DIR, API and FE URLs
 .claude/skills/qa/stack.sh stop-api   # for error states: the frontend stays up, /api returns 502
 .claude/skills/qa/stack.sh start-api  # same DB
 .claude/skills/qa/stack.sh start-api broken-db  # (after stop-api) DB can't be opened: /api/health -> 503
 .claude/skills/qa/stack.sh down       # always, even when a check fails or the run is aborted
 ```
-`QA_DIR` (printed by `up`, `$TMPDIR/blog-agg-qa`) holds the DB, `api.log`, `fe.log` and `screens/`.
-`up` refuses to start if a port is busy: run `down` and retry.
+Ports and `QA_DIR` come from `scripts/ports.sh`. The main checkout gets :8100/:5273 and `$TMPDIR/blog-agg-qa-0`;
+each other worktree gets its own, so parallel runs don't collide. Use the values `up` printed: `$QA_API` and
+`$QA_FE` below. `QA_DIR` holds the DB, `api.log`, `fe.log` and `screens/`. `up` refuses to start if a port is
+busy: run `down` and retry.
 
 Seed realistic data offline with `BLOG_AGG_DATABASE_URL=sqlite:///$QA_DIR/app.db make seed-fixtures` (after `up`):
 the feeds in `backend/tests/fixtures/feeds` with their documents (full posts and stubs). Startup refresh is off
@@ -35,7 +37,7 @@ on the QA stack, and refreshing a `fixture://` feed records a fetch error, so ne
 DB covers the empty states.
 
 ## 3. Run the checks
-- **API checks:** `curl -s -i` against `http://localhost:8100` (or through the proxy at :5273 when the check is
+- **API checks:** `curl -s -i` against `$QA_API` (or through the proxy at `$QA_FE` when the check is
   about the proxy). Assert the status code and the JSON shape; quote both as evidence.
 - **UI checks:** write one Playwright script per run in the scratchpad and run it from `frontend/` so
   `playwright` resolves: `cd frontend && node --input-type=module < <script>.mjs`. In it:
@@ -64,7 +66,7 @@ DB covers the empty states.
   (live feeds), or on something the headless browser can't do. Say why, and attach the screenshot.
 
 ## 5. Write the results
-Stop the stack (`stack.sh down`) and confirm nothing is left: `pgrep -fl -- '--port (8100|5273)'` is empty.
+Stop the stack (`stack.sh down`) and confirm nothing is left: `pgrep -fl -- '--port (<api port>|<fe port>)'`, with the ports `up` printed, is empty.
 
 In the ticket's `### /qa checks` list, under a line `/qa run <date> at <short sha>:`, annotate every check:
 - pass: tick it and append `(QA: <evidence>)`

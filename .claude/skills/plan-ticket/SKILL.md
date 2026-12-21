@@ -14,7 +14,8 @@ decisions, the doc where the decision belongs.
 
 ## 1. Set up
 - Argument is a ticket id (`T-NNN`) or nothing (take it from the current branch name).
-- Not on the ticket's branch: create `t-NNN-short-name` from an up-to-date `main`.
+- Not on the ticket's branch: in a T3 worktree (branch `t3/...`), rename it with `git branch -m t-NNN-short-name`;
+  otherwise create `t-NNN-short-name` from an up-to-date `main` (CLAUDE.md "Parallel work").
 - Set `status: in-progress` in the ticket front matter and its `TRACKER.md` row, and the milestone's status if
   this is its first ticket.
 

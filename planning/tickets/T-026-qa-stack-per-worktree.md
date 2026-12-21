@@ -130,3 +130,12 @@ The init also warns if the linked `.env` sets `BLOG_AGG_DATABASE_URL` or `BLOG_A
 share the path again; main's `.env` sets only the key. Registered as the T3 project script "Worktree init"
 (`make worktree-init`, `runOnWorktreeCreate: true`). Until this merges, worktrees created from `main` don't have
 the target, so the script fails there.
+**Step 5** Docs. Red: `grep` found fixed :8000/:5173/:8100/:5273 in the `/qa` SKILL.md (5 places), CLAUDE.md,
+README, architecture.md and testing.md. Changes:
+- `/qa` SKILL.md uses the URLs `up` printed, including in the leftover-process check.
+- CLAUDE.md gets `make worktree-init` and a "Parallel work" section.
+- README, architecture.md and testing.md say where worktree ports come from.
+- Not in the plan: `/plan-ticket` setup now renames a T3 `t3/...` branch to `t-NNN-...` instead of creating one.
+- The worktree memory is updated.
+
+Green: the `grep` hits left only name the main checkout's defaults.

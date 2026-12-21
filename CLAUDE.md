@@ -19,12 +19,21 @@ make install   # backend + frontend deps
 make migrate   # create/upgrade data/app.db
 make seed      # add the murat feed (make seed-fixtures: fixture feeds offline, for /qa)
 make dev       # API on :8000 (single worker: the scheduler must not run twice)
-make dev-fe    # frontend on :5173, proxies /api to :8000
+make dev-fe    # frontend on :5173, proxies /api to make dev's port
+make worktree-init  # new worktree: link backend/.env, install deps, snapshot main's data/app.db, migrate
 make gen-api   # regenerate frontend/src/api/schema.d.ts after changing API schemas; commit it (CI fails if stale)
 make check     # lint + typecheck + tests (backend + frontend); must pass before merge; CI runs it on every PR
 make format    # ruff + prettier/eslint fixes
 ```
 Run one test: `cd backend && uv run pytest tests/test_health.py -k name`.
+
+## Parallel work
+- One worktree per ticket session: T3's worktree option at session start, with the branch named `t-NNN-short-name` (or renamed at `/plan-ticket`). Never switch branches in the main checkout.
+- T3 runs `make worktree-init` on worktree creation. The worktree gets its own copy of main's DB, so a branch's
+  migrations never touch main's. To refresh the copy, delete `data/app.db*` and run it again.
+- Ports come from `scripts/ports.sh`: :8000/:5173 in the main checkout, and the next free offset in each
+  worktree (`make dev` / `make dev-fe` print their URLs). Run a ticket's walkthrough from its worktree, at those
+  URLs.
 
 ## Backend conventions
 Full detail in `docs/architecture.md`. The rules people break most:
