@@ -128,16 +128,16 @@ Dropped:
 Run from this worktree: `make dev` + `make dev-fe` (API :8002, app :5175). The worktree DB has real scores.
 
 ### Walkthrough
-1. [ ] Open the app. → All feeds, newest first, with "Newest" pressed in the Newest | Top toggle next to Refresh.
+1. [x] Open the app. → All feeds, newest first, with "Newest" pressed in the Newest | Top toggle next to Refresh.
    Scored articles show a small outlined chip after the feed and date, like "LLM evals 0.86"; old (pre-cutoff)
    articles have none.
-2. [ ] Click **Top**. → The URL gains `?sort=priority`, and the list reorders: the chips' scores go down the
+2. [x] Click **Top**. → The URL gains `?sort=priority`, and the list reorders: the chips' scores go down the
    page, eval and agent posts first, and unscored articles come last.
-3. [ ] Click a feed in the sidebar. → The feed page opens still sorted by Top (`/feeds/N?sort=priority`), with
+3. [x] Click a feed in the sidebar. → The feed page opens still sorted by Top (`/feeds/N?sort=priority`), with
    Top pressed.
-4. [ ] Open one of the top articles. → Under the byline, one chip per topic ("agent building 0.92",
+4. [x] Open one of the top articles. → Under the byline, one chip per topic ("agent building 0.92",
    "LLM evals 1.00", "agentic SDLC 0.30"). Hovering a chip says it is a relevance score.
-5. [ ] Back, then click **Newest**. → The URL loses `sort`, and the list is newest first again.
+5. [x] Back, then click **Newest**. → The URL loses `sort`, and the list is newest first again.
 
 ### /qa checks
 /qa run 2026-12-21 at 97b4cf9 (fixture feeds, hand-inserted ratings for 8 articles incl. one all-zero, 50 filler articles for paging, one feed renamed to a long title):
@@ -150,8 +150,9 @@ Run from this worktree: `make dev` + `make dev-fe` (API :8002, app :5175). The w
 5. [x] Refresh on a Top page keeps `sort=priority` and goes to page 1. (QA: from `?page=2&sort=priority` to `?sort=priority`; 5-refresh.png)
 6. [x] Layout: the toggle sits beside Refresh (and beside Remove feed on a feed page) without wrapping at a
    desktop width; a list row with a long feed title wraps the chip under it rather than overflowing. Screenshots. (QA: toggle and Refresh share y=96; on the feed page toggle, Remove feed, Refresh share a row beside a 3-line title; the 77-char feed title row at 1280px fits the chip on the same line inside the row (chip right edge 1092 < row 1216), so wrapping wasn't needed; 6-list-top.png, 6-feed-top.png)
-7. [ ] An article scored 0 on every topic shows a "… 0.00" chip in the list. (needs you: is a 0.00 chip useful or
+7. [x] An article scored 0 on every topic shows a "… 0.00" chip in the list. (needs you: is a 0.00 chip useful or
    noise? It shows "agent building 0.00" (ties at 0 go to the first topic); /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-2/screens/7-zero-chip.png)
+   Settled by the user 2026-12-21: keep the 0.00 chip; it tells a scored-zero article apart from an unscored one.
 8. [x] No console errors or warnings on the list (both sorts), a feed page and an article page. (QA: console clean across all pages, incl. the keyboard run; article chips "agent building 0.80", "LLM evals 0.86", "agentic SDLC 0.16" under the byline; 8-article.png, 8-list-newest.png)
 9. [x] Keyboard: Tab reaches the toggle, arrow/Enter/Space switch it, and focus is visible. (QA: MUI 9 makes the group one tab stop (Newest tabIndex 0, Top -1): Tab lands on the pressed option, ArrowRight moves to Top, Enter sets `?sort=priority`, ArrowLeft + Space back to the bare URL; focus shows as MUI's pulsing ripple on the focused option; 9-focus-newest.png, 9-focus-top.png)
 
