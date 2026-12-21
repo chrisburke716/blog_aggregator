@@ -123,3 +123,33 @@ Dropped:
   fixes.
 - The `code-review` reviewer hung on `gh pr diff` behind a hook; giving reviewers `git diff main...<branch>`
   directly would avoid it.
+
+## Manual QA
+Run from this worktree: `make dev` + `make dev-fe` (API :8002, app :5175). The worktree DB has real scores.
+
+### Walkthrough
+1. [ ] Open the app. → All feeds, newest first, with "Newest" pressed in the Newest | Top toggle next to Refresh.
+   Scored articles show a small outlined chip after the feed and date, like "LLM evals 0.86"; old (pre-cutoff)
+   articles have none.
+2. [ ] Click **Top**. → The URL gains `?sort=priority`, and the list reorders: the chips' scores go down the
+   page, eval and agent posts first, and unscored articles come last.
+3. [ ] Click a feed in the sidebar. → The feed page opens still sorted by Top (`/feeds/N?sort=priority`), with
+   Top pressed.
+4. [ ] Open one of the top articles. → Under the byline, one chip per topic ("agent building 0.92",
+   "LLM evals 1.00", "agentic SDLC 0.30"). Hovering a chip says it is a relevance score.
+5. [ ] Back, then click **Newest**. → The URL loses `sort`, and the list is newest first again.
+
+### /qa checks
+1. [ ] `GET /api/documents?sort=priority`: each scored item's `top_topic` has topic, name, score, model and
+   `scored_at`, and its score equals the item's `priority`; unscored items have `top_topic: null`.
+2. [ ] `GET /api/documents/<scored id>` has `scores` and no `top_topic` key.
+3. [ ] `/?sort=bogus` shows Newest pressed and the list newest first; `/?page=2&sort=priority`, then clicking
+   page 3, keeps `sort=priority`.
+4. [ ] Top on page 2 goes to page 1 (`/?sort=priority`, no `page`).
+5. [ ] Refresh on a Top page keeps `sort=priority` and goes to page 1.
+6. [ ] Layout: the toggle sits beside Refresh (and beside Remove feed on a feed page) without wrapping at a
+   desktop width; a list row with a long feed title wraps the chip under it rather than overflowing. Screenshots.
+7. [ ] An article scored 0 on every topic shows a "… 0.00" chip in the list. (needs you: is a 0.00 chip useful or
+   noise?)
+8. [ ] No console errors or warnings on the list (both sorts), a feed page and an article page.
+9. [ ] Keyboard: Tab reaches the toggle, arrow/Enter/Space switch it, and focus is visible.
