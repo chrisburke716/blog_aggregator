@@ -35,12 +35,16 @@ Tooling only: no app code, no schema, no API change. User-visible: the URLs `mak
 
 1. **`scripts/ports.sh`** (new): prints `API_PORT`, `FE_PORT`, `QA_API_PORT`, `QA_FE_PORT`, `QA_DIR` as
    `KEY=VALUE` lines. Offset `k` = 0 in the main checkout (`git rev-parse --git-dir` equals
-   `--git-common-dir`), else 1 + (`cksum` of `git rev-parse --show-toplevel`) mod 99. Dev = 8000+k / 5173+k,
-   QA = 8100+k / 5273+k (ranges can't overlap), `QA_DIR=$TMPDIR/blog-agg-qa-$k`. Keying `QA_DIR` on `k` is
-   safe: `up` checks the ports before it wipes `QA_DIR`, so a colliding worktree is refused before any damage.
-   Checks (no shell test harness; logged in the Build log):
+   `--git-common-dir`). A worktree's `k` is assigned the first time `ports.sh` runs in it: the lowest value in
+   1–99 that no other worktree holds. It is stored in that worktree's own git dir
+   (`.git/worktrees/<name>/port-offset`): nothing to gitignore, and `git worktree remove` frees it. Two worktrees
+   of this repo never share an offset. Something else on the machine holding a port still fails loudly, because
+   the port is busy. Dev = 8000+k / 5173+k, QA = 8100+k / 5273+k (the ranges can't overlap),
+   `QA_DIR=$TMPDIR/blog-agg-qa-$k`. Checks (no shell test harness; logged in the Build log):
    - in the main checkout it prints 8000/5173/8100/5273;
-   - in a throwaway worktree it prints other ports, the same ones on every run.
+   - in a throwaway worktree it prints other ports, the same ones on every run;
+   - a second throwaway worktree gets the next free offset;
+   - after the first worktree is removed, a new one reuses its offset.
 2. **Makefile**: `dev` and `dev-fe` read the ports from `scripts/ports.sh`. `dev-fe` passes `--port $FE_PORT
    --strictPort` and `BLOG_AGG_API_URL=http://localhost:$API_PORT` (the proxy target `vite.config.ts` already
    reads). Uvicorn and Vite print their own URLs, so nothing else is needed to show them. Checks:
@@ -86,5 +90,8 @@ Resolves no `Q-`/`D-`. No architecture exceptions needed.
 3. Where this ticket's work happens. *Settled 2026-12-20: in the main checkout, on branch `t-026-worktree-stacks`
    (nothing else is running in parallel).*
 
-No other open points. Technical choices made above: the hash offset (stateless; a rare collision fails loudly
-on a busy port), init refusing to overwrite, and `QA_DIR` keyed on `k`.
+No other open points. Technical choices made above: init refuses to overwrite an existing snapshot, and
+`QA_DIR` is keyed on `k`. Offsets are assigned, not hashed (2026-12-20, at the user's request to cut collisions):
+a hash of the path clashed about 3% of the time with three worktrees; an assigned offset never clashes.
+Known limit: two worktrees running `ports.sh` for the first time in the same instant could both pick the same
+offset. Add a lock only if that ever happens (the `ports.sh` code gets a `shortcut:` comment).
