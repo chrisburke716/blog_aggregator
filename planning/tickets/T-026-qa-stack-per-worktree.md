@@ -141,3 +141,37 @@ README, architecture.md and testing.md. Changes:
 Green: the `grep` hits left only name the main checkout's defaults.
 **Step 6** Verify. The throwaway worktrees are removed (`git worktree list` shows only the three existing ones).
 `make check` is green: ruff clean, pyright 0 errors, 237 backend and 111 frontend tests passed.
+
+## Review
+`/multi-review` of PR #23. Reviewers: bugs, ponytail and spec; frontend was skipped (no `frontend/` changes).
+Verdict: ready after fixes. Fixed in `fe808bb`, each one re-checked in a throwaway worktree:
+- **worktree-init only warned when the linked `.env` set `BLOG_AGG_DATABASE_URL`** (bugs, high), then migrated
+  that shared DB, which could be main's. It now exits 1 before installing or migrating. Check: a fake `.env`
+  with the URL is refused.
+- **`eval "$(ports.sh)"` exits 0 when `ports.sh` fails** (bugs and ponytail). The Makefile now assigns first
+  (`p=...; eval "$p"`), so a failure stops the recipe. Check: `p="$(false)" && eval "$p" && echo` prints
+  nothing.
+- **An interrupted snapshot was kept on every re-run** (bugs). The backup now goes to `data/app.db.tmp` and is
+  `mv`'d into place only when it finishes.
+- **A failed migrate had no way out** (bugs). It now prints "delete data/app.db* and re-run". Check: setting a
+  fake `alembic_version` in the snapshot prints the hint and exits 1.
+- **The `/qa` SKILL.md used `$QA_DIR`/`$QA_API`/`$QA_FE`, which are never set in the agent's shell** (bugs).
+  `up` now prints `QA_DIR=… QA_API=… QA_FE=…`, and the skill says to prefix commands with that line or use the
+  values directly.
+- **Offsets of worktrees deleted with `rm -rf` stayed taken** (bugs, low). `ports.sh` now runs
+  `git worktree prune` before reading offsets. Check: after a worktree's directory was moved away, the next new
+  worktree reused its offset.
+- **No guard comments on the 99 cap and `--strictPort`** (spec). Both have one now.
+
+Dropped:
+- The `/plan-ticket` branch-rename change is outside the Scope list (spec, q). Kept: it is one line, and the
+  worktree flow this ticket sets up needs it.
+- `make install` runs before the snapshot, though the plan lists it last (spec, nit). Kept: migrate needs the
+  deps. Noted here instead of in the Build log.
+
+### Lessons
+- With shell tooling there are no unit tests, so the failure paths only got exercised once reviewers named them.
+  Next time, put the failure paths in the plan's checks (bad input, interrupted run, re-run after failure), not
+  only the happy path.
+- Reviewers can't see T3 project settings, so the setup-script registration can only be checked by hand. It is
+  in the walkthrough.
