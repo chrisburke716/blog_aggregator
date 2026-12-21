@@ -2,7 +2,7 @@
 id: T-022
 title: "FE: show relevance scores, sort by priority"
 milestone: M5
-status: in-progress
+status: done
 blocked_by: [T-021]
 ---
 

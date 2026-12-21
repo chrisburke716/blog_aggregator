@@ -103,6 +103,8 @@ and [Choosing the State Structure](https://react.dev/learn/choosing-the-state-st
 - Under ~150 lines per component. Bigger: split by visual section.
 - Dates come from the API as ISO strings with a time zone. Format them in one helper (`formatDate`), using
   `Intl.DateTimeFormat`. No date library until one is clearly needed.
+- Numbers whose format a decision fixed (scores: "0.86") use `formatScore`, with the locale pinned to `en-US`:
+  the system locale would print "0,86" on some machines and break tests.
 
 ## Styling and the theme
 - All colors, spacing, fonts and radii come from `theme.ts`. In `sx`, use theme values (`color: 'text.secondary'`,
