@@ -95,3 +95,5 @@ No other open points. Technical choices made above: init refuses to overwrite an
 a hash of the path clashed about 3% of the time with three worktrees; an assigned offset never clashes.
 Known limit: two worktrees running `ports.sh` for the first time in the same instant could both pick the same
 offset. Add a lock only if that ever happens (the `ports.sh` code gets a `shortcut:` comment).
+
+*Go-ahead 2026-12-20*
