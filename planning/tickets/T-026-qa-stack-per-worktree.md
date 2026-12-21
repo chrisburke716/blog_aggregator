@@ -175,3 +175,32 @@ Dropped:
   only the happy path.
 - Reviewers can't see T3 project settings, so the setup-script registration can only be checked by hand. It is
   in the walkthrough.
+
+## Manual QA
+This change is tooling only, with no app UI, so the checks run the scripts against real worktrees. Throwaway
+worktrees go under a temp dir and are removed afterwards.
+
+### Walkthrough
+1. [ ] In the main checkout, stop your running servers and run `make dev` and `make dev-fe`. Expected: the same
+   as before, API on :8000 and frontend on :5173 showing your feeds.
+2. [ ] In T3, start a new session with the worktree option. Expected: the "Worktree init" setup script runs and
+   ends with the migrate output (the link to `backend/.env`, the deps and the `data/app.db` snapshot).
+3. [ ] In that worktree's terminal, run `make dev` and `make dev-fe`. Expected: they print other ports (for
+   example :8001/:5174), the main checkout's servers keep running, and the new frontend shows your feeds (from
+   the snapshot).
+4. [ ] In that worktree, add or remove a feed. Expected: the main checkout's app at :5173 doesn't change.
+5. [ ] When done, remove the worktree (T3's delete or `git worktree remove`). Expected: the next new worktree
+   reuses its ports.
+
+### /qa checks
+1. [ ] `scripts/ports.sh` in the main checkout prints 8000/5173/8100/5273 and `QA_DIR=…/blog-agg-qa-0`.
+2. [ ] Two new worktrees get distinct offsets (1, 2, or the lowest free ones), stable across runs.
+3. [ ] `make worktree-init` in the main checkout exits 1 with "this is the main checkout".
+4. [ ] `make worktree-init` in a fresh worktree links `.env` and creates `data/app.db` with main's feed count;
+   a second run says "kept" twice.
+5. [ ] With a worktree `.env` that sets `BLOG_AGG_DATABASE_URL`, init exits 1 before migrating.
+6. [ ] A worktree's `make dev` / `make dev-fe` serve its own DB: `curl <fe>/api/feeds` differs from main's when
+   the worktree's DB is empty.
+7. [ ] The main checkout's QA stack and a worktree's QA stack run at once; `down` in one leaves the other up.
+8. [ ] After everything is torn down, no `--port` process is left from any of these runs, and `git worktree list`
+   shows only the original worktrees.
