@@ -88,3 +88,9 @@ because the float is just below it.
 
 **Step 4** (topic scores on the article page). Red: no "LLM evals 0.86" / "Databases 0.10" labels. One row of
 outlined chips under the byline, wrapping, hidden when `scores` is empty.
+
+**Step 5** (verify). `make check` green. Against the worktree DB (1563 ratings, 521 scored articles),
+`GET /api/documents?sort=priority` returns top topics that match each item's priority ("LLM evals 1.0"), and
+unscored items have `top_topic: null`. An article scored 0 on every topic still gets a "… 0.00" chip, which is
+correct but may read as noise: a needs-you look in `/qa`. The browser check is left to `/qa` (headless) and the
+walkthrough.
