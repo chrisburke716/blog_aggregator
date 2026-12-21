@@ -205,3 +205,5 @@ worktrees go under a temp dir and are removed afterwards.
 7. [x] The main checkout's QA stack and a worktree's QA stack run at once; `down` in one leaves the other up. (QA: main's stack on :8100/:5273 (`blog-agg-qa-0`) and worktree a's on :8101/:5274 (`blog-agg-qa-1`), all four health 200; after a's `down`: 8100 200, 8101 000)
 8. [x] After everything is torn down, no `--port` process is left from any of these runs, and `git worktree list`
    shows only the original worktrees. (QA: `pgrep` for the ports used came back empty; `git worktree list` showed the three original worktrees)
+
+Explainer: ~/explainers/2026-12-20-T-026-parallel-worktrees.html at df66512
