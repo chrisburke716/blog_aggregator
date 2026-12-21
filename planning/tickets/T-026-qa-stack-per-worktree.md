@@ -181,15 +181,15 @@ This change is tooling only, with no app UI, so the checks run the scripts again
 worktrees go under a temp dir and are removed afterwards.
 
 ### Walkthrough
-1. [ ] In the main checkout, stop your running servers and run `make dev` and `make dev-fe`. Expected: the same
+1. [x] In the main checkout, stop your running servers and run `make dev` and `make dev-fe`. Expected: the same
    as before, API on :8000 and frontend on :5173 showing your feeds.
-2. [ ] In T3, start a new session with the worktree option. Expected: the "Worktree init" setup script runs and
+2. [x] In T3, start a new session with the worktree option. Expected: the "Worktree init" setup script runs and
    ends with the migrate output (the link to `backend/.env`, the deps and the `data/app.db` snapshot).
-3. [ ] In that worktree's terminal, run `make dev` and `make dev-fe`. Expected: they print other ports (for
+3. [x] In that worktree's terminal, run `make dev` and `make dev-fe`. Expected: they print other ports (for
    example :8001/:5174), the main checkout's servers keep running, and the new frontend shows your feeds (from
    the snapshot).
-4. [ ] In that worktree, add or remove a feed. Expected: the main checkout's app at :5173 doesn't change.
-5. [ ] When done, remove the worktree (T3's delete or `git worktree remove`). Expected: the next new worktree
+4. [x] In that worktree, add or remove a feed. Expected: the main checkout's app at :5173 doesn't change.
+5. [x] When done, remove the worktree (T3's delete or `git worktree remove`). Expected: the next new worktree
    reuses its ports.
 
 ### /qa checks
