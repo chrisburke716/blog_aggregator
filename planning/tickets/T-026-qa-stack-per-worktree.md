@@ -1,23 +1,90 @@
 ---
 id: T-026
-title: "/qa stack per worktree: no port or QA_DIR collisions"
+title: "Parallel worktrees: own ports, data and env per worktree"
 milestone: —
-status: todo
+status: in-progress
 blocked_by: []
 ---
 
 ## Goal
-Two tickets running `/qa` at the same time in separate worktrees each get their own stack.
+Tickets run in parallel sessions, one git worktree each (T3's worktree option at session start). Each worktree
+gets a working app (env, deps, real data) and its own dev and `/qa` ports, so two sessions never collide and
+the user can run a ticket's walkthrough from that ticket's worktree.
 
 ## Context
 `.claude/skills/qa/stack.sh` uses fixed ports (API :8100, frontend :5273) and a fixed `QA_DIR`
 (`$TMPDIR/blog-agg-qa`). During T-025 the T-020 session's stack held :8100, so `up` refused and T-025's run was
 done by hand on :8200/:5373. A shared `QA_DIR` would also let one run's `up` wipe the other's DB.
 
+`make dev` / `make dev-fe` are fixed to :8000/:5173 too. A fresh worktree has no `backend/.env` (the OpenAI
+key), no `.venv`, no `node_modules` and no `data/` (checked on an existing T3 worktree, 2026-12-20), so its
+`make dev` would start on an empty DB with scoring off.
+
 ## Scope
-- Derive the ports and `QA_DIR` from the worktree (e.g. a short hash of `git rev-parse --show-toplevel`), or
-  take an offset; `up`, `down`, `stop-api`, `start-api` all use the same values.
-- `/qa` skill text prints and uses the actual ports.
+- Ports and `QA_DIR` derived from the worktree; `make dev`, `make dev-fe` and every `stack.sh` command use them.
+- `make worktree-init`: env, data snapshot and deps for a new worktree; run automatically by T3 on worktree
+  creation.
+- `/qa` skill, CLAUDE.md, README and docs describe the derived ports and the worktree flow.
 
 ## Carried over
 - From T-025 Lessons (2026-12-19).
+
+## Plan
+Tooling only: no app code, no schema, no API change. User-visible: the URLs `make dev` / `make dev-fe` /
+`stack.sh up` print in a worktree, and `make worktree-init`. The main checkout keeps :8000/:5173 and :8100/:5273.
+
+1. **`scripts/ports.sh`** (new): prints `API_PORT`, `FE_PORT`, `QA_API_PORT`, `QA_FE_PORT`, `QA_DIR` as
+   `KEY=VALUE` lines. Offset `k` = 0 in the main checkout (`git rev-parse --git-dir` equals
+   `--git-common-dir`), else 1 + (`cksum` of `git rev-parse --show-toplevel`) mod 99. Dev = 8000+k / 5173+k,
+   QA = 8100+k / 5273+k (ranges can't overlap), `QA_DIR=$TMPDIR/blog-agg-qa-$k`. Keying `QA_DIR` on `k` is
+   safe: `up` checks the ports before it wipes `QA_DIR`, so a colliding worktree is refused before any damage.
+   Checks (no shell test harness; logged in the Build log):
+   - in the main checkout it prints 8000/5173/8100/5273;
+   - in a throwaway worktree it prints other ports, the same ones on every run.
+2. **Makefile**: `dev` and `dev-fe` read the ports from `scripts/ports.sh`. `dev-fe` passes `--port $FE_PORT
+   --strictPort` and `BLOG_AGG_API_URL=http://localhost:$API_PORT` (the proxy target `vite.config.ts` already
+   reads). Uvicorn and Vite print their own URLs, so nothing else is needed to show them. Checks:
+   - `make dev` + `make dev-fe` in the main checkout still serve on :8000/:5173, and `/api` goes through the
+     proxy;
+   - in the throwaway worktree, at the same time, they serve on its ports and its proxy reaches its own API.
+3. **`stack.sh`** reads the QA ports and `QA_DIR` from `scripts/ports.sh`, and `up` prints them. Check:
+   `stack.sh up` in the main checkout and in the throwaway worktree at the same time both come up, each
+   `/api/health` answers, and `down` in one leaves the other running.
+4. **`make worktree-init`**, which refuses in the main checkout:
+   - Symlinks `backend/.env` to the main checkout's copy. If that copy doesn't exist, it says so and goes on.
+   - Snapshots the main checkout's `data/app.db` with `sqlite3 ".backup"` (safe while the DB is in use, WAL
+     included), then runs `make migrate`, so the branch's migrations apply only to the copy. It refuses to
+     overwrite an existing worktree `data/app.db`. To refresh the snapshot, delete it and run init again.
+   - Runs `make install`.
+
+   Register it as a T3 project setup script for blog_aggregator (outside the repo, through T3's project
+   settings), so every new T3 worktree runs it. Checks:
+   - init in the throwaway worktree gives a working app: `.env` is linked, `/api/feeds` lists the main
+     checkout's feeds, and the main checkout's DB is untouched;
+   - a second run doesn't overwrite the snapshot;
+   - run in the main checkout, it refuses.
+5. **Docs**:
+   - `/qa` SKILL.md: wherever it hard-codes :8100/:5273/:8000/:5173, say "the URLs `stack.sh up` printed" and
+     "the dev URLs", including the leftover-process check.
+   - CLAUDE.md: commands, plus a short "Parallel work" note: one T3 worktree per session, name the branch
+     `t-NNN-…` (or rename it at `/plan-ticket`), init runs automatically, and walkthroughs use the URLs
+     `make dev-fe` prints.
+   - README, `docs/architecture.md` (the dev proxy line), `docs/testing.md` (the `/qa` ports).
+   - `.env.example`: no change, since the ports aren't settings.
+   - Update the worktree memory. Check: `grep` finds no stale fixed-port text in skills or docs, except where it
+     names the main checkout's defaults.
+6. **Verify**: remove the throwaway worktree, then run `make check`.
+
+Resolves no `Q-`/`D-`. No architecture exceptions needed.
+
+### Open points
+1. Scope: widen T-026 from the `/qa` stack to the whole worktree setup, or split it?
+   *Settled 2026-12-20: widen. It's one mechanism (`ports.sh`), shared by dev and QA.*
+2. Data for a worktree's dev server: a snapshot of main's DB, a shared DB, or empty plus fixtures?
+   *Settled 2026-12-20: snapshot. It gives real data for walkthroughs, and a branch migration can't touch main.
+   It goes stale, so re-run init to refresh it.*
+3. Where this ticket's work happens. *Settled 2026-12-20: in the main checkout, on branch `t-026-worktree-stacks`
+   (nothing else is running in parallel).*
+
+No other open points. Technical choices made above: the hash offset (stateless; a rare collision fails loudly
+on a busy port), init refusing to overwrite, and `QA_DIR` keyed on `k`.
