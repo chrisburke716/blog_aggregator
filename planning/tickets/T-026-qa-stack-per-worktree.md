@@ -115,3 +115,18 @@ Makefile happens in the walkthrough.
 stack up, wt2's `up` printed `port 8100 is busy`. Green: main's stack came up on :8100/:5273 with `blog-agg-qa-0`,
 and wt2's on :8102/:5275 with `blog-agg-qa-2`. All four `/api/health` (direct and through the proxy) returned 200.
 `down` in wt2 left main's :8100 answering. After both `down`s, nothing was left running.
+**Step 4** `make worktree-init` (`scripts/worktree-init.sh`). Red, in a fresh worktree with the old Makefile: `No
+rule to make target 'worktree-init'`. Green, in the same fresh worktree (no `.env`, `.venv`, `node_modules` or
+`data/` before):
+- `backend/.env` is linked to main's;
+- the snapshot has the same 11 feeds and 1316 documents as main;
+- `make dev` there (on :8001) lists 11 feeds;
+- `get_settings()` in the worktree points `database_url` and `log_dir` at the worktree's `data/`, and the key
+  loads through the link;
+- a second run keeps `.env` and `data/app.db` ("kept");
+- in the main checkout it refuses (exit 1).
+
+The init also warns if the linked `.env` sets `BLOG_AGG_DATABASE_URL` or `BLOG_AGG_LOG_DIR`, since that would
+share the path again; main's `.env` sets only the key. Registered as the T3 project script "Worktree init"
+(`make worktree-init`, `runOnWorktreeCreate: true`). Until this merges, worktrees created from `main` don't have
+the target, so the script fails there.

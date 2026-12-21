@@ -1,4 +1,4 @@
-.PHONY: install dev dev-fe test lint format typecheck check migrate seed seed-fixtures score gen-api
+.PHONY: install worktree-init dev dev-fe test lint format typecheck check migrate seed seed-fixtures score gen-api
 
 BACKEND := cd backend &&
 FRONTEND := cd frontend &&
@@ -7,6 +7,9 @@ PORTS := eval "$$(scripts/ports.sh)" &&
 install:  ## Install backend and frontend dependencies
 	$(BACKEND) uv sync
 	$(FRONTEND) npm ci
+
+worktree-init:  ## Set up a new worktree: link main's backend/.env, install deps, snapshot main's DB, migrate
+	scripts/worktree-init.sh
 
 dev:  ## Run the backend with auto-reload on :8000 or this worktree's port (single worker: the scheduler must not run twice)
 	$(PORTS) $(BACKEND) uv run uvicorn blog_aggregator.main:create_app --factory --reload --port $$API_PORT
