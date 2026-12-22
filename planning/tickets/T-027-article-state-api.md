@@ -114,6 +114,8 @@ No architecture exceptions needed.
 - Carried to T-028: the action response has no `top_topic`, so merge it into cached rows rather than replace
   them. _[ponytail]_
 - Carried to T-029: `ListSort` widened to include `triaged` and `done` after the regen. _[frontend]_
+- Follow-up: the docstring fix changed the OpenAPI description, and CI's stale-schema check failed because I didn't
+  re-run `make gen-api`. Fixed in 144f638.
 - Dropped: "a plain string `'done'` falls through to opened". `act` is typed `DocumentAction`, the route passes
   enum members, and the `match` makes the point moot.
 
@@ -123,6 +125,8 @@ No architecture exceptions needed.
   give sort fixtures dates that disagree with newest order.
 - A dispatcher over an enum should end in `assert_never` from the start. Two reviewers independently flagged the
   catch-all `else`.
+- Any router edit, docstrings included, changes the OpenAPI schema. Run `make gen-api` after every backend API
+  change, review fixes too. `make check` doesn't catch a stale `schema.d.ts`; only CI does.
 - The workflow worked as planned for a backend-only ticket. Regenerating the API types broke the MSW fixtures,
   which `make check` caught. That's expected, but the plan could have listed `handlers.ts` under step 5.
 
@@ -143,7 +147,8 @@ Backend only: try it through the API from this worktree (`make dev`, then the `/
    null.
 
 ### /qa checks
-/qa run 2026-12-22 at 334e53c:
+/qa run 2026-12-22 at 334e53c: all 9 passed (evidence below).
+/qa run 2026-12-22 at 144f638: all 9 passed again with the same results (re-run after regenerating a stale `schema.d.ts`, a docstring-only change).
 1. [x] Migration on seeded data: `make seed-fixtures` into a migrated DB, then `GET /api/documents`. Expected:
    every item has `triage: "new"` and null `triaged_at` and `done_at`, and `total` matches the unfiltered count. (QA: 11 fixture docs, total 11, triage {new}, triaged_at and done_at all null)
 2. [x] Unknown article: `POST /api/documents/999999/save`. Expected: 404 `{"detail": "Document not found"}`. (QA: 404 `{'detail': 'Document not found'}`)
@@ -162,4 +167,4 @@ Backend only: try it through the API from this worktree (`make dev`, then the `/
 8. [x] Bad filter values: `triage=archived`, `done=maybe` and `sort=random` each return 422. (QA: 422, 422, 422)
 9. [x] Frontend unaffected: the Feeds page loads the article list and an article opens, with no console errors. (QA: 11 rows; clicking "Best of metadata in 2026" opened /articles/9 with that h1; console clean; screens/9-list.png, 9-article.png)
 
-Explainer: ~/explainers/2026-12-22-T-027-article-state-api.html at ee3f75e
+Explainer: ~/explainers/2026-12-22-T-027-article-state-api.html at 144f638
