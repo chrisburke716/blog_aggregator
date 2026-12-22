@@ -161,3 +161,5 @@ Backend only: try it through the API from this worktree (`make dev`, then the `/
    `total` 0. (QA: all 11/11, new 9/9, saved 1/1, dismissed 1/1, done=true 1/1, done=false 10/10, scored=true 0/0; 9+1+1 = 11)
 8. [x] Bad filter values: `triage=archived`, `done=maybe` and `sort=random` each return 422. (QA: 422, 422, 422)
 9. [x] Frontend unaffected: the Feeds page loads the article list and an article opens, with no console errors. (QA: 11 rows; clicking "Best of metadata in 2026" opened /articles/9 with that h1; console clean; screens/9-list.png, 9-article.png)
+
+Explainer: ~/explainers/2026-12-22-T-027-article-state-api.html at ee3f75e
