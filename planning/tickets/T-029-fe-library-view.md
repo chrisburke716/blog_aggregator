@@ -83,3 +83,7 @@ No architecture exceptions needed.
   `ArticleActions` takes `actions` (default all three) in place of `showDismiss`; `ArticleList` and `ArticlesView`
   pass it through; the article page passes Save and Done, plus Dismiss on a dismissed article. Its existing tests
   (no Dismiss normally, Dismiss pressed when dismissed) still pass unchanged.
+- **Step 3** (Library route and nav): red: all 4 new tests failed (no `/library` route, no Library nav link).
+  `routes/library.tsx` validates `tab` (`done` or absent) and `page`. The tabs are MUI `Tab`s made into router
+  links with `createLink(Tab)`, the same way `NavLink` wraps MUI `Link`, so they're real links with `role="tab"`.
+  Each tab link sets the whole search, which drops `page`.

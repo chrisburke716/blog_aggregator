@@ -4,11 +4,13 @@ import { allFeedsRoute } from './routes/allFeeds';
 import { articleRoute } from './routes/article';
 import { feedRoute } from './routes/feed';
 import { feedsLayoutRoute } from './routes/feeds';
+import { libraryRoute } from './routes/library';
 import { suggestionsRoute } from './routes/suggestions';
 
 export const routeTree = rootRoute.addChildren([
   feedsLayoutRoute.addChildren([allFeedsRoute, feedRoute]),
   suggestionsRoute,
+  libraryRoute,
   articleRoute,
 ]);
 
