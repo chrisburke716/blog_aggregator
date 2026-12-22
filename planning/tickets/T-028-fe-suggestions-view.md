@@ -96,4 +96,8 @@ Resolves nothing open in `Q-`/`D-` (Q-01/Q-07 already say landing moves to Sugge
 7. **Feeds URL** (from the ticket): **Recommend:** `/feeds` for All feeds, `/feeds/$feedId` unchanged, so old
    per-feed links still work; only bookmarks of `/` change meaning.
 
+*Settled 2026-12-22: all seven as recommended.*
+
 No architecture exceptions needed.
+
+*Go-ahead 2026-12-22*

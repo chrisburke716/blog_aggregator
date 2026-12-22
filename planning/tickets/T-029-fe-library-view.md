@@ -25,3 +25,6 @@ Views: [views-and-states.md](../views-and-states.md).
 - From T-027 review: `ListSort` in `frontend/src/api/documents.ts` is `Exclude<DocumentSort, 'newest'>`, so after
   T-027 it also allows `'triaged' | 'done'`, which the Feeds Newest/Top toggle never produces. Narrow it to
   `'priority'` for the Feeds list, or give the Library tabs their own sort type.
+- From T-028 (settled 2026-12-22): add Library to the top nav (Suggestions · Feeds · Library) with the page, so
+  the nav never links to a missing page. Undo shows a snackbar only when an action takes the row out of the
+  current view (in Library: done and unsave in Queue, undo done in Done).
