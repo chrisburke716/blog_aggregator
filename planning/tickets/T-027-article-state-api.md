@@ -89,3 +89,7 @@ No architecture exceptions needed.
   (no such column: triage), `test_ingested_documents_start_untriaged` and
   `test_updating_an_edited_entry_keeps_its_article_state` (Document has no attribute `triage`). Green after the
   columns and migration; autogenerate output needed only formatting.
+- **Step 2** State moves. Red: 16 new service tests failed on a `NotImplementedError` stub of `act`. Deviations:
+  one `act(document_id, DocumentAction)` method with a move table, instead of one method per action (same
+  behavior, less repetition). `DocumentService` now takes `(session, topics)` and builds its repos, like
+  `FeedService`, because it now commits.

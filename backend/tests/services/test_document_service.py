@@ -3,17 +3,21 @@ from collections.abc import Callable
 import pytest
 from sqlalchemy.orm import Session
 
-from blog_aggregator.models import Document, Feed, FeedStatus, Rater, Rating
-from blog_aggregator.repos.document import DocumentRepo
+from blog_aggregator.models import Document, Feed, FeedStatus, Rater, Rating, Triage
 from blog_aggregator.repos.rating import RatingRepo
-from blog_aggregator.services.document import DocumentNotFoundError, DocumentService
+from blog_aggregator.services.document import (
+    DocumentAction,
+    DocumentNotFoundError,
+    DocumentService,
+    InvalidMoveError,
+)
 from blog_aggregator.services.topics import Topic
 
 TOPICS = [Topic("a", "Topic A", "", "hash-a"), Topic("b", "Topic B", "", "hash-b")]
 
 
 def service(session: Session) -> DocumentService:
-    return DocumentService(DocumentRepo(session), RatingRepo(session), TOPICS)
+    return DocumentService(session, TOPICS)
 
 
 def _rate(session: Session, doc: Document, dimension: str, score: float) -> None:
@@ -79,3 +83,98 @@ def test_list_gives_each_scored_document_its_highest_current_topic(
         stale.id: ("a", "Topic A", 0.1),
     }
     assert unscored.id not in page.top_topics
+
+
+A = DocumentAction
+
+
+@pytest.mark.parametrize(
+    ("start", "action", "end"),
+    [
+        (Triage.NEW, A.SAVE, Triage.SAVED),
+        (Triage.NEW, A.DISMISS, Triage.DISMISSED),
+        (Triage.SAVED, A.DISMISS, Triage.DISMISSED),
+        (Triage.SAVED, A.UNSAVE, Triage.NEW),
+        (Triage.DISMISSED, A.UNDISMISS, Triage.NEW),
+    ],
+)
+def test_allowed_triage_moves_set_triaged_at_only_away_from_new(
+    session: Session,
+    make_document: Callable[..., Document],
+    start: Triage,
+    action: DocumentAction,
+    end: Triage,
+) -> None:
+    doc = make_document()
+    doc.triage = start
+    session.commit()
+
+    moved = service(session).act(doc.id, action)
+
+    session.expire_all()
+    assert (moved.triage, moved.triaged_at is None) == (end, end is Triage.NEW)
+
+
+@pytest.mark.parametrize(
+    ("start", "action"),
+    [
+        (Triage.SAVED, A.SAVE),
+        (Triage.DISMISSED, A.SAVE),
+        (Triage.DISMISSED, A.DISMISS),
+        (Triage.NEW, A.UNSAVE),
+        (Triage.DISMISSED, A.UNSAVE),
+        (Triage.NEW, A.UNDISMISS),
+        (Triage.SAVED, A.UNDISMISS),
+    ],
+)
+def test_disallowed_triage_moves_raise_and_change_nothing(
+    session: Session, make_document: Callable[..., Document], start: Triage, action: DocumentAction
+) -> None:
+    doc = make_document()
+    doc.triage = start
+    session.commit()
+
+    with pytest.raises(InvalidMoveError):
+        service(session).act(doc.id, action)
+
+    session.rollback()
+    assert doc.triage is start
+
+
+def test_done_leaves_triage_alone_and_repeats_keep_the_first_time(
+    session: Session, make_document: Callable[..., Document]
+) -> None:
+    doc = make_document()
+    doc.triage = Triage.DISMISSED
+    session.commit()
+
+    first = service(session).act(doc.id, A.DONE).done_at
+    again = service(session).act(doc.id, A.DONE)
+
+    assert first is not None
+    assert (again.triage, again.done_at) == (Triage.DISMISSED, first)
+
+
+def test_undone_clears_done_at(session: Session, make_document: Callable[..., Document]) -> None:
+    doc = make_document()
+    session.commit()
+    service(session).act(doc.id, A.DONE)
+
+    assert service(session).act(doc.id, A.UNDONE).done_at is None
+
+
+def test_opened_keeps_the_first_time(
+    session: Session, make_document: Callable[..., Document]
+) -> None:
+    doc = make_document()
+    session.commit()
+
+    first = service(session).act(doc.id, A.OPENED).opened_at
+    again = service(session).act(doc.id, A.OPENED).opened_at
+
+    assert first is not None and again == first
+
+
+def test_acting_on_a_missing_document_raises_not_found(session: Session) -> None:
+    with pytest.raises(DocumentNotFoundError):
+        service(session).act(999, A.SAVE)
