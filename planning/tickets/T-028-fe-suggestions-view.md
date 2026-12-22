@@ -2,7 +2,7 @@
 id: T-028
 title: "FE: Suggestions view and article actions"
 milestone: M6
-status: todo
+status: in-progress
 blocked_by: [T-027]
 ---
 
@@ -33,3 +33,67 @@ Views: [views-and-states.md](../views-and-states.md).
 - From T-027 review: `POST /api/documents/{id}/{action}` returns a `DocumentSummary`, without the list row's
   `top_topic`. If a row action updates the cached list, merge the response into the existing row rather than
   replacing it, or the topic chip disappears. Invalidating the list instead avoids the issue.
+
+## Plan
+Frontend only; the T-027 API already has every filter and action. All user-visible except step 1.
+
+1. **Action hook.** `api/documents.ts`: `useDocumentAction()` posts `/api/documents/{id}/{action}` and on success
+   invalidates `documentKeys.all` (list and detail), so the list's `top_topic` comes back from the server
+   (Carried over). `reverseAction` maps save→unsave, dismiss→undismiss, done→undone. MSW handlers for the action
+   route. Tests: an action refetches the list it changed; a 409 surfaces the server's message as the error.
+2. **Routes and nav.** All feeds moves from `/` to `/feeds` (`routes/index.tsx` path, sidebar "All feeds" link,
+   remove-feed redirect, "You don't follow this feed" link). New `routes/suggestions.tsx` at `/`: top-level under
+   root, no feeds sidebar, `Container maxWidth="md"`, `?page=` in the URL. Nav: Suggestions · Feeds (see open
+   point 5). 404 page links back to Suggestions. Tests: `/` renders the Suggestions heading; `/feeds` renders All
+   feeds; the nav marks the current one; removing a feed lands on `/feeds`.
+3. **Suggestions list.** `ArticlesView` takes the list filters (`feedId`, `sort`, plus `triage`, `done`, `scored`)
+   and an `emptyText`, instead of hard-coding the Feeds empty sentence. Suggestions queries
+   `triage=new&done=false&scored=true&sort=priority` (open point 1). Tests: the page sends that query; all four
+   states, with its own empty text ("Nothing to triage. New articles show up here once they're scored.").
+4. **Row actions.** `features/articles/ArticleActions.tsx`: small text buttons Save/Saved, Dismiss/Dismissed,
+   Done/Not done... shown per row in `ArticleList`, labelled per article for screen readers. Each button toggles
+   (pressed state from the row's `triage`/`done_at`): Save↔unsave, Dismiss↔undismiss, Done↔undone. Save is
+   disabled on a dismissed row (the API has no dismissed→saved move; open point 3). Feeds rows also show a
+   "Saved"/"Done"/"Dismissed" state through the pressed buttons (`aria-pressed`). No new dependency (no
+   `@mui/icons-material`): text buttons. Tests: each button sends its action for that row; a saved row offers
+   unsave, a done row offers undone; save is disabled on a dismissed row; a failed action shows an error.
+5. **Undo snackbar.** The view that owns the list (`ArticlesView`) holds the last action in state (separate from
+   `open`, per the frontend skill) and shows a Snackbar "Saved “<title>”" with Undo, which runs `reverseAction`.
+   Shown only when the action takes the row out of the current view: always in Suggestions (save, dismiss, done
+   all leave it), never in Feeds (the row stays and its button now toggles back). Errors show in the same
+   Snackbar. Tests: dismissing in Suggestions removes the row and Undo brings it back (sends undismiss); the
+   snackbar keeps its text while closing; acting in Feeds shows no undo.
+6. **Article page.** `routes/article.tsx`: `ArticleActions` with save and done only (no dismiss). On load it posts
+   `opened` once per article: a `useEffect` keyed on the id (syncing the server's opened flag with the page
+   being on screen; the move is idempotent, so StrictMode's double run is harmless), errors ignored, no
+   invalidation (`opened_at` is never shown). The back link becomes history-back with a Suggestions fallback
+   (open point 4). Tests: opening an article posts `opened`; Save and Done send their actions and the buttons
+   flip after the refetch; back goes to the previous page, or to Suggestions on a direct visit.
+7. **Docs and check.** `docs/architecture.md` frontend routes (`/`, `/feeds`, `/feeds/$feedId`); frontend skill
+   gets the undo-snackbar pattern; `make check` green.
+
+Resolves nothing open in `Q-`/`D-` (Q-01/Q-07 already say landing moves to Suggestions after M5).
+
+### Open points
+1. **Unscored articles in Suggestions** (from the ticket): 523 of 1,318 are scored; the rest predate the cutoff
+   or are undated. Options: scored only; or all untriaged with unscored sorted last.
+   **Recommend:** scored only (`scored=true`). Unscored articles are old by construction and stay in Feeds.
+2. **Day-one backlog** (from the ticket): ~520 untriaged suggestions, 67 with priority ≥ 0.5. Options: no bulk
+   action; a "dismiss all below X" button.
+   **Recommend:** no bulk dismiss; the priority sort sinks the rest (views-and-states.md "revisit if noisy").
+3. **Feeds row controls.** Feeds shows everything, so a row can already be saved, done or dismissed. Options:
+   (a) toggle buttons showing state (Saved ↔ unsave, Done ↔ undone, Dismissed ↔ undismiss), save disabled on a
+   dismissed row; (b) state chips plus only the moves still open.
+   **Recommend:** (a): one control per state, the state is visible, and undo in Feeds is just clicking again,
+   so the snackbar only shows where a row disappears (Suggestions). Dismissed rows aren't dimmed.
+4. **Article back link.** The page says "Back to all feeds", but articles now open from Suggestions too.
+   Options: history back (fallback Suggestions on a direct visit); always Suggestions; drop the link.
+   **Recommend:** "Back", history back, falling back to `/` when there's no in-app history (`useCanGoBack`).
+5. **Library in the nav.** Scope says "Suggestions · Feeds · Library", but the Library page is T-029.
+   Options: add the nav entry now pointing at a placeholder; add it with T-029.
+   **Recommend:** with T-029 (carry it over), so the nav never links to a 404.
+6. **Undo** (from the ticket): snackbar with "Undo" running the reverse move. **Recommend:** as in step 5.
+7. **Feeds URL** (from the ticket): **Recommend:** `/feeds` for All feeds, `/feeds/$feedId` unchanged, so old
+   per-feed links still work; only bookmarks of `/` change meaning.
+
+No architecture exceptions needed.
