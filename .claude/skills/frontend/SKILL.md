@@ -36,6 +36,7 @@ frontend/src/
   router.ts             # builds the route tree; register every new route here
   routes/               # one file per route (code-based TanStack Router: createRoute), __root.tsx = shell;
                         # feeds.tsx = pathless layout (sidebar) around the article list pages; each layout sets its width
+                        # pages: / Suggestions, /feeds All feeds, /feeds/$feedId, /articles/$documentId
   components/           # shared presentational components
   features/<name>/      # components used by one feature only; promote to components/ when reused
   test/                 # setup.ts, server.ts + handlers.ts (MSW), render.tsx (renderWithProviders)
@@ -76,6 +77,10 @@ Tests sit next to the code: `ArticleList.tsx` + `ArticleList.test.tsx`.
   mutation in a component that outlives the dialog, and don't let the dialog close while it is pending.
 - When a mutation's caller navigates to a page that reads the invalidated query, return the invalidation
   from the hook's `onSuccess` so the mutation waits for fresh data; otherwise the page flashes the old state.
+- Undo for an action that takes a row out of the current list: the view that owns the list (outside its
+  loading/empty early returns, so it survives the list going empty) shows a Snackbar with an Undo button that
+  sends the reverse move. Where the row stays (its toggle button shows the new state), clicking again is the undo,
+  so no Snackbar. An Alert with an `action` loses its close button; Escape and `autoHideDuration` still close it.
 - Retry has two paths. A query that has never had data goes back to `isPending` (with `error` cleared) when
   it refetches, so the loading state shows again. A query that had data and then failed stays in `error`
   while it refetches, so the error view needs its own busy state (`disabled={isFetching}`). Test both.

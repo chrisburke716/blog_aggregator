@@ -128,3 +128,6 @@ No architecture exceptions needed.
   `useMarkOpened` (a mutation with no invalidation) so the effect doesn't call the client directly; it fires once
   the article has loaded, so a 404 isn't marked. The Back link keeps `href="/"` (new tab, direct visit) and
   calls `history.back()` when `useCanGoBack` says there is in-app history. Action errors show as an inline Alert.
+- **Step 7** (docs and check): `docs/architecture.md` doesn't list frontend routes (it points at the frontend
+  skill), so the page list went into the skill's layout block instead, with the undo-snackbar pattern under
+  "Data fetching". `make check` green (backend + 149 frontend tests).
