@@ -50,8 +50,8 @@ Frontend only; the T-027 API already has every filter and action. All user-visib
    and an `emptyText`, instead of hard-coding the Feeds empty sentence. Suggestions queries
    `triage=new&done=false&scored=true&sort=priority` (open point 1). Tests: the page sends that query; all four
    states, with its own empty text ("Nothing to triage. New articles show up here once they're scored.").
-4. **Row actions.** `features/articles/ArticleActions.tsx`: small text buttons Save/Saved, Dismiss/Dismissed,
-   Done/Not done... shown per row in `ArticleList`, labelled per article for screen readers. Each button toggles
+4. **Row actions.** `features/articles/ArticleActions.tsx`: small text buttons Save, Dismiss and Done,
+   shown per row in `ArticleList`, labelled per article for screen readers. Each button toggles
    (pressed state from the row's `triage`/`done_at`): Save↔unsave, Dismiss↔undismiss, Done↔undone. Save is
    disabled on a dismissed row (the API has no dismissed→saved move; open point 3). Feeds rows also show a
    "Saved"/"Done"/"Dismissed" state through the pressed buttons (`aria-pressed`). No new dependency (no
