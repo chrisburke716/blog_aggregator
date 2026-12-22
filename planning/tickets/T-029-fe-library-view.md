@@ -20,3 +20,8 @@ Views: [views-and-states.md](../views-and-states.md).
 
 ## Open points (settle in /plan-ticket)
 - **Row actions and undo**: reuse T-028's action buttons and undo snackbar; check what fits once T-028 lands.
+
+## Carried over
+- From T-027 review: `ListSort` in `frontend/src/api/documents.ts` is `Exclude<DocumentSort, 'newest'>`, so after
+  T-027 it also allows `'triaged' | 'done'`, which the Feeds Newest/Top toggle never produces. Narrow it to
+  `'priority'` for the Feeds list, or give the Library tabs their own sort type.

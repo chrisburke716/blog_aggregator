@@ -104,3 +104,24 @@ No architecture exceptions needed.
 - **Step 5** `make gen-api`; the MSW fixtures in `frontend/src/test/handlers.ts` gained the three new required
   fields. `docs/architecture.md`: Article state moved from "Sketched" to the data model, and filters, sorts and
   the action endpoint were added to API conventions. `make check` green (269 backend, 121 frontend).
+
+## Review
+`/multi-review` of PR #26 (bugs, ponytail, spec, frontend). Nothing to fix before merge.
+- Fixed: the last `else` in `DocumentService.act` treated any unhandled action as `opened`. It's now a `match`
+  with an explicit `OPENED` case and `assert_never`, so pyright flags a new action with no case. _[bugs, ponytail]_
+- Fixed: added a guard comment that repeating a triage move is deliberately a 409, and limited the router
+  docstring's "repeats change nothing" to done/undone/opened. _[spec]_
+- Carried to T-028: the action response has no `top_topic`, so merge it into cached rows rather than replace
+  them. _[ponytail]_
+- Carried to T-029: `ListSort` widened to include `triaged` and `done` after the regen. _[frontend]_
+- Dropped: "a plain string `'done'` falls through to opened". `act` is typed `DocumentAction`, the route passes
+  enum members, and the `match` makes the point moot.
+
+## Lessons
+- Two tests passed before their code existed (the 404 for an unknown document, the state-sort order). A red run
+  per test, not per step, would have caught that the sort fixture's dates matched the default order. Next time,
+  give sort fixtures dates that disagree with newest order.
+- A dispatcher over an enum should end in `assert_never` from the start. Two reviewers independently flagged the
+  catch-all `else`.
+- The workflow worked as planned for a backend-only ticket. Regenerating the API types broke the MSW fixtures,
+  which `make check` caught. That's expected, but the plan could have listed `handlers.ts` under step 5.

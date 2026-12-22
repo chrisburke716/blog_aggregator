@@ -28,3 +28,8 @@ Views: [views-and-states.md](../views-and-states.md).
   sort sinks the rest (views-and-states.md "revisit if it gets noisy").
 - **Undo**: recommend a snackbar with "Undo" that runs the reverse move.
 - **Where Feeds lives in the URL** once `/` is Suggestions (e.g. `/feeds` for All feeds). Settle with the routes.
+
+## Carried over
+- From T-027 review: `POST /api/documents/{id}/{action}` returns a `DocumentSummary`, without the list row's
+  `top_topic`. If a row action updates the cached list, merge the response into the existing row rather than
+  replacing it, or the topic chip disappears. Invalidating the list instead avoids the issue.

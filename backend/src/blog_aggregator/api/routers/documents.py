@@ -70,9 +70,10 @@ def act_on_document(
     document_id: int, action: DocumentAction, service: DocumentServiceDep
 ) -> DocumentSummary:
     """Triage moves: save (new), dismiss (new, saved), unsave (saved), undismiss (dismissed).
+    Repeating a triage move is a 409.
 
-    done, undone and opened work in any triage state. Repeats are no-ops: opened
-    keeps the first time.
+    done, undone and opened work in any triage state, and repeating them changes nothing
+    (done and opened keep the first time).
     """
     try:
         document = service.act(document_id, action)

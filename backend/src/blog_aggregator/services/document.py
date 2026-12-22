@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
+from typing import assert_never
 
 from sqlalchemy.orm import Session
 
@@ -43,7 +44,8 @@ class InvalidMoveError(Exception):
         super().__init__(f"Can't {action} a {triage} article")
 
 
-# action -> (states it may start from, state it ends in); see planning/views-and-states.md
+# action -> (states it may start from, state it ends in); see planning/views-and-states.md.
+# Repeating a move (save on saved) is deliberately invalid, unlike done/undone/opened.
 _TRIAGE_MOVES = {
     DocumentAction.SAVE: ({Triage.NEW}, Triage.SAVED),
     DocumentAction.DISMISS: ({Triage.NEW, Triage.SAVED}, Triage.DISMISSED),
@@ -111,18 +113,26 @@ class DocumentService:
     def act(self, document_id: int, action: DocumentAction) -> Document:
         document = self.get_document(document_id)
         now = utcnow()
-        if action in _TRIAGE_MOVES:
-            allowed, target = _TRIAGE_MOVES[action]
-            if document.triage not in allowed:
-                raise InvalidMoveError(action, document.triage)
-            document.triage = target
-            document.triaged_at = None if target is Triage.NEW else now
-        elif action is DocumentAction.DONE:
-            document.done_at = document.done_at or now
-        elif action is DocumentAction.UNDONE:
-            document.done_at = None
-        else:
-            document.opened_at = document.opened_at or now
+        match action:
+            case (
+                DocumentAction.SAVE
+                | DocumentAction.DISMISS
+                | DocumentAction.UNSAVE
+                | DocumentAction.UNDISMISS
+            ):
+                allowed, target = _TRIAGE_MOVES[action]
+                if document.triage not in allowed:
+                    raise InvalidMoveError(action, document.triage)
+                document.triage = target
+                document.triaged_at = None if target is Triage.NEW else now
+            case DocumentAction.DONE:
+                document.done_at = document.done_at or now
+            case DocumentAction.UNDONE:
+                document.done_at = None
+            case DocumentAction.OPENED:
+                document.opened_at = document.opened_at or now
+            case _:
+                assert_never(action)
         self._session.commit()
         return document
 
