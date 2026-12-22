@@ -68,4 +68,8 @@ Resolves nothing open in `Q-`/`D-`. Rating (Library's other row action in views-
    instead.
    **Recommend:** keep the published date (no new row variant); revisit if the order confuses.
 
+*Settled 2026-12-22: both as recommended (a): Queue rows show Save and Done, Done rows show Done only; rows keep the published date.*
+
 No architecture exceptions needed.
+
+*Go-ahead 2026-12-22*
