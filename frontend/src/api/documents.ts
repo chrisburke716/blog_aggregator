@@ -63,3 +63,15 @@ export function useDocumentAction() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: documentKeys.all }),
   });
 }
+
+/** Records that the article was opened. Nothing on screen shows `opened_at`, so nothing is invalidated. */
+export function useMarkOpened() {
+  return useMutation({
+    mutationFn: async (id: number) =>
+      ensureOk(
+        await client.POST('/api/documents/{document_id}/{action}', {
+          params: { path: { document_id: id, action: 'opened' } },
+        }),
+      ),
+  });
+}

@@ -124,3 +124,7 @@ No architecture exceptions needed.
   Snackbar and its Undo survive dismissing the last row. `undoable` is set by Suggestions only. Deviation: with
   Undo in the Alert's action slot MUI renders no close button, so the undo notice closes by Escape or its
   6 s timeout; error notices keep the close button.
+- **Step 6** (article page): red: 6 tests failed (no actions, no `opened` post, "Back to all feeds" link). Added
+  `useMarkOpened` (a mutation with no invalidation) so the effect doesn't call the client directly; it fires once
+  the article has loaded, so a 404 isn't marked. The Back link keeps `href="/"` (new tab, direct visit) and
+  calls `history.back()` when `useCanGoBack` says there is in-app history. Action errors show as an inline Alert.
