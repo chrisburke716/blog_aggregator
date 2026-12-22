@@ -125,3 +125,38 @@ No architecture exceptions needed.
   catch-all `else`.
 - The workflow worked as planned for a backend-only ticket. Regenerating the API types broke the MSW fixtures,
   which `make check` caught. That's expected, but the plan could have listed `handlers.ts` under step 5.
+
+## Manual QA
+Backend only: try it through the API from this worktree (`make dev`, then the `/docs` URL it prints).
+
+### Walkthrough
+1. [ ] Open `/docs` and expand `POST /api/documents/{document_id}/{action}`. Expected: the action dropdown lists
+   save, dismiss, unsave, undismiss, done, undone and opened, and the 404, 409 and 422 responses are documented.
+2. [ ] `GET /api/documents?limit=1` and note an article id. Expected: the item has `"triage": "new"`,
+   `"triaged_at": null` and `"done_at": null`.
+3. [ ] `POST /api/documents/<id>/save`. Expected: 200, `triage` is `saved` and `triaged_at` is set.
+   `GET /api/documents?triage=saved&done=false&sort=triaged` (the Queue) lists it first.
+4. [ ] `POST /api/documents/<id>/save` again. Expected: 409 `{"detail": "Can't save a saved article"}`.
+5. [ ] `POST /api/documents/<id>/done`, then `GET /api/documents?done=true&sort=done`. Expected: it's listed
+   (still `saved`), and it's gone from the Queue query in step 3.
+6. [ ] Undo: `POST .../undone`, then `POST .../unsave`. Expected: back to `new` with `triaged_at` and `done_at`
+   null.
+
+### /qa checks
+1. [ ] Migration on seeded data: `make seed-fixtures` into a migrated DB, then `GET /api/documents`. Expected:
+   every item has `triage: "new"` and null `triaged_at` and `done_at`, and `total` matches the unfiltered count.
+2. [ ] Unknown article: `POST /api/documents/999999/save`. Expected: 404 `{"detail": "Document not found"}`.
+3. [ ] Unknown action: `POST /api/documents/<id>/archive`. Expected: 422.
+4. [ ] Disallowed move: dismiss an article, then `save` it. Expected: 409
+   `{"detail": "Can't save a dismissed article"}`, and `GET` shows it still dismissed.
+5. [ ] Done is independent: `done` on a dismissed article. Expected: 200 with `triage` still `dismissed`.
+   Posting `done` again returns the same `done_at`.
+6. [ ] Opened is internal: `POST .../opened`. Expected: 200, and neither the response nor
+   `GET /api/documents/<id>` contains `opened_at`. The column is set in the DB (`sqlite3`), and a second POST
+   keeps the first time.
+7. [ ] Filters and totals: with one saved, one dismissed and one done article, `total` for `triage=new`,
+   `triage=saved`, `triage=dismissed`, `done=true` and `done=false` each equals its item count, and
+   new + saved + dismissed adds up to the unfiltered total. `scored=true` on the unscored fixtures is 0 items,
+   `total` 0.
+8. [ ] Bad filter values: `triage=archived`, `done=maybe` and `sort=random` each return 422.
+9. [ ] Frontend unaffected: the Feeds page loads the article list and an article opens, with no console errors.
