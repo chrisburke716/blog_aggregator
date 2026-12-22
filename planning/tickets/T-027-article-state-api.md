@@ -78,5 +78,8 @@ Resolves nothing in `Q-`/`D-`; Q-01/Q-03/Q-07 are already settled in views-and-s
    **Recommend:** one POST per action with the names in step 3 (`undismiss` and `undone` for the reverse moves),
    returning the updated `DocumentSummary` so T-028 can patch its cached rows without a refetch. The moves are the
    state machine, and a 409 names the disallowed move.
+   *Settled 2026-12-21: as recommended.*
 
 No architecture exceptions needed.
+
+*Go-ahead 2026-12-21*
