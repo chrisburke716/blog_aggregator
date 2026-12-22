@@ -28,6 +28,7 @@ function SuggestionsPage() {
           filters={filters}
           page={page}
           onPageChange={(p) => navigate({ search: { page: p > 1 ? p : undefined } })}
+          undoable
           emptyText="Nothing to triage. New articles show up here once they're scored."
         />
       </Stack>

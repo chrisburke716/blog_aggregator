@@ -4,8 +4,18 @@ import Pagination from '@mui/material/Pagination';
 import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { type DocumentListParams, useDocuments } from '../../api/documents';
+import { useState } from 'react';
+import type { Schemas } from '../../api/client';
+import {
+  type DocumentAction,
+  type DocumentListParams,
+  reverseAction,
+  type RowAction,
+  useDocumentAction,
+  useDocuments,
+} from '../../api/documents';
 import { NavLink } from '../../components/NavLink';
+import { type ActionNotice, ActionSnackbar } from './ActionSnackbar';
 import { ArticleList } from './ArticleList';
 
 const PAGE_SIZE = 25;
@@ -15,9 +25,64 @@ type Props = {
   page: number;
   onPageChange: (page: number) => void;
   emptyText: string;
+  /** The list's filters drop a row once it's acted on, so offer Undo. Elsewhere the row's buttons undo it. */
+  undoable?: boolean;
 };
 
-export function ArticlesView({ filters, page, onPageChange, emptyText }: Props) {
+const actionText: Record<RowAction, (title: string) => string> = {
+  save: (t) => `Saved “${t}”`,
+  dismiss: (t) => `Dismissed “${t}”`,
+  done: (t) => `Marked “${t}” done`,
+};
+
+export function ArticlesView({ undoable = false, ...listProps }: Props) {
+  const act = useDocumentAction();
+  // Separate from `open`: the Alert keeps its text while the Snackbar fades out.
+  const [notice, setNotice] = useState<ActionNotice | null>(null);
+  const [open, setOpen] = useState(false);
+
+  function show(n: ActionNotice) {
+    setNotice(n);
+    setOpen(true);
+  }
+
+  function handleAction(doc: Schemas['DocumentListItem'], action: DocumentAction) {
+    act.mutate(
+      { id: doc.id, action },
+      {
+        onSuccess: () => {
+          if (undoable && action in actionText) {
+            const rowAction = action as RowAction;
+            show({
+              severity: 'success',
+              text: actionText[rowAction](doc.title ?? 'Untitled'),
+              onUndo: () => {
+                setOpen(false);
+                handleAction(doc, reverseAction[rowAction]);
+              },
+            });
+          }
+        },
+        onError: (e) => show({ severity: 'error', text: e.message }),
+      },
+    );
+  }
+
+  // The Snackbar sits outside ListBody's early returns, so Undo survives the list going empty.
+  return (
+    <>
+      <ListBody {...listProps} actionsDisabled={act.isPending} onAction={handleAction} />
+      <ActionSnackbar notice={notice} open={open} onClose={() => setOpen(false)} />
+    </>
+  );
+}
+
+type ListBodyProps = Omit<Props, 'undoable'> & {
+  actionsDisabled: boolean;
+  onAction: (doc: Schemas['DocumentListItem'], action: DocumentAction) => void;
+};
+
+function ListBody({ filters, page, onPageChange, emptyText, actionsDisabled, onAction }: ListBodyProps) {
   const { data, error, isPending, isFetching, isPlaceholderData, refetch } = useDocuments({
     ...filters,
     limit: PAGE_SIZE,
@@ -61,7 +126,12 @@ export function ArticlesView({ filters, page, onPageChange, emptyText }: Props) 
   const pageCount = Math.ceil(data.total / PAGE_SIZE);
   return (
     <Stack spacing={2}>
-      <ArticleList items={data.items} loading={isPlaceholderData} />
+      <ArticleList
+        items={data.items}
+        loading={isPlaceholderData}
+        actionsDisabled={actionsDisabled}
+        onAction={onAction}
+      />
       {pageCount > 1 && (
         <Pagination
           count={pageCount}

@@ -1,7 +1,8 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import type { Schemas } from '../api/client';
+import { fakeDocumentsApi } from '../test/fakeDocumentsApi';
 import { summaries } from '../test/handlers';
 import { renderRoute } from '../test/render';
 import { server } from '../test/server';
@@ -61,4 +62,61 @@ test('paging keeps the page in the URL', async () => {
   const { router } = renderRoute('/');
   await userEvent.click(await screen.findByRole('button', { name: 'Go to page 2' }));
   await waitFor(() => expect(router.state.location.search).toEqual({ page: 2 }));
+});
+
+const row = (title: string) => screen.getByRole('group', { name: `Actions for ${title}` });
+
+test('dismissing removes the row, and Undo brings it back', async () => {
+  const posted = fakeDocumentsApi();
+  renderRoute('/');
+  await screen.findAllByRole('listitem');
+
+  await userEvent.click(within(row('Best of metadata in 2026')).getByRole('button', { name: 'Dismiss' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Dismissed “Best of metadata in 2026”');
+  expect(screen.getAllByRole('listitem')).toHaveLength(1);
+
+  await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(2));
+  expect(posted).toEqual(['1/dismiss', '1/undismiss']);
+});
+
+test.each([
+  ['Save', 'Saved “Untitled”', ['2/save', '2/unsave']],
+  ['Done', 'Marked “Untitled” done', ['2/done', '2/undone']],
+])('%s removes the row and Undo reverses it', async (button, text, expected) => {
+  const posted = fakeDocumentsApi();
+  renderRoute('/');
+  await screen.findAllByRole('listitem');
+  await userEvent.click(within(row('Untitled')).getByRole('button', { name: button }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(text);
+  await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(1));
+  await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(2));
+  expect(posted).toEqual(expected);
+});
+
+test('the undo message keeps its text while it closes', async () => {
+  fakeDocumentsApi();
+  renderRoute('/');
+  await screen.findAllByRole('listitem');
+  await userEvent.click(within(row('Untitled')).getByRole('button', { name: 'Save' }));
+  const alert = await screen.findByRole('alert');
+  // With Undo in its action slot the Alert has no close button; Escape and the timeout close it.
+  await userEvent.keyboard('{Escape}');
+  expect(alert).toHaveTextContent('Saved “Untitled”');
+});
+
+test('a refused action shows the server message and keeps the row', async () => {
+  server.use(
+    http.post('/api/documents/:id/:action', () =>
+      HttpResponse.json({ detail: "Can't save a dismissed article" }, { status: 409 }),
+    ),
+  );
+  renderRoute('/');
+  await screen.findAllByRole('listitem');
+  await userEvent.click(within(row('Untitled')).getByRole('button', { name: 'Save' }));
+  const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent("Can't save a dismissed article");
+  expect(within(alert).queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
+  expect(screen.getAllByRole('listitem')).toHaveLength(2);
 });

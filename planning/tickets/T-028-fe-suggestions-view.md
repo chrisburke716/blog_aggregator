@@ -113,3 +113,14 @@ No architecture exceptions needed.
 - **Step 3** (Suggestions list): red: 5 Suggestions tests failed (heading only, no list). `ArticlesView` now takes
   `filters` (any list query minus paging) and `emptyText`; Feeds pages pass `{ feed_id, sort }` and keep their
   Refresh sentence.
+- **Step 4** (row actions): red: `ArticleActions.test.tsx` failed to import, and the Suggestions and Feeds action
+  tests found no action group. `ArticleActions` uses MUI `ToggleButton`s (`aria-pressed`) in a group named
+  "Actions for <title>"; every `ArticleList` row shows them. While an action runs, all rows' buttons are disabled,
+  so a second click can't drop the first call's callbacks. Test helper `test/fakeDocumentsApi.ts`: an MSW API
+  that applies moves and honours the `triage`/`done` filters (its own file: `handlers.ts` importing `server`
+  would be a cycle).
+- **Step 5** (undo snackbar): built with step 4 (same tests run red). `ArticlesView` splits into the outer view
+  (mutation, notice state, `ActionSnackbar`) and an inner `ListBody` with the four-state early returns, so the
+  Snackbar and its Undo survive dismissing the last row. `undoable` is set by Suggestions only. Deviation: with
+  Undo in the Alert's action slot MUI renders no close button, so the undo notice closes by Escape or its
+  6 s timeout; error notices keep the close button.

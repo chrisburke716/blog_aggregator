@@ -3,6 +3,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import type { Schemas } from '../api/client';
+import { fakeDocumentsApi } from '../test/fakeDocumentsApi';
 import { summaries } from '../test/handlers';
 import { renderRoute } from '../test/render';
 import { server } from '../test/server';
@@ -288,4 +289,19 @@ test('Refresh goes to page 1 and keeps the sort', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
   await screen.findByRole('alert');
   expect(router.state.location.search).toEqual({ sort: 'priority' });
+});
+
+test('in Feeds an action keeps the row, shows its new state and offers no undo', async () => {
+  const posted = fakeDocumentsApi();
+  renderRoute('/feeds');
+  await screen.findAllByRole('listitem');
+  const actions = screen.getByRole('group', { name: 'Actions for Untitled' });
+
+  await userEvent.click(within(actions).getByRole('button', { name: 'Save' }));
+  await waitFor(() =>
+    expect(within(actions).getByRole('button', { name: 'Save' })).toHaveAttribute('aria-pressed', 'true'),
+  );
+  expect(screen.getAllByRole('listitem')).toHaveLength(2);
+  expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
+  expect(posted).toEqual(['2/save']);
 });
