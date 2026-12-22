@@ -110,3 +110,6 @@ No architecture exceptions needed.
   `routes/index.tsx` to `routes/allFeeds.tsx` (`allFeedsRoute`, path `/feeds`); Suggestions is a top-level route
   at `/` (heading only until step 3). The root test now goes through `renderRoute`. The article back link stays
   `/` until step 6.
+- **Step 3** (Suggestions list): red: 5 Suggestions tests failed (heading only, no list). `ArticlesView` now takes
+  `filters` (any list query minus paging) and `emptyText`; Feeds pages pass `{ feed_id, sort }` and keep their
+  Refresh sentence.

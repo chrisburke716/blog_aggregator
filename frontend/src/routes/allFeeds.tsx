@@ -28,7 +28,12 @@ function AllFeedsPage() {
           <RefreshButton onRefreshed={() => goToPage(1)} />
         </Stack>
       </Stack>
-      <ArticlesView page={page} sort={sort} onPageChange={goToPage} />
+      <ArticlesView
+        filters={{ sort }}
+        page={page}
+        onPageChange={goToPage}
+        emptyText="No articles yet. Press Refresh to fetch your feeds."
+      />
     </Stack>
   );
 }
