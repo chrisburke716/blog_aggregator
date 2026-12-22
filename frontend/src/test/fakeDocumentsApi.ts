@@ -12,7 +12,7 @@ const moves: Partial<Record<Schemas['DocumentAction'], Partial<Schemas['Document
   undone: { done_at: null },
 };
 
-/** A documents API that applies actions and honours the `triage`/`done` filters. Returns the posted actions. */
+/** A documents API that applies actions and honours the `triage`/`done` filters and paging. Returns the posted actions. */
 export function fakeDocumentsApi(initial = summaries) {
   const docs = initial.map((d) => ({ ...d }));
   const posted: string[] = [];
@@ -24,7 +24,12 @@ export function fakeDocumentsApi(initial = summaries) {
           (!q.get('triage') || d.triage === q.get('triage')) &&
           (!q.get('done') || (d.done_at !== null) === (q.get('done') === 'true')),
       );
-      return HttpResponse.json({ items, total: items.length } satisfies Schemas['DocumentPage']);
+      const offset = Number(q.get('offset') ?? 0);
+      const limit = Number(q.get('limit') ?? 25);
+      return HttpResponse.json({
+        items: items.slice(offset, offset + limit),
+        total: items.length,
+      } satisfies Schemas['DocumentPage']);
     }),
     http.post('/api/documents/:id/:action', ({ params }) => {
       const action = String(params.action) as Schemas['DocumentAction'];

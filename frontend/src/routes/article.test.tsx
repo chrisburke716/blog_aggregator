@@ -264,3 +264,24 @@ test('Back on a direct visit goes to Suggestions', async () => {
   await userEvent.click(back);
   await waitFor(() => expect(router.state.location.pathname).toBe('/'));
 });
+
+test('Ctrl-click on Back leaves the page to the browser (new tab), not history back', async () => {
+  const user = userEvent.setup();
+  const { router } = renderRoute('/feeds');
+  await user.click(await screen.findByRole('link', { name: 'Best of metadata in 2026' }));
+  await screen.findByRole('article');
+  await user.keyboard('{Control>}');
+  await user.click(screen.getByRole('link', { name: 'Back' }));
+  await user.keyboard('{/Control}');
+  expect(router.state.location.pathname).toBe('/articles/1');
+});
+
+test('a dismissed article shows Dismiss pressed so it can be undismissed', async () => {
+  const posted = recordPosts((action) => (action === 'undismiss' ? { triage: 'new' } : {}));
+  server.use(http.get('/api/documents/:id', () => HttpResponse.json({ ...detail, triage: 'dismissed' })));
+  renderRoute('/articles/1');
+  const dismiss = await screen.findByRole('button', { name: 'Dismiss' });
+  expect(dismiss).toHaveAttribute('aria-pressed', 'true');
+  await userEvent.click(dismiss);
+  await waitFor(() => expect(posted).toContain('1/undismiss'));
+});

@@ -47,10 +47,15 @@ test('an empty database says to press Refresh', async () => {
   expect(await screen.findByText(/No articles yet/)).toHaveTextContent('Refresh');
 });
 
-test('a page past the end offers the first page', async () => {
-  server.use(http.get('/api/documents', () => page([], 30)));
-  renderRoute('/feeds?page=9');
-  expect(await screen.findByRole('link', { name: 'Go to the first page' })).toHaveAttribute('href', '/feeds');
+test('a page past the end moves to the last page', async () => {
+  server.use(
+    http.get('/api/documents', ({ request }) =>
+      new URL(request.url).searchParams.get('offset') === '25' ? page(summaries, 30) : page([], 30),
+    ),
+  );
+  const { router } = renderRoute('/feeds?page=9&sort=priority');
+  await waitFor(() => expect(router.state.location.search).toEqual({ page: 2, sort: 'priority' }));
+  expect(await screen.findByRole('link', { name: 'Untitled' })).toBeInTheDocument();
 });
 
 test('page 2 asks the API for offset 25 and paging is shown only when needed', async () => {
@@ -228,6 +233,7 @@ test('the list is marked busy while the next page loads', async () => {
   await screen.findAllByRole('listitem');
   await userEvent.click(screen.getByRole('button', { name: 'Go to page 2' }));
   expect(screen.getByRole('list', { name: 'Articles' })).toHaveAttribute('aria-busy', 'true');
+  expect(screen.getAllByRole('button', { name: 'Save' })[0]).toBeDisabled();
   await waitFor(() =>
     expect(screen.getByRole('list', { name: 'Articles' })).toHaveAttribute('aria-busy', 'false'),
   );

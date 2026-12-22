@@ -35,7 +35,7 @@ function ArticlePage() {
           to="/"
           sx={{ alignSelf: 'flex-start' }}
           onClick={(e) => {
-            if (!canGoBack) return;
+            if (!canGoBack || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
             e.preventDefault();
             router.history.back();
           }}
@@ -109,7 +109,8 @@ function ArticleView({ id }: { id: number }) {
         </Link>
         <ArticleActions
           doc={doc}
-          showDismiss={false}
+          // Dismiss belongs to triage lists; here it shows only so a dismissed article can be undismissed.
+          showDismiss={doc.triage === 'dismissed'}
           disabled={act.isPending}
           onAction={(action) => act.mutate({ id: doc.id, action })}
         />

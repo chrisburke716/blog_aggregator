@@ -131,3 +131,38 @@ No architecture exceptions needed.
 - **Step 7** (docs and check): `docs/architecture.md` doesn't list frontend routes (it points at the frontend
   skill), so the page list went into the skill's layout block instead, with the undo-snackbar pattern under
   "Data fetching". `make check` green (backend + 149 frontend tests).
+
+## Review
+`/multi-review` of PR #27 (bugs, ponytail, spec, frontend). Each fix got a failing test first.
+
+Fixed:
+- Undo wasn't locked: a double click sent the reverse move twice (a false 409 error), and Undo during another
+  row's action dropped that action's callbacks. Undo is disabled while an action runs and runs once per notice.
+  _[bugs, ponytail, frontend]_
+- A click anywhere on the page closed the Undo snackbar (`clickaway`). Now ignored. _[bugs, frontend]_
+- A second notice didn't restart the hide timer (MUI restarts it only when `open` changes). The Snackbar is
+  keyed per notice. _[bugs]_
+- Triaging the only row on the last page left "past the end of the list". Any page past the end now redirects
+  (`<Navigate replace>`) to the new last page; this replaces the "Go to the first page" link on Feeds lists too.
+  _[bugs, ponytail, frontend]_
+- Rows of the previous page kept working buttons while the next page loaded. Disabled during placeholder data.
+  _[bugs]_
+- Sighted users couldn't see which nav link was current (only `aria-current`). The theme bolds it. _[frontend]_
+- Undo hid after 6 s, too fast to reach by keyboard. Undo notices stay 10 s (MUI also pauses on hover and
+  focus). _[frontend]_
+- Disabled Save on a dismissed row gave no reason: `title="Undismiss first"`. _[frontend]_
+- A dismissed article's page had Save disabled and no way to undismiss. Deviation from step 6 ("no dismiss"):
+  the page shows Dismiss (pressed) only for a dismissed article. _[bugs, ponytail]_
+- Ctrl/Cmd-click on Back was swallowed by the history-back handler. Modified clicks go to the browser.
+  _[frontend]_
+- Guard comment on disabling every row's buttons while one action runs. _[spec]_
+
+Dropped:
+- `useDocumentAction` formats its own error instead of `ensureOk` (nit). Kept on purpose: it shows the API's
+  409 sentence ("Can't save a dismissed article") without the status prefix. _[frontend]_
+
+### Lessons
+- The MUI Snackbar quirks (clickaway, timer only on `open`, no close button with an `action`) all came out of
+  review. They're now in the frontend skill's undo pattern; the next snackbar should start from it.
+- A list whose rows disappear on action needs the "last row of the last page" case in the plan's tests. Add it to
+  the plan template's list views checklist next time a ticket removes rows.

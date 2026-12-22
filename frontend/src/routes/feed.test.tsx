@@ -55,17 +55,15 @@ test('paging keeps the feed', async () => {
   await waitFor(() => expect(requests).toContain('1@25'));
 });
 
-test('a page past the end links to the feed’s first page', async () => {
+test('a page past the end moves to the feed’s last page', async () => {
   server.use(
     http.get('/api/documents', () =>
       HttpResponse.json({ items: [], total: 30 } satisfies Schemas['DocumentPage']),
     ),
   );
-  renderRoute('/feeds/1?page=9');
-  expect(await screen.findByRole('link', { name: 'Go to the first page' })).toHaveAttribute(
-    'href',
-    '/feeds/1',
-  );
+  const { router } = renderRoute('/feeds/1?page=9');
+  await waitFor(() => expect(router.state.location.search).toEqual({ page: 2 }));
+  expect(router.state.location.pathname).toBe('/feeds/1');
 });
 
 test('a failed feed list shows a retry on the feed page', async () => {

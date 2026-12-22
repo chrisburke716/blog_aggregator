@@ -39,6 +39,7 @@ test('a saved, done article shows both pressed, and clicking undoes them', async
 test('a dismissed article can be undismissed but not saved', async () => {
   const onAction = setup({ triage: 'dismissed' });
   expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('title', 'Undismiss first');
   expect(screen.getByRole('button', { name: 'Dismiss' })).toHaveAttribute('aria-pressed', 'true');
   await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
   expect(onAction.mock.calls).toEqual([['undismiss']]);

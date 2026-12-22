@@ -81,6 +81,9 @@ Tests sit next to the code: `ArticleList.tsx` + `ArticleList.test.tsx`.
   loading/empty early returns, so it survives the list going empty) shows a Snackbar with an Undo button that
   sends the reverse move. Where the row stays (its toggle button shows the new state), clicking again is the undo,
   so no Snackbar. An Alert with an `action` loses its close button; Escape and `autoHideDuration` still close it.
+  MUI Snackbar quirks: ignore `reason === 'clickaway'` (any page click closes it otherwise); key it per notice
+  (the hide timer restarts only when `open` changes); lock Undo while a mutation runs and let it fire once.
+- A list whose rows disappear on action can empty its last page: a page past the end redirects to the last page.
 - Retry has two paths. A query that has never had data goes back to `isPending` (with `error` cleared) when
   it refetches, so the loading state shows again. A query that had data and then failed stays in `error`
   while it refetches, so the error view needs its own busy state (`disabled={isFetching}`). Test both.

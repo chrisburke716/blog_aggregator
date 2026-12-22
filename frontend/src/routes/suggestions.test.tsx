@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import type { Schemas } from '../api/client';
@@ -119,4 +119,56 @@ test('a refused action shows the server message and keeps the row', async () => 
   expect(alert).toHaveTextContent("Can't save a dismissed article");
   expect(within(alert).queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
   expect(screen.getAllByRole('listitem')).toHaveLength(2);
+});
+
+test('Undo sends the reverse move once, even when clicked twice', async () => {
+  const posted = fakeDocumentsApi();
+  renderRoute('/');
+  await screen.findAllByRole('listitem');
+  await userEvent.click(within(row('Untitled')).getByRole('button', { name: 'Dismiss' }));
+  const undo = await screen.findByRole('button', { name: 'Undo' });
+  await userEvent.dblClick(undo);
+  await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(2));
+  expect(posted).toEqual(['2/dismiss', '2/undismiss']);
+  expect(screen.queryByText(/Can't|Couldn't/)).not.toBeInTheDocument();
+});
+
+test('a click elsewhere on the page keeps the undo message open', async () => {
+  fakeDocumentsApi();
+  renderRoute('/');
+  await screen.findAllByRole('listitem');
+  await userEvent.click(within(row('Untitled')).getByRole('button', { name: 'Dismiss' }));
+  await screen.findByRole('button', { name: 'Undo' });
+  await userEvent.click(screen.getByRole('heading', { level: 1, name: 'Suggestions' }));
+  await new Promise((r) => setTimeout(r, 300));
+  expect(screen.getByRole('button', { name: 'Undo' })).toBeVisible();
+});
+
+test('a second action restarts the undo timer', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    fakeDocumentsApi();
+    renderRoute('/');
+    await screen.findAllByRole('listitem');
+    await user.click(within(row('Untitled')).getByRole('button', { name: 'Dismiss' }));
+    await screen.findByText('Dismissed “Untitled”');
+    await act(() => vi.advanceTimersByTimeAsync(7000));
+    await user.click(within(row('Best of metadata in 2026')).getByRole('button', { name: 'Dismiss' }));
+    await screen.findByText('Dismissed “Best of metadata in 2026”');
+    await act(() => vi.advanceTimersByTimeAsync(7000));
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeVisible();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('acting on the only row of the last page moves back to the new last page', async () => {
+  const many = Array.from({ length: 26 }, (_, i) => ({ ...summaries[0]!, id: 100 + i, title: `Post ${i}` }));
+  const posted = fakeDocumentsApi(many);
+  const { router } = renderRoute('/?page=2');
+  await userEvent.click(await screen.findByRole('button', { name: 'Dismiss' }));
+  await waitFor(() => expect(router.state.location.search).toEqual({}));
+  expect(await screen.findAllByRole('listitem')).toHaveLength(25);
+  expect(posted).toEqual(['125/dismiss']);
 });

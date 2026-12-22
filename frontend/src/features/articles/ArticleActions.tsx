@@ -23,6 +23,7 @@ export function ArticleActions({ doc, showDismiss = true, disabled = false, onAc
         size="small"
         selected={saved}
         disabled={disabled || dismissed}
+        title={dismissed ? 'Undismiss first' : undefined}
         onChange={() => onAction(saved ? 'unsave' : 'save')}
       >
         Save

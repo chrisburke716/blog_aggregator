@@ -4,6 +4,7 @@ import Pagination from '@mui/material/Pagination';
 import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
+import { Navigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { Schemas } from '../../api/client';
 import {
@@ -14,7 +15,6 @@ import {
   useDocumentAction,
   useDocuments,
 } from '../../api/documents';
-import { NavLink } from '../../components/NavLink';
 import { type ActionNotice, ActionSnackbar } from './ActionSnackbar';
 import { ArticleList } from './ArticleList';
 
@@ -41,8 +41,8 @@ export function ArticlesView({ undoable = false, ...listProps }: Props) {
   const [notice, setNotice] = useState<ActionNotice | null>(null);
   const [open, setOpen] = useState(false);
 
-  function show(n: ActionNotice) {
-    setNotice(n);
+  function show(n: Omit<ActionNotice, 'id'>) {
+    setNotice({ ...n, id: Date.now() });
     setOpen(true);
   }
 
@@ -53,10 +53,14 @@ export function ArticlesView({ undoable = false, ...listProps }: Props) {
         onSuccess: () => {
           if (undoable && action in actionText) {
             const rowAction = action as RowAction;
+            let undone = false;
             show({
               severity: 'success',
               text: actionText[rowAction](doc.title ?? 'Untitled'),
               onUndo: () => {
+                // A double click lands before the re-render that disables the button.
+                if (undone) return;
+                undone = true;
                 setOpen(false);
                 handleAction(doc, reverseAction[rowAction]);
               },
@@ -71,8 +75,14 @@ export function ArticlesView({ undoable = false, ...listProps }: Props) {
   // The Snackbar sits outside ListBody's early returns, so Undo survives the list going empty.
   return (
     <>
+      {/* One action at a time: a second `mutate` on the same mutation drops the first call's onSuccess/onError. */}
       <ListBody {...listProps} actionsDisabled={act.isPending} onAction={handleAction} />
-      <ActionSnackbar notice={notice} open={open} onClose={() => setOpen(false)} />
+      <ActionSnackbar
+        notice={notice}
+        open={open}
+        undoDisabled={act.isPending}
+        onClose={() => setOpen(false)}
+      />
     </>
   );
 }
@@ -113,23 +123,23 @@ function ListBody({ filters, page, onPageChange, emptyText, actionsDisabled, onA
       </Alert>
     );
   if (data.total === 0) return <Typography color="text.secondary">{emptyText}</Typography>;
+  const pageCount = Math.ceil(data.total / PAGE_SIZE);
+  // Past the end (an old link, or the last row of the last page was just triaged away): show the new last page.
   if (data.items.length === 0)
     return (
-      <Typography color="text.secondary">
-        This page is past the end of the list.{' '}
-        <NavLink to="." search={(prev) => ({ ...prev, page: undefined })}>
-          Go to the first page
-        </NavLink>
-      </Typography>
+      <Navigate
+        to="."
+        search={(prev) => ({ ...prev, page: pageCount > 1 ? pageCount : undefined })}
+        replace
+      />
     );
 
-  const pageCount = Math.ceil(data.total / PAGE_SIZE);
   return (
     <Stack spacing={2}>
       <ArticleList
         items={data.items}
         loading={isPlaceholderData}
-        actionsDisabled={actionsDisabled}
+        actionsDisabled={actionsDisabled || isPlaceholderData}
         onAction={onAction}
       />
       {pageCount > 1 && (
