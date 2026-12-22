@@ -129,3 +129,34 @@ Dropped:
   Grep for the guard when a table grows.
 - The undo tests only checked that the row came back, not what the UI showed afterwards. An undo test should
   also check that the snackbar is gone.
+
+## Manual QA
+Run from this worktree: `make dev` and `make dev-fe`, at the URLs they print.
+
+### Walkthrough
+1. [ ] On Suggestions, click Save on two rows and Done on a third. Expected: each leaves the list with its
+   snackbar. Click Undo on the last one: the row comes back and no second snackbar appears.
+2. [ ] Click Library in the nav. Expected: the nav reads Suggestions · Feeds · Library with Library in bold, the
+   Queue tab is selected, and the two saved articles are listed, latest saved first, each with Save (pressed) and
+   Done.
+3. [ ] Click Done on a queued article. Expected: it leaves the Queue with "Marked “<title>” done" and Undo.
+4. [ ] Click the Done tab. Expected: the URL ends in `?tab=done`, and the article you just finished is listed first
+   with only a pressed Done button. Press Back: you're on Queue again.
+5. [ ] On Queue, click the pressed Save. Expected: the row leaves with "Removed “<title>” from the queue" and Undo;
+   Undo brings it back (at the top of the queue: Undo saves it again, so it counts as just saved).
+
+### /qa checks
+1. [ ] Queries: the Queue tab's `GET /api/documents` asks for `triage=saved&done=false&sort=triaged`, the Done
+   tab's for `done=true&sort=done` with no `triage`. Expected: Queue has no done or unsaved articles; Done has done
+   articles whether saved or not, latest done first.
+2. [ ] Empty tabs (fresh DB). Expected: Queue says "Nothing saved. Save articles from Suggestions or Feeds to read
+   them later."; Done says "Nothing done yet. Articles you mark done show up here."
+3. [ ] Undo in Done: click the pressed Done on a Done row. Expected: "Marked “<title>” not done" with Undo; the row
+   leaves; Undo brings it back and leaves no snackbar.
+4. [ ] Paging: with more than 25 queued articles, go to page 2, then click the Done tab and back to Queue. Expected:
+   `?page=2` while paging; each tab click lands on page 1 (`/library?tab=done`, then `/library`).
+5. [ ] Bad URL params: `/library?tab=nope` and `/library?page=abc`. Expected: Queue, page 1.
+6. [ ] API down: stop the API and load `/library`. Expected: the "Couldn't load articles" alert with Retry.
+7. [ ] Keyboard: Tab to the tabs and press Enter on Done. Expected: a visible focus ring; Done opens.
+8. [ ] Layout and console: Library on both tabs at desktop width: tabs under the heading, the selected tab
+   underlined, row buttons in one row, no console errors or warnings.
