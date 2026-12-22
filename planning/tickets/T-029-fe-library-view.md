@@ -79,3 +79,7 @@ No architecture exceptions needed.
   and done). `RowAction` became `UndoableAction` with `unsave`→`save` and `undone`→`done`; `ListSort` is
   `'priority'` only. The two snackbar texts landed here rather than step 4, because `actionText` is keyed by the
   same type and typecheck needs every key.
+- **Step 2** (choosing a row's buttons): red: "a row shows only the buttons asked for" got Save, Dismiss and Done.
+  `ArticleActions` takes `actions` (default all three) in place of `showDismiss`; `ArticleList` and `ArticlesView`
+  pass it through; the article page passes Save and Done, plus Dismiss on a dismissed article. Its existing tests
+  (no Dismiss normally, Dismiss pressed when dismissed) still pass unchanged.

@@ -16,6 +16,7 @@ import {
   useDocuments,
 } from '../../api/documents';
 import { type ActionNotice, ActionSnackbar } from './ActionSnackbar';
+import type { ArticleButton } from './ArticleActions';
 import { ArticleList } from './ArticleList';
 
 const PAGE_SIZE = 25;
@@ -25,6 +26,7 @@ type Props = {
   page: number;
   onPageChange: (page: number) => void;
   emptyText: string;
+  actions?: ArticleButton[];
   /** The list's filters drop a row once it's acted on, so offer Undo. Elsewhere the row's buttons undo it. */
   undoable?: boolean;
 };
@@ -94,7 +96,15 @@ type ListBodyProps = Omit<Props, 'undoable'> & {
   onAction: (doc: Schemas['DocumentListItem'], action: DocumentAction) => void;
 };
 
-function ListBody({ filters, page, onPageChange, emptyText, actionsDisabled, onAction }: ListBodyProps) {
+function ListBody({
+  filters,
+  page,
+  onPageChange,
+  emptyText,
+  actions,
+  actionsDisabled,
+  onAction,
+}: ListBodyProps) {
   const { data, error, isPending, isFetching, isPlaceholderData, refetch } = useDocuments({
     ...filters,
     limit: PAGE_SIZE,
@@ -141,6 +151,7 @@ function ListBody({ filters, page, onPageChange, emptyText, actionsDisabled, onA
       <ArticleList
         items={data.items}
         loading={isPlaceholderData}
+        actions={actions}
         actionsDisabled={actionsDisabled || isPlaceholderData}
         onAction={onAction}
       />

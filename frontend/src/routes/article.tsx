@@ -110,7 +110,7 @@ function ArticleView({ id }: { id: number }) {
         <ArticleActions
           doc={doc}
           // Dismiss belongs to triage lists; here it shows only so a dismissed article can be undismissed.
-          showDismiss={doc.triage === 'dismissed'}
+          actions={doc.triage === 'dismissed' ? ['save', 'dismiss', 'done'] : ['save', 'done']}
           disabled={act.isPending}
           onAction={(action) => act.mutate({ id: doc.id, action })}
         />

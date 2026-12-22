@@ -7,17 +7,18 @@ import type { Schemas } from '../../api/client';
 import type { DocumentAction } from '../../api/documents';
 import { NavLink } from '../../components/NavLink';
 import { formatDate, formatScore } from '../../format';
-import { ArticleActions } from './ArticleActions';
+import { type ArticleButton, ArticleActions } from './ArticleActions';
 
 // `loading`: the next page is on its way and these items are the previous page's.
 type Props = {
   items: Schemas['DocumentListItem'][];
   loading?: boolean;
+  actions?: ArticleButton[];
   actionsDisabled?: boolean;
   onAction: (doc: Schemas['DocumentListItem'], action: DocumentAction) => void;
 };
 
-export function ArticleList({ items, loading = false, actionsDisabled = false, onAction }: Props) {
+export function ArticleList({ items, loading = false, actions, actionsDisabled = false, onAction }: Props) {
   return (
     <List
       disablePadding
@@ -54,6 +55,7 @@ export function ArticleList({ items, loading = false, actionsDisabled = false, o
             {doc.excerpt && <Typography variant="body2">{doc.excerpt}</Typography>}
             <ArticleActions
               doc={doc}
+              actions={actions}
               disabled={actionsDisabled}
               onAction={(action) => onAction(doc, action)}
             />
