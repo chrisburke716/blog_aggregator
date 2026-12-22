@@ -166,3 +166,37 @@ Dropped:
   review. They're now in the frontend skill's undo pattern; the next snackbar should start from it.
 - A list whose rows disappear on action needs the "last row of the last page" case in the plan's tests. Add it to
   the plan template's list views checklist next time a ticket removes rows.
+
+## Manual QA
+Run from this worktree: `make dev` and `make dev-fe`, at the URLs they print.
+
+### Walkthrough
+1. [ ] Open the app's root URL. Expected: the nav reads Suggestions · Feeds with Suggestions in bold, and the page
+   lists scored, untriaged articles, highest priority first, each row with Save, Dismiss and Done buttons.
+2. [ ] Click Dismiss on the top row. Expected: the row leaves the list and a snackbar says Dismissed “<title>”
+   with Undo. Click Undo: the row comes back in its place.
+3. [ ] Click Save on a row, then Feeds in the nav. Expected: the URL is `/feeds`, All feeds lists every article,
+   and the saved article's Save button shows pressed. Clicking it again unsaves it, with no snackbar.
+4. [ ] Back on Suggestions, open an article's title. Expected: the article page has Save and Done (no Dismiss).
+   Click Done: the button shows pressed. Click Back: you return to Suggestions, and that article is gone from
+   the list.
+
+### /qa checks
+1. [ ] Suggestions query: the page's `GET /api/documents` asks for `triage=new&done=false&scored=true&sort=priority`
+   (browser network log). Expected: no unscored or already-done article in the list.
+2. [ ] Empty Suggestions (fixture DB with every article dismissed or done). Expected: "Nothing to triage. New
+   articles show up here once they're scored." with no Refresh hint.
+3. [ ] Snackbar stays put: after Dismiss, click on the page heading. Expected: the snackbar is still there; it
+   hides by itself after about 10 s; Escape closes it at once.
+4. [ ] Undo after the last row: on the last Suggestions page with one row, dismiss it. Expected: the page moves to
+   the new last page (or the empty sentence), the snackbar still shows, and Undo brings the article back.
+5. [ ] Dismissed row in Feeds: dismiss a row from Feeds. Expected: Dismiss shows pressed, Save greyed out with the
+   tooltip "Undismiss first"; clicking Dismiss again undismisses it.
+6. [ ] Dismissed article page: open a dismissed article. Expected: Dismiss shows (pressed) next to Save and Done.
+7. [ ] Opened flag: open an article, then check its row in the QA DB (`opened_at` isn't in the API). Expected:
+   `opened_at` is set; opening it again keeps the first value.
+8. [ ] Back on a direct visit: open `/articles/<id>` in a fresh tab and click Back. Expected: lands on Suggestions.
+9. [ ] Old links: `/feeds/<id>` still opens that feed; an unknown path shows "Page not found" with "Back to
+   suggestions"; `/feeds?page=999` redirects to the last page.
+10. [ ] Layout and console: Suggestions, All feeds and an article at desktop width, no row button wrapping awkwardly,
+    the pressed toggle visibly different, the current nav link bold, no console errors or warnings.
