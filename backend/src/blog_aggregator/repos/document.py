@@ -3,22 +3,39 @@ from enum import StrEnum
 from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session, contains_eager
 
-from blog_aggregator.models import Document, Feed, FeedStatus
+from blog_aggregator.models import Document, Feed, FeedStatus, Triage
 
 
 class DocumentSort(StrEnum):
     NEWEST = "newest"
     PRIORITY = "priority"
+    TRIAGED = "triaged"
+    DONE = "done"
 
 
 def _filtered[*Ts](
-    query: Select[*Ts], feed_id: int | None, exclude_feed_status: FeedStatus
+    query: Select[*Ts],
+    feed_id: int | None,
+    exclude_feed_status: FeedStatus,
+    triage: Triage | None,
+    done: bool | None,
+    scored: bool | None,
 ) -> Select[*Ts]:
     # Outer join: feedless documents (M7) have no feed and are never excluded.
     query = query.outerjoin(Feed, Document.feed_id == Feed.id).where(
         Feed.status.is_distinct_from(exclude_feed_status)
     )
-    return query if feed_id is None else query.where(Document.feed_id == feed_id)
+    if feed_id is not None:
+        query = query.where(Document.feed_id == feed_id)
+    if triage is not None:
+        query = query.where(Document.triage == triage)
+    if done is not None:
+        query = query.where(Document.done_at.is_not(None) if done else Document.done_at.is_(None))
+    if scored is not None:
+        query = query.where(
+            Document.priority.is_not(None) if scored else Document.priority.is_(None)
+        )
+    return query
 
 
 class DocumentRepo:
@@ -54,25 +71,39 @@ class DocumentRepo:
         *,
         exclude_feed_status: FeedStatus,
         sort: DocumentSort = DocumentSort.NEWEST,
+        triage: Triage | None = None,
+        done: bool | None = None,
+        scored: bool | None = None,
     ) -> list[Document]:
         newest = (
             func.coalesce(Document.published_at, Document.created_at).desc(),
             Document.id.desc(),
         )
-        order = (
-            newest
-            if sort == DocumentSort.NEWEST
-            else (Document.priority.desc().nulls_last(), *newest)
-        )
+        first = {
+            DocumentSort.NEWEST: (),
+            DocumentSort.PRIORITY: (Document.priority.desc().nulls_last(),),
+            DocumentSort.TRIAGED: (Document.triaged_at.desc().nulls_last(),),
+            DocumentSort.DONE: (Document.done_at.desc().nulls_last(),),
+        }[sort]
         query = (
-            _filtered(select(Document), feed_id, exclude_feed_status)
+            _filtered(select(Document), feed_id, exclude_feed_status, triage, done, scored)
             .options(contains_eager(Document.feed))
-            .order_by(*order)
+            .order_by(*first, *newest)
         )
         # shortcut: offset pages shift when new documents arrive between loads; use a keyset cursor
         # on (sort key, id) if the UI pages while ingestion runs.
         return list(self._session.scalars(query.limit(limit).offset(offset)))
 
-    def count(self, feed_id: int | None, *, exclude_feed_status: FeedStatus) -> int:
-        query = _filtered(select(func.count(Document.id)), feed_id, exclude_feed_status)
+    def count(
+        self,
+        feed_id: int | None,
+        *,
+        exclude_feed_status: FeedStatus,
+        triage: Triage | None = None,
+        done: bool | None = None,
+        scored: bool | None = None,
+    ) -> int:
+        query = _filtered(
+            select(func.count(Document.id)), feed_id, exclude_feed_status, triage, done, scored
+        )
         return self._session.scalar(query) or 0

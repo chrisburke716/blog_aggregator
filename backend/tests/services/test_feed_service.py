@@ -12,9 +12,7 @@ from sqlalchemy.orm import Session
 from blog_aggregator.clients.feed import FeedClient
 from blog_aggregator.ingestion.opml import OpmlParseError
 from blog_aggregator.models import Document, Feed, FeedStatus
-from blog_aggregator.repos.document import DocumentRepo
 from blog_aggregator.repos.feed import FeedRepo
-from blog_aggregator.repos.rating import RatingRepo
 from blog_aggregator.services.document import DocumentService
 from blog_aggregator.services.feed import (
     AddOutcome,
@@ -191,7 +189,7 @@ def test_readding_a_removed_feed_brings_back_its_old_articles(
 ) -> None:
     old = make_document(feed=make_feed(feed_url=FEED_URL, status=FeedStatus.REMOVED))
     session.commit()
-    documents = DocumentService(DocumentRepo(session), RatingRepo(session))
+    documents = DocumentService(session)
     assert old.id not in {d.id for d in documents.list_documents(None, 50, 0).items}
 
     service(session, {FEED_URL: MURAT}).add(FEED_URL)

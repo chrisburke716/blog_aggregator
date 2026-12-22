@@ -8,9 +8,7 @@ from sqlalchemy.orm import Session
 
 from blog_aggregator.clients.feed import FeedClient
 from blog_aggregator.db import session_scope
-from blog_aggregator.repos.document import DocumentRepo
 from blog_aggregator.repos.health import HealthRepo
-from blog_aggregator.repos.rating import RatingRepo
 from blog_aggregator.services.document import DocumentService
 from blog_aggregator.services.feed import FeedService
 from blog_aggregator.services.health import HealthService
@@ -53,7 +51,7 @@ FeedServiceDep = Annotated[FeedService, Depends(get_feed_service)]
 
 
 def get_document_service(session: SessionDep) -> DocumentService:
-    return DocumentService(DocumentRepo(session), RatingRepo(session))
+    return DocumentService(session)
 
 
 DocumentServiceDep = Annotated[DocumentService, Depends(get_document_service)]
