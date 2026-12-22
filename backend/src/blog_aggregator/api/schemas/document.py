@@ -2,7 +2,7 @@ from datetime import datetime
 
 from pydantic import AliasPath, BaseModel, ConfigDict, Field
 
-from blog_aggregator.models import ContentStatus
+from blog_aggregator.models import ContentStatus, Triage
 
 
 class TopicScore(BaseModel):
@@ -29,6 +29,9 @@ class DocumentSummary(BaseModel):
     word_count: int | None
     content_status: ContentStatus
     priority: float | None
+    triage: Triage
+    triaged_at: datetime | None
+    done_at: datetime | None
 
 
 class DocumentDetail(DocumentSummary):

@@ -93,3 +93,7 @@ No architecture exceptions needed.
   one `act(document_id, DocumentAction)` method with a move table, instead of one method per action (same
   behavior, less repetition). `DocumentService` now takes `(session, topics)` and builds its repos, like
   `FeedService`, because it now commits.
+- **Step 3** Action endpoints. Red: 4 of the 5 new API tests failed with 404 (no route yet). The missing-document
+  test passed before the route existed, by accident; it's kept for the 404 contract. Deviation: one route with
+  an enum path parameter `{action}` instead of seven routes. `/docs` still lists the actions, and an unknown
+  action is a 422.

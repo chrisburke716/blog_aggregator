@@ -3,8 +3,19 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Query, status
 
 from blog_aggregator.api.deps import DocumentServiceDep
-from blog_aggregator.api.schemas.document import DocumentDetail, DocumentPage, TopicScore
-from blog_aggregator.services.document import DocumentNotFoundError, DocumentSort
+from blog_aggregator.api.schemas.document import (
+    DocumentDetail,
+    DocumentPage,
+    DocumentSummary,
+    TopicScore,
+)
+from blog_aggregator.api.schemas.feed import ErrorDetail
+from blog_aggregator.services.document import (
+    DocumentAction,
+    DocumentNotFoundError,
+    DocumentSort,
+    InvalidMoveError,
+)
 
 router = APIRouter(tags=["documents"])
 
@@ -38,3 +49,28 @@ def get_document(document_id: int, service: DocumentServiceDep) -> DocumentDetai
     detail = DocumentDetail.model_validate(document)
     detail.scores = [TopicScore.model_validate(s) for s in service.topic_scores(document)]
     return detail
+
+
+@router.post(
+    "/documents/{document_id}/{action}",
+    response_model=DocumentSummary,
+    responses={
+        404: {"model": ErrorDetail, "description": "No such document"},
+        409: {"model": ErrorDetail, "description": "The article's triage state doesn't allow it"},
+    },
+)
+def act_on_document(
+    document_id: int, action: DocumentAction, service: DocumentServiceDep
+) -> DocumentSummary:
+    """Triage moves: save (new), dismiss (new, saved), unsave (saved), undismiss (dismissed).
+
+    done, undone and opened work in any triage state. Repeats are no-ops: opened
+    keeps the first time.
+    """
+    try:
+        document = service.act(document_id, action)
+    except DocumentNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Document not found") from None
+    except InvalidMoveError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from None
+    return DocumentSummary.model_validate(document)

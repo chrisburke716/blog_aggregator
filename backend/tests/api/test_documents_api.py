@@ -4,7 +4,15 @@ from datetime import UTC, datetime
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from blog_aggregator.models import ContentStatus, Document, DocumentSource, Feed, Rater, Rating
+from blog_aggregator.models import (
+    ContentStatus,
+    Document,
+    DocumentSource,
+    Feed,
+    Rater,
+    Rating,
+    Triage,
+)
 from blog_aggregator.repos.rating import PromptRepo, RatingRepo
 from blog_aggregator.services.topics import load_topics
 
@@ -193,3 +201,59 @@ def test_list_items_carry_their_top_topic(
     assert second["id"] == unscored.id
     assert second["top_topic"] is None
     assert "top_topic" not in client.get(f"/api/documents/{scored.id}").json()
+
+
+def test_an_action_returns_the_updated_summary(
+    client: TestClient, session: Session, make_document: Callable[..., Document]
+) -> None:
+    doc = make_document()
+    session.commit()
+
+    response = client.post(f"/api/documents/{doc.id}/save")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert (body["id"], body["triage"], body["done_at"]) == (doc.id, "saved", None)
+    assert body["triaged_at"] is not None
+    assert "opened_at" not in body
+
+
+def test_a_disallowed_move_is_409_naming_it(
+    client: TestClient, session: Session, make_document: Callable[..., Document]
+) -> None:
+    doc = make_document()
+    doc.triage = Triage.DISMISSED
+    session.commit()
+
+    response = client.post(f"/api/documents/{doc.id}/save")
+
+    assert response.status_code == 409
+    assert response.json() == {"detail": "Can't save a dismissed article"}
+
+
+def test_an_action_on_a_missing_document_is_404(client: TestClient) -> None:
+    assert client.post("/api/documents/999/done").status_code == 404
+
+
+def test_an_unknown_action_is_rejected(
+    client: TestClient, session: Session, make_document: Callable[..., Document]
+) -> None:
+    doc = make_document()
+    session.commit()
+
+    assert client.post(f"/api/documents/{doc.id}/archive").status_code == 422
+
+
+def test_reading_a_document_does_not_mark_it_opened(
+    client: TestClient, session: Session, make_document: Callable[..., Document]
+) -> None:
+    doc = make_document()
+    session.commit()
+
+    client.get(f"/api/documents/{doc.id}")
+
+    session.refresh(doc)
+    assert doc.opened_at is None
+    assert client.post(f"/api/documents/{doc.id}/opened").status_code == 200
+    session.refresh(doc)
+    assert doc.opened_at is not None
