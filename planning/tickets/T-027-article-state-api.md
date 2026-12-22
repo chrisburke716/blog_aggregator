@@ -2,7 +2,7 @@
 id: T-027
 title: "Article state: triage, done, opened (backend)"
 milestone: M6
-status: in-progress
+status: done
 blocked_by: []
 ---
 
@@ -127,6 +127,10 @@ No architecture exceptions needed.
   catch-all `else`.
 - Any router edit, docstrings included, changes the OpenAPI schema. Run `make gen-api` after every backend API
   change, review fixes too. `make check` doesn't catch a stale `schema.d.ts`; only CI does.
+- A walkthrough for a branch with a migration should start with `make migrate`: the worktree's DB was migrated at
+  `worktree-init`, before the migration existed, so the first `make dev` failed with "no such column".
+- Make ticket worktrees through T3 (as the worktree-per-ticket rule says), not `git worktree add`: T3's viewer showed
+  this worktree's ticket read-only, so the user couldn't tick the walkthrough boxes.
 - The workflow worked as planned for a backend-only ticket. Regenerating the API types broke the MSW fixtures,
   which `make check` caught. That's expected, but the plan could have listed `handlers.ts` under step 5.
 
