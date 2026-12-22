@@ -11,7 +11,7 @@ import {
   type DocumentAction,
   type DocumentListParams,
   reverseAction,
-  type RowAction,
+  type UndoableAction,
   useDocumentAction,
   useDocuments,
 } from '../../api/documents';
@@ -29,10 +29,12 @@ type Props = {
   undoable?: boolean;
 };
 
-const actionText: Record<RowAction, (title: string) => string> = {
+const actionText: Record<UndoableAction, (title: string) => string> = {
   save: (t) => `Saved “${t}”`,
   dismiss: (t) => `Dismissed “${t}”`,
   done: (t) => `Marked “${t}” done`,
+  unsave: (t) => `Removed “${t}” from the queue`,
+  undone: (t) => `Marked “${t}” not done`,
 };
 
 export function ArticlesView({ undoable = false, ...listProps }: Props) {
@@ -52,17 +54,17 @@ export function ArticlesView({ undoable = false, ...listProps }: Props) {
       {
         onSuccess: () => {
           if (undoable && action in actionText) {
-            const rowAction = action as RowAction;
+            const undoableAction = action as UndoableAction;
             let undone = false;
             show({
               severity: 'success',
-              text: actionText[rowAction](doc.title ?? 'Untitled'),
+              text: actionText[undoableAction](doc.title ?? 'Untitled'),
               onUndo: () => {
                 // A double click lands before the re-render that disables the button.
                 if (undone) return;
                 undone = true;
                 setOpen(false);
-                handleAction(doc, reverseAction[rowAction]);
+                handleAction(doc, reverseAction[undoableAction]);
               },
             });
           }

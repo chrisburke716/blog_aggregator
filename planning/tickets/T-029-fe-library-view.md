@@ -73,3 +73,9 @@ Resolves nothing open in `Q-`/`D-`. Rating (Library's other row action in views-
 No architecture exceptions needed.
 
 *Go-ahead 2026-12-22*
+
+## Build log
+- **Step 1** (types and reverse moves): red: the reverse-move test failed (`reverseAction` had only save, dismiss
+  and done). `RowAction` became `UndoableAction` with `unsave`→`save` and `undone`→`done`; `ListSort` is
+  `'priority'` only. The two snackbar texts landed here rather than step 4, because `actionText` is keyed by the
+  same type and typecheck needs every key.

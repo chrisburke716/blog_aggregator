@@ -4,8 +4,8 @@ import type { paths } from './schema';
 
 export type DocumentListParams = NonNullable<paths['/api/documents']['get']['parameters']['query']>;
 
-// Newest is the URL's default, so only the non-default sort is ever stored.
-export type ListSort = Exclude<Schemas['DocumentSort'], 'newest'>;
+// The Feeds toggle's one non-default sort; Newest is the bare URL. Library's sorts are fixed per tab.
+export type ListSort = Extract<Schemas['DocumentSort'], 'priority'>;
 
 export const documentKeys = {
   all: ['documents'] as const,
@@ -36,12 +36,14 @@ export function useDocument(id: number) {
 }
 
 export type DocumentAction = Schemas['DocumentAction'];
-export type RowAction = 'save' | 'dismiss' | 'done';
+export type UndoableAction = 'save' | 'dismiss' | 'done' | 'unsave' | 'undone';
 
-export const reverseAction: Record<RowAction, DocumentAction> = {
+export const reverseAction: Record<UndoableAction, DocumentAction> = {
   save: 'unsave',
   dismiss: 'undismiss',
   done: 'undone',
+  unsave: 'save',
+  undone: 'done',
 };
 
 export function useDocumentAction() {
