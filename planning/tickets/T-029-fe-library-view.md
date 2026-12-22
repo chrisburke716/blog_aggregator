@@ -87,3 +87,8 @@ No architecture exceptions needed.
   `routes/library.tsx` validates `tab` (`done` or absent) and `page`. The tabs are MUI `Tab`s made into router
   links with `createLink(Tab)`, the same way `NavLink` wraps MUI `Link`, so they're real links with `role="tab"`.
   Each tab link sets the whole search, which drops `page`.
+- **Step 4** (Queue and Done lists): red: all 8 new list tests failed (no list on the page). One `tabs` table in
+  `routes/library.tsx` holds each tab's filters, buttons and empty text; `ArticlesView` gets `key={tab}`, so an
+  undo snackbar from one tab doesn't carry over to the other. The `actions` prop became `readonly` so the table can
+  stay `as const`. Loading is covered by the shared `ArticlesView` tests (Suggestions); Library tests error and both
+  empty texts.

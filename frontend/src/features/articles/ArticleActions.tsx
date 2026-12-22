@@ -7,7 +7,7 @@ export type ArticleButton = 'save' | 'dismiss' | 'done';
 
 type Props = {
   doc: Pick<Schemas['DocumentListItem'], 'title' | 'triage' | 'done_at'>;
-  actions?: ArticleButton[];
+  actions?: readonly ArticleButton[];
   disabled?: boolean;
   onAction: (action: DocumentAction) => void;
 };

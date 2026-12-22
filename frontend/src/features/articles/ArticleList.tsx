@@ -13,7 +13,7 @@ import { type ArticleButton, ArticleActions } from './ArticleActions';
 type Props = {
   items: Schemas['DocumentListItem'][];
   loading?: boolean;
-  actions?: ArticleButton[];
+  actions?: readonly ArticleButton[];
   actionsDisabled?: boolean;
   onAction: (doc: Schemas['DocumentListItem'], action: DocumentAction) => void;
 };

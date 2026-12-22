@@ -4,6 +4,7 @@ import Tab from '@mui/material/Tab';
 import Tabs from '@mui/material/Tabs';
 import Typography from '@mui/material/Typography';
 import { createLink, createRoute } from '@tanstack/react-router';
+import { ArticlesView } from '../features/articles/ArticlesView';
 import { rootRoute } from './__root';
 import { validateListSearch } from './feeds';
 
@@ -22,17 +23,42 @@ export const libraryRoute = createRoute({
 
 const TabLink = createLink(Tab);
 
+const tabs = {
+  queue: {
+    filters: { triage: 'saved', done: false, sort: 'triaged' },
+    actions: ['save', 'done'],
+    emptyText: 'Nothing saved. Save articles from Suggestions or Feeds to read them later.',
+  },
+  done: {
+    filters: { done: true, sort: 'done' },
+    actions: ['done'],
+    emptyText: 'Nothing done yet. Articles you mark done show up here.',
+  },
+} as const;
+
 function LibraryPage() {
-  const { tab } = libraryRoute.useSearch();
+  const { tab = 'queue', page = 1 } = libraryRoute.useSearch();
+  const navigate = libraryRoute.useNavigate();
+  const { filters, actions, emptyText } = tabs[tab];
 
   return (
     <Container maxWidth="md">
       <Stack spacing={3}>
         <Typography variant="h1">Library</Typography>
-        <Tabs value={tab ?? 'queue'}>
+        <Tabs value={tab}>
           <TabLink value="queue" label="Queue" to="/library" search={{}} />
           <TabLink value="done" label="Done" to="/library" search={{ tab: 'done' }} />
         </Tabs>
+        <ArticlesView
+          // Remount per tab so the undo snackbar doesn't carry over.
+          key={tab}
+          filters={filters}
+          actions={actions}
+          page={page}
+          onPageChange={(p) => navigate({ search: (s) => ({ ...s, page: p > 1 ? p : undefined }) })}
+          undoable
+          emptyText={emptyText}
+        />
       </Stack>
     </Container>
   );

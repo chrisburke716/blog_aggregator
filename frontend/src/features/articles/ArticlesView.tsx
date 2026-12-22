@@ -26,7 +26,7 @@ type Props = {
   page: number;
   onPageChange: (page: number) => void;
   emptyText: string;
-  actions?: ArticleButton[];
+  actions?: readonly ArticleButton[];
   /** The list's filters drop a row once it's acted on, so offer Undo. Elsewhere the row's buttons undo it. */
   undoable?: boolean;
 };
