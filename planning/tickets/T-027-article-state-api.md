@@ -2,7 +2,7 @@
 id: T-027
 title: "Article state: triage, done, opened (backend)"
 milestone: M6
-status: todo
+status: in-progress
 blocked_by: []
 ---
 
@@ -34,6 +34,49 @@ views can be filters over one list endpoint. States and allowed moves: [views-an
 ## Out of scope
 - UI (T-028, T-029). User ratings (M8). Follow feed (M7, Q-02). Search `?q=`.
 
-## Open points (settle in /plan-ticket)
-- **Action endpoint shape**: one `POST /api/documents/{id}/{action}` per move, or `PATCH` with the target state?
-  Recommend one POST per action: the moves are the state machine, and a 409 names the disallowed move.
+## Plan
+Backend only; nothing user-visible in the UI until T-028/T-029. Visible through the API (`/docs`, `curl`).
+
+1. **Columns and migration.** `models/document.py`: `Triage` StrEnum (`new` | `saved` | `dismissed`),
+   `triage` (`str_enum`, not null, `server_default="new"`), `triaged_at`, `done_at`, `opened_at` (`UTCDateTime`,
+   nullable). Alembic migration (autogenerate, then hand-check the batch op and server default). No index: the
+   table is ~1.3k rows. Tests: upgrading a DB with existing documents leaves them `new` with null timestamps
+   (`tests/migrations`); a document inserted by ingestion is `new`; re-ingesting an edited entry of a saved, done
+   article keeps its `triage`, `triaged_at`, `done_at`, `opened_at`.
+2. **State moves in `DocumentService`.** One method per action, each loading the document (404 if missing),
+   checking the move, setting columns with `utcnow()`, and committing:
+   save (new → saved), dismiss (new | saved → dismissed), unsave (saved → new), undismiss (dismissed → new).
+   A move not in that table raises `InvalidMoveError` (repeating a move, e.g. save on a saved article, is
+   disallowed too). `triaged_at` is the time of the last move into saved/dismissed and is cleared on the way back
+   to new, so it is null exactly when `triage` is `new`. `done` / `undone` set or clear `done_at` in any triage
+   state and leave triage alone; repeating them is a no-op that keeps the first `done_at`. `opened` sets
+   `opened_at` only when null; repeats are no-ops. Removed feeds' documents can still be moved (they open by id).
+   Tests (`tests/services/test_document_service.py`, real temp DB): each allowed move and its timestamps; each
+   disallowed move raises and changes nothing; done on a dismissed article keeps it dismissed; done twice keeps
+   the first `done_at`; opened twice keeps the first `opened_at`; unknown id raises not-found.
+3. **Action endpoints.** `api/routers/documents.py`: `POST /api/documents/{id}/{action}` for `save`, `dismiss`,
+   `unsave`, `undismiss`, `done`, `undone`, `opened` (one route each, so `/docs` lists them). 200 with the updated
+   `DocumentSummary`; 404 unknown id; 409 `ErrorDetail` "Can't <action> a <triage> article" on a disallowed move.
+   `DocumentSummary` (so list items and the detail) gains `triage`, `triaged_at`, `done_at`; `opened_at` stays
+   internal ("never shown"). Tests (`tests/api/test_documents_api.py`): one per status code; the GET detail
+   doesn't change `opened_at`.
+4. **List filters and sorts.** `GET /api/documents` gains `triage=<new|saved|dismissed>`, `done=<bool>`,
+   `scored=<bool>` (`priority` not null), and `sort=triaged` (newest `triaged_at` first) and `sort=done` (newest
+   `done_at` first), ties broken by the newest sort. Filters apply to `total` too: `_filtered` in
+   `repos/document.py` takes them, so `list_page` and `count` can't drift. Tests (repo + API): Suggestions query
+   (`triage=new&done=false&scored=true&sort=priority`) excludes saved, dismissed, done and unscored articles; Queue
+   (`triage=saved&done=false&sort=triaged`) and Done (`done=true&sort=done`) order and filter; `total` matches each
+   filter; unfiltered list unchanged (done and dismissed articles still show in Feeds).
+5. **API types and docs.** `make gen-api`; `docs/architecture.md` data model moves the state columns into a
+   "Built in M6 (T-027)" section and the endpoints into API conventions. `make check` green.
+
+Resolves nothing in `Q-`/`D-`; Q-01/Q-03/Q-07 are already settled in views-and-states.md.
+
+### Open points
+1. **Action endpoint shape** (from the ticket): one `POST /api/documents/{id}/{action}` per move, or `PATCH` with
+   the target state? Response body: the updated article summary, or 204?
+   **Recommend:** one POST per action with the names in step 3 (`undismiss` and `undone` for the reverse moves),
+   returning the updated `DocumentSummary` so T-028 can patch its cached rows without a refetch. The moves are the
+   state machine, and a 409 names the disallowed move.
+
+No architecture exceptions needed.
