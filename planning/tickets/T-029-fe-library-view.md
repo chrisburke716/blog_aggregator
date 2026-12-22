@@ -2,7 +2,7 @@
 id: T-029
 title: "FE: Library view (Queue, Done)"
 milestone: M6
-status: todo
+status: in-progress
 blocked_by: []
 ---
 
@@ -28,3 +28,44 @@ Views: [views-and-states.md](../views-and-states.md).
 - From T-028 (settled 2026-12-22): add Library to the top nav (Suggestions · Feeds · Library) with the page, so
   the nav never links to a missing page. Undo shows a snackbar only when an action takes the row out of the
   current view (in Library: done and unsave in Queue, undo done in Done).
+
+## Plan
+Frontend only: T-027's API already has the filters (`triage`, `done`) and sorts (`triaged`, `done`). All
+user-visible except step 1.
+
+1. **Types and reverse moves.** `api/documents.ts`: narrow `ListSort` to `'priority'` (Carried over; the Feeds
+   toggle's only non-default sort). `reverseAction` also covers `unsave`→`save` and `undone`→`done`, so Library's
+   undo can reverse them. Tests: the reverse of each undoable action is the move that brings the row back.
+2. **Choosing a row's buttons.** `ArticleActions` takes `actions` (which of Save, Dismiss, Done to show; default
+   all three) in place of `showDismiss`; the article page passes the same set it shows today. `ArticleList` and
+   `ArticlesView` pass it through. Tests: a row shows only the buttons asked for; the article page still shows
+   Dismiss only on a dismissed article.
+3. **Library route and nav.** `routes/library.tsx` at `/library`, top-level under root, `Container maxWidth="md"`
+   like Suggestions. Search params: `tab` (`done`, or absent for Queue) and `page`; switching tabs drops `page`.
+   MUI `Tabs` with each tab a router link, so the URL and the back button carry the tab. Nav: Suggestions · Feeds
+   · Library (Carried over). Tests: `/library` shows the Queue tab selected; `/library?tab=done` shows Done; clicking
+   a tab changes the URL and resets the page; the nav marks Library current on both tabs.
+4. **Queue and Done lists.** Queue queries `triage=saved&done=false&sort=triaged` with Save and Done buttons; Done
+   queries `done=true&sort=done` with the Done button only (open point 1). Both `undoable`, with snackbar text for
+   the new moves ("Removed “t” from the queue", "Marked “t” not done"). Empty texts: Queue "Nothing saved. Save
+   articles from Suggestions or Feeds to read them later."; Done "Nothing done yet. Articles you mark done show up
+   here." Tests: each tab sends its query; all four states per tab (shared `ArticlesView`, so loading/error once,
+   empty text per tab); Done in Queue removes the row and Undo sends `undone`; unsave in Queue, Undo sends `save`;
+   undo done in Done, Undo sends `done`.
+5. **Docs and check.** `docs/architecture.md` frontend routes (`/library`); `views-and-states.md` Library row
+   actions match what shipped; `make check` green.
+
+Resolves nothing open in `Q-`/`D-`. Rating (Library's other row action in views-and-states.md) stays M8.
+
+### Open points
+1. **Row actions** (from the ticket). T-028's toggle buttons and undo snackbar fit as they are. Which buttons per
+   tab? Options: (a) exactly the ticket's: Queue shows Save (pressed; click = unsave) and Done, Done shows Done
+   only (pressed; click = undo done); (b) also Dismiss in Queue and Save in Done (every move the article allows).
+   **Recommend:** (a). Dismissing a saved article is the same as unsaving for the queue, and saving from Done
+   doesn't change the Done list; Feeds and the article page still offer every move.
+2. **Row dates.** Rows show the feed and published date, like everywhere else, while the tabs sort by saved / done
+   time, so the order can look unsorted. Options: keep the published date; show "Saved <date>" / "Done <date>"
+   instead.
+   **Recommend:** keep the published date (no new row variant); revisit if the order confuses.
+
+No architecture exceptions needed.

@@ -59,7 +59,7 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | [T-026](tickets/T-026-qa-stack-per-worktree.md) | Parallel worktrees: own ports, data and env per worktree | — | done | — |
 | [T-027](tickets/T-027-article-state-api.md) | Article state: triage, done, opened (backend) | M6 | done | — |
 | [T-028](tickets/T-028-fe-suggestions-view.md) | FE: Suggestions view and article actions | M6 | done | — |
-| [T-029](tickets/T-029-fe-library-view.md) | FE: Library view (Queue, Done) | M6 | todo | — |
+| [T-029](tickets/T-029-fe-library-view.md) | FE: Library view (Queue, Done) | M6 | in-progress | — |
 
 M5 and M4 tickets written 2026-12-19 (T-021..T-024); M6 tickets 2026-12-21 (T-027..T-029); M7+ still to write.
 
