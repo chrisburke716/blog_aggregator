@@ -134,16 +134,16 @@ No architecture exceptions needed.
 Backend only: try it through the API from this worktree (`make dev`, then the `/docs` URL it prints).
 
 ### Walkthrough
-1. [ ] Open `/docs` and expand `POST /api/documents/{document_id}/{action}`. Expected: the action dropdown lists
+1. [x] Open `/docs` and expand `POST /api/documents/{document_id}/{action}`. Expected: the action dropdown lists
    save, dismiss, unsave, undismiss, done, undone and opened, and the 404, 409 and 422 responses are documented.
-2. [ ] `GET /api/documents?limit=1` and note an article id. Expected: the item has `"triage": "new"`,
+2. [x] `GET /api/documents?limit=1` and note an article id. Expected: the item has `"triage": "new"`,
    `"triaged_at": null` and `"done_at": null`.
-3. [ ] `POST /api/documents/<id>/save`. Expected: 200, `triage` is `saved` and `triaged_at` is set.
+3. [x] `POST /api/documents/<id>/save`. Expected: 200, `triage` is `saved` and `triaged_at` is set.
    `GET /api/documents?triage=saved&done=false&sort=triaged` (the Queue) lists it first.
-4. [ ] `POST /api/documents/<id>/save` again. Expected: 409 `{"detail": "Can't save a saved article"}`.
-5. [ ] `POST /api/documents/<id>/done`, then `GET /api/documents?done=true&sort=done`. Expected: it's listed
+4. [x] `POST /api/documents/<id>/save` again. Expected: 409 `{"detail": "Can't save a saved article"}`.
+5. [x] `POST /api/documents/<id>/done`, then `GET /api/documents?done=true&sort=done`. Expected: it's listed
    (still `saved`), and it's gone from the Queue query in step 3.
-6. [ ] Undo: `POST .../undone`, then `POST .../unsave`. Expected: back to `new` with `triaged_at` and `done_at`
+6. [x] Undo: `POST .../undone`, then `POST .../unsave`. Expected: back to `new` with `triaged_at` and `done_at`
    null.
 
 ### /qa checks
