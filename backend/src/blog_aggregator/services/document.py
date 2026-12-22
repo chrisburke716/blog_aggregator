@@ -81,14 +81,19 @@ class DocumentService:
         limit: int,
         offset: int,
         sort: DocumentSort = DocumentSort.NEWEST,
+        *,
+        triage: Triage | None = None,
+        done: bool | None = None,
+        scored: bool | None = None,
     ) -> DocumentList:
-        items = self._repo.list_page(feed_id, limit, offset, exclude_feed_status=HIDDEN, sort=sort)
+        filters = {"exclude_feed_status": HIDDEN, "triage": triage, "done": done, "scored": scored}
+        items = self._repo.list_page(feed_id, limit, offset, sort=sort, **filters)
         latest = self._ratings.latest_by_document(
             [t.dimension for t in self._topics], [d.id for d in items]
         )
         return DocumentList(
             items=items,
-            total=self._repo.count(feed_id, exclude_feed_status=HIDDEN),
+            total=self._repo.count(feed_id, **filters),
             # max keeps the first of equal scores: ties go to the earlier topic in the file
             top_topics={
                 doc_id: max(scores, key=lambda s: s.score)

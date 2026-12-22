@@ -6,8 +6,15 @@ from sqlalchemy import Engine, delete, inspect
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from blog_aggregator.models import ContentStatus, Document, DocumentSource, Feed, FeedStatus
-from blog_aggregator.repos.document import DocumentRepo
+from blog_aggregator.models import (
+    ContentStatus,
+    Document,
+    DocumentSource,
+    Feed,
+    FeedStatus,
+    Triage,
+)
+from blog_aggregator.repos.document import DocumentRepo, DocumentSort
 
 BODY_COLUMNS = ("content_raw_html", "content_html", "content_text")
 
@@ -215,3 +222,42 @@ def test_list_leaves_body_columns_unloaded(
             feed_id=None, limit=10, offset=0, exclude_feed_status=FeedStatus.REMOVED
         )
         assert set(BODY_COLUMNS) <= inspect(got).unloaded
+
+
+def test_state_filters_apply_to_the_page_and_the_count(
+    session: Session, make_document: Callable[..., Document]
+) -> None:
+    when = datetime(2026, 12, 1, tzinfo=UTC)
+    suggestion = make_document(priority=0.5)
+    make_document()  # unscored
+    make_document(priority=0.5, triage=Triage.SAVED, triaged_at=when)
+    make_document(priority=0.5, triage=Triage.DISMISSED, triaged_at=when)
+    make_document(priority=0.5, done_at=when)
+    repo = DocumentRepo(session)
+    filters = {"triage": Triage.NEW, "done": False, "scored": True}
+
+    page = repo.list_page(
+        feed_id=None, limit=10, offset=0, exclude_feed_status=FeedStatus.REMOVED, **filters
+    )
+
+    assert [d.id for d in page] == [suggestion.id]
+    assert repo.count(feed_id=None, exclude_feed_status=FeedStatus.REMOVED, **filters) == 1
+    assert repo.count(feed_id=None, exclude_feed_status=FeedStatus.REMOVED) == 5
+    assert repo.count(feed_id=None, exclude_feed_status=FeedStatus.REMOVED, done=True) == 1
+    assert repo.count(feed_id=None, exclude_feed_status=FeedStatus.REMOVED, scored=False) == 1
+
+
+@pytest.mark.parametrize("sort", [DocumentSort.TRIAGED, DocumentSort.DONE])
+def test_state_sorts_put_the_latest_move_first_and_unset_last(
+    session: Session, make_document: Callable[..., Document], sort: DocumentSort
+) -> None:
+    column = "triaged_at" if sort is DocumentSort.TRIAGED else "done_at"
+    unset = make_document(published_at=datetime(2026, 12, 1, tzinfo=UTC))
+    early = make_document(**{column: datetime(2026, 1, 1, tzinfo=UTC)})
+    late = make_document(**{column: datetime(2026, 6, 1, tzinfo=UTC)})
+
+    got = DocumentRepo(session).list_page(
+        feed_id=None, limit=10, offset=0, exclude_feed_status=FeedStatus.REMOVED, sort=sort
+    )
+
+    assert [d.id for d in got] == [late.id, early.id, unset.id]

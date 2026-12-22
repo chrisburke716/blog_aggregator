@@ -257,3 +257,37 @@ def test_reading_a_document_does_not_mark_it_opened(
     assert client.post(f"/api/documents/{doc.id}/opened").status_code == 200
     session.refresh(doc)
     assert doc.opened_at is not None
+
+
+def test_view_filters_select_suggestions_queue_and_done(
+    client: TestClient, session: Session, make_document: Callable[..., Document]
+) -> None:
+    def at(month: int) -> datetime:
+        return datetime(2026, month, 1, tzinfo=UTC)
+
+    suggestion = make_document(priority=0.5)
+    make_document()  # unscored: not a suggestion
+    queued_old = make_document(triage=Triage.SAVED, triaged_at=at(1))
+    queued_new = make_document(triage=Triage.SAVED, triaged_at=at(2))
+    done_saved = make_document(priority=0.5, triage=Triage.SAVED, triaged_at=at(3), done_at=at(4))
+    done_dismissed = make_document(triage=Triage.DISMISSED, triaged_at=at(3), done_at=at(5))
+    session.commit()
+
+    def get(**params: str) -> dict[str, object]:
+        response = client.get("/api/documents", params=params)
+        assert response.status_code == 200
+        body = response.json()
+        return {"ids": [i["id"] for i in body["items"]], "total": body["total"]}
+
+    suggestions = get(triage="new", done="false", scored="true", sort="priority")
+    queue = get(triage="saved", done="false", sort="triaged")
+    done = get(done="true", sort="done")
+
+    assert suggestions == {"ids": [suggestion.id], "total": 1}
+    assert queue == {"ids": [queued_new.id, queued_old.id], "total": 2}
+    assert done == {"ids": [done_dismissed.id, done_saved.id], "total": 2}
+    assert get()["total"] == 6
+
+
+def test_an_unknown_triage_filter_is_rejected(client: TestClient) -> None:
+    assert client.get("/api/documents", params={"triage": "archived"}).status_code == 422

@@ -97,3 +97,7 @@ No architecture exceptions needed.
   test passed before the route existed, by accident; it's kept for the 404 contract. Deviation: one route with
   an enum path parameter `{action}` instead of seven routes. `/docs` still lists the actions, and an unknown
   action is a 422.
+- **Step 4** List filters and sorts. Red: the API view test (all 6 returned for Suggestions), the unknown-triage
+  422 test, and the repo filter test (`list_page` had no `triage`). The state-sort repo test passed before the
+  sorts were wired, by accident: the fixture's dates matched newest order. It passes for the right reason now.
+  Filters go through `_filtered`, shared by `list_page` and `count`.

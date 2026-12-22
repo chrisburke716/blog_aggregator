@@ -10,6 +10,7 @@ from blog_aggregator.api.schemas.document import (
     TopicScore,
 )
 from blog_aggregator.api.schemas.feed import ErrorDetail
+from blog_aggregator.models import Triage
 from blog_aggregator.services.document import (
     DocumentAction,
     DocumentNotFoundError,
@@ -27,8 +28,14 @@ def list_documents(
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
     sort: DocumentSort = DocumentSort.NEWEST,
+    triage: Triage | None = None,
+    done: bool | None = None,
+    scored: bool | None = None,
 ) -> DocumentPage:
-    documents = service.list_documents(feed_id, limit, offset, sort)
+    """Filters combine with AND. `done` and `scored` mean done_at / priority is set."""
+    documents = service.list_documents(
+        feed_id, limit, offset, sort, triage=triage, done=done, scored=scored
+    )
     page = DocumentPage.model_validate(documents)
     for item in page.items:
         if (top := documents.top_topics.get(item.id)) is not None:
