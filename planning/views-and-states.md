@@ -62,7 +62,7 @@ Done doesn't change the triage state. Marking an untriaged article done still re
 because the Suggestions query excludes done articles. No hidden transitions. Untriaged articles never expire
 from Suggestions; old ones sink by score (revisit if it gets noisy).
 
-**Storage:** a `triage` enum (`new` | `saved` | `dismissed`) plus `triaged_at`, `done_at`, `opened_at`. The enum
+**Storage:** columns on `document` (T-027): a `triage` enum (`new` | `saved` | `dismissed`) plus `triaged_at`, `done_at`, `opened_at`. The enum
 makes invalid combos impossible; the service enforces the allowed moves.
 
 ### Feeds

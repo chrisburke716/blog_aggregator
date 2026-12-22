@@ -21,7 +21,7 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | M3 | Add feeds manually | done | Feeds API (T-012): add by feed or homepage URL, list, soft remove. Feeds view UI (T-013): sidebar, per-feed pages, add and remove. Second feed (T-017): hamel full posts and stub extraction, Blogger backfill endpoint. OPML import (T-018): sidebar button, per-feed results. Polling (T-019): background poller every 5 min, parallel refresh and import, automatic Blogger backfill. Placeholder dates (T-025): feed dates before 1900 (Hugo's year-1) parse as undated, stored ones cleared by migration. Article rendering (T-020): KaTeX math and Blogger spacing tidied on the article page |
 | M4 | Summaries ("why I'd care") | todo | Comes after M5's first signal: summaries help decide whether to read, not prioritize. T-024. Automatic runs only for articles published on or after 2022-11-01; older and undated ones on demand (Q-13) |
 | M5 | Scoring / rating | in-progress | First LLM work (goes before M4). Topic relevance from a cheap model, priority = max over topics (T-021), shown and sortable (T-022, done: top-topic chip in the list, all topic scores on the article, Newest \| Top in the URL), criteria scores demote (T-023). Scores versioned by `prompt_hash`; backfill opt-in per dimension. Same 2022-11-01 cutoff for automatic scoring (Q-13) |
-| M6 | Suggestions (from feeds) | todo | Blocked on Q-02. Views and article states settled in [views-and-states.md](views-and-states.md) (`document_state`, Suggestions/Feeds/Library) |
+| M6 | Suggestions (from feeds) | todo | Views and article states from [views-and-states.md](views-and-states.md). Article state on `document` (T-027), Suggestions view + row actions and landing on Suggestions (T-028), Library view (T-029). Save only: every M6 suggestion comes from a followed feed, so "follow feed" waits for M7 (Q-02) |
 | M7 | Suggestions from in-article links | todo | Needs link classification (is it an article?). From T-012: decide where `candidate` feeds and their articles show (feed list and article list hide only what T-012/T-010 say today). From T-008: feedless documents need the partial unique index and `feed_id=None` repo lookups in architecture.md "Sketched, not built". From Q-11: suggested feeds and declining them (not a blocklist, revisitable; status and threshold) |
 | M8 | Accepting feedback (my ratings) | todo | Blocked on Q-06. Includes a one-click "great" rating (replaces favorites, Q-03). Feedback later feeds a personalized relevance score (a profile built over time), on top of the topic scores |
 | M9 | Using feedback: prompt tuning + evals | todo | Wait for real feedback data, not synthetic. Includes comparing the relevance model (OpenAI Decisions, T-021) against Jev and Haiku on that data |
@@ -57,8 +57,11 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | [T-024](tickets/T-024-summaries.md) | Summaries: decide whether to read | M4 | todo | T-021 |
 | [T-025](tickets/T-025-placeholder-dates.md) | Treat year-1 placeholder dates as undated | M3 | done | — |
 | [T-026](tickets/T-026-qa-stack-per-worktree.md) | Parallel worktrees: own ports, data and env per worktree | — | done | — |
+| [T-027](tickets/T-027-article-state-api.md) | Article state: triage, done, opened (backend) | M6 | todo | — |
+| [T-028](tickets/T-028-fe-suggestions-view.md) | FE: Suggestions view and article actions | M6 | todo | T-027 |
+| [T-029](tickets/T-029-fe-library-view.md) | FE: Library view (Queue, Done) | M6 | todo | T-027 |
 
-M5 and M4 tickets written 2026-12-19 (T-021..T-024); M6+ tickets still to write.
+M5 and M4 tickets written 2026-12-19 (T-021..T-024); M6 tickets 2026-12-21 (T-027..T-029); M7+ still to write.
 
 ---
 
@@ -67,7 +70,7 @@ M5 and M4 tickets written 2026-12-19 (T-021..T-024); M6+ tickets still to write.
 | ID | Question | Blocks | Current lean |
 |----|----------|--------|--------------|
 | Q-01 | ~~Core framing: library vs feed aggregator vs hybrid. What are the top-level views?~~ **Resolved:** hybrid, three named views over one article list | M6, FE beyond POC | Suggestions (untriaged from all sources, followed feeds included, by score) · Feeds (all or per feed, newest first) · Library (saved queue, done). See [views-and-states.md](views-and-states.md) |
-| Q-02 | Accepting a suggestion: add article to library, or add its feed? | M6 | Separate actions: "save article" and "follow feed". |
+| Q-02 | Accepting a suggestion: add article to library, or add its feed? | M7 | Separate actions: "save article" and "follow feed". M6 needs only save: its suggestions all come from followed feeds, so "follow feed" lands with candidate feeds in M7 |
 | Q-03 | ~~Save vs favorite: one concept or two?~~ **Resolved:** no favorite flag. Saved is a queue (saved and not done); "this was great" is a user rating (M8) | Library feature | Rating details at M8. See [views-and-states.md](views-and-states.md) |
 | Q-04 | Relevance — relevant to *what*? Per-topic scores, one topic collection, or a personal profile (evolving)? | M5 | Per-topic scores for a handful of fixed topics (agent building, LLM evals, agentic SDLC); priority = max over topics. Personalized profile later, from M8 feedback. See T-021 |
 | Q-05 | ~~Which score dimensions, on what scale?~~ **Resolved for relevance (T-021):** one 0-1 probability per topic (Decisions API predicate), `scale=prob`; priority = max | M5 | Criteria scores (self-promotion, sensationalism) still to settle in T-023, same `rating` table. Evals on the ratings stay binary. |
@@ -102,6 +105,8 @@ M5 and M4 tickets written 2026-12-19 (T-021..T-024); M6+ tickets still to write.
 
 | Date | ID | Decision | Notes |
 |------|----|----------|-------|
+| 2026-12-21 | T-027 | Article state (`triage`, `triaged_at`, `done_at`, `opened_at`) is stored as columns on `document`, not a `document_state` table: one state per article, single user, and the column default covers every insert path (no missing state rows) | architecture.md data model; replaces the `document_state` sketch |
+| 2026-12-21 | T-027 | "Opened" is recorded by an explicit `POST /api/documents/{id}/opened` from the article page; `GET /api/documents/{id}` stays read-only (no false opens from preloading or scripts, no write lock on reads) | [T-027](tickets/T-027-article-state-api.md) |
 | 2026-12-19 | T-020 | Article page renders LaTeX math with KaTeX in the frontend (after DOMPurify, `trust: false`), all feeds: `$$..$$`, `\[..\]`, `\(..\)`, and `$..$` only when the closing `$` isn't followed by a digit and the span isn't plain words with no TeX command (keeps money as text; pandoc's no-space rule rejected, it would drop lilian's `$ x $` math); TeX that fails to parse stays as text. Empty `<p><br></p>` spacers are removed and `<br>` runs cut to two, also at display | Display-only, no re-ingest. KaTeX's stylesheet is the one allowed library CSS file (frontend skill) |
 | 2026-12-19 | T-025 | Undated documents (`published_at` NULL, including Hugo's year-1 placeholder) keep T-010's `created_at` fallback in list ordering; they don't sort last | One undated page today (Lil'Log's FAQ); it sinks as new posts arrive. Revisit if undated pages become common |
 | 2026-12-19 | T-025 | Feed dates before 1900 are parsed as undated (NULL), not only year 1: feedparser shifts Hugo's `0001-01-01` placeholder to year 100 at `+0100` (1400 at `+1400`) | architecture.md data model (`published_at`); found in review |
