@@ -146,17 +146,18 @@ Run from this worktree: `make dev` and `make dev-fe`, at the URLs they print.
    Undo brings it back (at the top of the queue: Undo saves it again, so it counts as just saved).
 
 ### /qa checks
-1. [ ] Queries: the Queue tab's `GET /api/documents` asks for `triage=saved&done=false&sort=triaged`, the Done
+/qa run 2026-12-22 at cdb74a5: 8 pass. Data: fixtures; 3 saved (one also done), 1 done unsaved, 1 dismissed + done, 24 saved fillers.
+1. [x] Queries: the Queue tab's `GET /api/documents` asks for `triage=saved&done=false&sort=triaged`, the Done
    tab's for `done=true&sort=done` with no `triage`. Expected: Queue has no done or unsaved articles; Done has done
-   articles whether saved or not, latest done first.
-2. [ ] Empty tabs (fresh DB). Expected: Queue says "Nothing saved. Save articles from Suggestions or Feeds to read
-   them later."; Done says "Nothing done yet. Articles you mark done show up here."
-3. [ ] Undo in Done: click the pressed Done on a Done row. Expected: "Marked “<title>” not done" with Undo; the row
-   leaves; Undo brings it back and leaves no snackbar.
-4. [ ] Paging: with more than 25 queued articles, go to page 2, then click the Done tab and back to Queue. Expected:
-   `?page=2` while paging; each tab click lands on page 1 (`/library?tab=done`, then `/library`).
-5. [ ] Bad URL params: `/library?tab=nope` and `/library?page=abc`. Expected: Queue, page 1.
-6. [ ] API down: stop the API and load `/library`. Expected: the "Couldn't load articles" alert with Retry.
-7. [ ] Keyboard: Tab to the tabs and press Enter on Done. Expected: a visible focus ring; Done opens.
-8. [ ] Layout and console: Library on both tabs at desktop width: tabs under the heading, the selected tab
-   underlined, row buttons in one row, no console errors or warnings.
+   articles whether saved or not, latest done first. (QA: requests `?triage=saved&done=false&sort=triaged&limit=25&offset=0` and `?done=true&sort=done&limit=25&offset=0`; Queue: latest-saved first, the saved+done article absent; Done: the unsaved one (done 12:00), the dismissed one (10:00), the saved one (09:00), in that order; /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-5/screens/1-queue.png, /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-5/screens/1-done.png)
+2. [x] Empty tabs (fresh DB). Expected: Queue says "Nothing saved. Save articles from Suggestions or Feeds to read
+   them later."; Done says "Nothing done yet. Articles you mark done show up here." (QA: both texts shown on a fresh DB; /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-5/screens/2-queue-empty.png, /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-5/screens/2-done-empty.png)
+3. [x] Undo in Done: click the pressed Done on a Done row. Expected: "Marked “<title>” not done" with Undo; the row
+   leaves; Undo brings it back and leaves no snackbar. (QA: "Marked “Inspect AI, An OSS Python Library” not done", row detached; after Undo the row is back and the alert detached)
+4. [x] Paging: with more than 25 queued articles, go to page 2, then click the Done tab and back to Queue. Expected:
+   `?page=2` while paging; each tab click lands on page 1 (`/library?tab=done`, then `/library`). (QA: `/library?page=2` → `/library?tab=done` → `/library`)
+5. [x] Bad URL params: `/library?tab=nope` and `/library?page=abc`. Expected: Queue, page 1. (QA: both show Queue selected and page 1 current, URL normalised to `/library`)
+6. [x] API down: stop the API and load `/library`. Expected: the "Couldn't load articles" alert with Retry. (QA: alert and Retry shown; /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-5/screens/6-api-down.png)
+7. [x] Keyboard: Tab to the tabs and press Enter on Done. Expected: a visible focus ring; Done opens. (QA: Tab goes Suggestions > Feeds > Library > the Queue tab; MUI tabs use arrow keys between tabs, so ArrowRight focuses Done with a grey focus ripple and Enter opens `?tab=done`; /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-5/screens/7-focus.png)
+8. [x] Layout and console: Library on both tabs at desktop width: tabs under the heading, the selected tab
+   underlined, row buttons in one row, no console errors or warnings. (QA: as expected on both tabs; console clean apart from the two 502s check 6 causes on purpose; /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-5/screens/8-queue.png, /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-5/screens/8-done.png)
