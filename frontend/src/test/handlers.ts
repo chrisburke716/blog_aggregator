@@ -13,6 +13,9 @@ const first: Schemas['DocumentListItem'] = {
   word_count: 1200,
   content_status: 'full',
   priority: 0.855,
+  triage: 'new',
+  triaged_at: null,
+  done_at: null,
   top_topic: {
     topic: 'evals',
     name: 'LLM evals',
@@ -36,6 +39,9 @@ export const summaries: Schemas['DocumentListItem'][] = [
     word_count: null,
     content_status: 'stub',
     priority: null,
+    triage: 'new',
+    triaged_at: null,
+    done_at: null,
   },
 ];
 

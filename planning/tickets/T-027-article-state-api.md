@@ -101,3 +101,6 @@ No architecture exceptions needed.
   422 test, and the repo filter test (`list_page` had no `triage`). The state-sort repo test passed before the
   sorts were wired, by accident: the fixture's dates matched newest order. It passes for the right reason now.
   Filters go through `_filtered`, shared by `list_page` and `count`.
+- **Step 5** `make gen-api`; the MSW fixtures in `frontend/src/test/handlers.ts` gained the three new required
+  fields. `docs/architecture.md`: Article state moved from "Sketched" to the data model, and filters, sorts and
+  the action endpoint were added to API conventions. `make check` green (269 backend, 121 frontend).

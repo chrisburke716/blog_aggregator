@@ -157,6 +157,14 @@ isn't the site URL. Otherwise `sha256(feed_id, title, published_at)`. Re-ingesti
 **document.priority** (float, indexed): max over the latest score of each topic currently in
 `prompts/relevance.toml`, recomputed whenever the article is scored. NULL = unscored; sorts last.
 
+**Article state** (M6, T-027): columns on `document`, not a separate table (one state per article, single
+user): `triage` (`new` | `saved` | `dismissed`, default `new`), `triaged_at` (last move to saved/dismissed; null
+iff `new`), `done_at` (finished reading) and `opened_at` (signal only, never shown; set by an explicit POST, not
+by reading the detail). Only `DocumentService.act` writes them; ingestion leaves them alone. Triage moves are a
+table in the service (save: new; dismiss: new, saved; unsave: saved; undismiss: dismissed; anything else is
+`InvalidMoveError`). Done and opened are independent of triage and idempotent. No index yet (~1.3k rows). No
+favorite flag: that's a user rating. States and views: [planning/views-and-states.md](../planning/views-and-states.md).
+
 - **LLM cutoff** (M4, M5, Q-13): automatic summaries and scoring only for documents with `published_at` on or
   after 2022-11-01. Older and undated documents (`published_at` NULL) are processed on demand only. Ingestion
   has no cutoff.
@@ -174,11 +182,6 @@ own.
 
 - **document_analysis** (M4): `document_id, kind (summary | why_care | topics), payload JSON, model,
   prompt_hash, created_at`.
-- **Article state** (library, M6, T-027): columns on `document`, not a separate table (one state per article,
-  single user): a `triage` enum (`new` | `saved` | `dismissed`, default `new`) plus `triaged_at`, `done_at`
-  (finished reading) and `opened_at` (signal only, set by an explicit POST). Triage moves are enforced in the
-  service; done and opened are independent of triage. No favorite flag: that's a user rating. States and allowed
-  moves: [planning/views-and-states.md](../planning/views-and-states.md).
 - **Dedupe for feedless documents** (M7): SQLite treats NULLs in a unique constraint as distinct, so
   `(feed_id, dedupe_key)` doesn't dedupe documents with no feed. When M7 creates them, add a partial unique
   index in a migration: `Index("uq_document_dedupe_key_no_feed", "dedupe_key", unique=True,
@@ -280,12 +283,18 @@ which *database row* came from which prompt, though. So:
 - All routes under `/api`. Plural resources: `/api/feeds`, `/api/documents`.
 - List endpoints are paginated (`limit`/`offset` to start) and return list-shaped schemas without article bodies.
   A page is `{items, total}` (`GET /api/documents`: newest first by `published_at`, falling back to `created_at`,
-  then `id`; `sort=priority` puts the highest `priority` first, unscored last, ties newest first). Each list item
+  then `id`; `sort=priority` puts the highest `priority` first, unscored last, ties newest first; `sort=triaged` /
+  `sort=done` put the latest `triaged_at` / `done_at` first). Filters `triage=`, `done=<bool>`, `scored=<bool>`
+  (and `feed_id`) combine with AND and apply to `total` too: Suggestions is `triage=new&done=false&scored=true`,
+  Queue `triage=saved&done=false`, Done `done=true`. Each list item
   carries `top_topic` (name and score of its highest current topic, ties to the earlier topic in the file; null
   when unscored), loaded for the whole page in one rating query; the detail has the full `scores` instead. Documents of `removed` feeds are hidden from the list and the `feed_id` filter but still open by id.
   Exception: `GET /api/feeds` is a plain unpaginated list (one user follows tens of feeds), the feeds I follow:
   not `removed`, not `candidate`. `POST /api/feeds` is 201 for a new feed, 200 for an existing one, 422 when
   no feed is found, 502 when the fetch fails; `DELETE /api/feeds/{id}` is a soft delete (204, idempotent).
+  `POST /api/documents/{id}/{action}` (`save`, `dismiss`, `unsave`, `undismiss`, `done`, `undone`, `opened`)
+  returns the updated summary (with `triage`, `triaged_at`, `done_at`); 404 unknown id, 409 a disallowed triage
+  move, 422 an unknown action.
   `POST /api/feeds/import` takes `{"opml": "<file text>"}` (JSON, not multipart; 1,000,000 chars max) and
   returns 200 with one `added`/`already_following`/`failed` row per feed, or 422 when the text isn't OPML.
 - Document detail exposes only the sanitized `content_html`; raw HTML and plain text stay internal.

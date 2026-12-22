@@ -148,7 +148,10 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** List Documents */
+    /**
+     * List Documents
+     * @description Filters combine with AND. `done` and `scored` mean done_at / priority is set.
+     */
     get: operations['list_documents_api_documents_get'];
     put?: never;
     post?: never;
@@ -175,6 +178,29 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/documents/{document_id}/{action}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Act On Document
+     * @description Triage moves: save (new), dismiss (new, saved), unsave (saved), undismiss (dismissed).
+     *
+     *     done, undone and opened work in any triage state. Repeats are no-ops: opened
+     *     keeps the first time.
+     */
+    post: operations['act_on_document_api_documents__document_id___action__post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -193,6 +219,11 @@ export interface components {
      * @enum {string}
      */
     ContentStatus: 'full' | 'stub' | 'extracted' | 'failed';
+    /**
+     * DocumentAction
+     * @enum {string}
+     */
+    DocumentAction: 'save' | 'dismiss' | 'unsave' | 'undismiss' | 'done' | 'undone' | 'opened';
     /** DocumentDetail */
     DocumentDetail: {
       /** Id */
@@ -216,6 +247,11 @@ export interface components {
       content_status: components['schemas']['ContentStatus'];
       /** Priority */
       priority: number | null;
+      triage: components['schemas']['Triage'];
+      /** Triaged At */
+      triaged_at: string | null;
+      /** Done At */
+      done_at: string | null;
       /** Content Html */
       content_html: string | null;
       /**
@@ -247,6 +283,11 @@ export interface components {
       content_status: components['schemas']['ContentStatus'];
       /** Priority */
       priority: number | null;
+      triage: components['schemas']['Triage'];
+      /** Triaged At */
+      triaged_at: string | null;
+      /** Done At */
+      done_at: string | null;
       top_topic?: components['schemas']['TopicScore'] | null;
     };
     /** DocumentPage */
@@ -260,7 +301,36 @@ export interface components {
      * DocumentSort
      * @enum {string}
      */
-    DocumentSort: 'newest' | 'priority';
+    DocumentSort: 'newest' | 'priority' | 'triaged' | 'done';
+    /** DocumentSummary */
+    DocumentSummary: {
+      /** Id */
+      id: number;
+      /** Feed Id */
+      feed_id: number | null;
+      /** Feed Title */
+      feed_title?: string | null;
+      /** Title */
+      title: string | null;
+      /** Url */
+      url: string;
+      /** Author */
+      author: string | null;
+      /** Published At */
+      published_at: string | null;
+      /** Excerpt */
+      excerpt: string | null;
+      /** Word Count */
+      word_count: number | null;
+      content_status: components['schemas']['ContentStatus'];
+      /** Priority */
+      priority: number | null;
+      triage: components['schemas']['Triage'];
+      /** Triaged At */
+      triaged_at: string | null;
+      /** Done At */
+      done_at: string | null;
+    };
     /** ErrorDetail */
     ErrorDetail: {
       /** Detail */
@@ -374,6 +444,11 @@ export interface components {
        */
       scored_at: string;
     };
+    /**
+     * Triage
+     * @enum {string}
+     */
+    Triage: 'new' | 'saved' | 'dismissed';
     /** ValidationError */
     ValidationError: {
       /** Location */
@@ -706,6 +781,9 @@ export interface operations {
         limit?: number;
         offset?: number;
         sort?: components['schemas']['DocumentSort'];
+        triage?: components['schemas']['Triage'] | null;
+        done?: boolean | null;
+        scored?: boolean | null;
       };
       header?: never;
       path?: never;
@@ -759,6 +837,56 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  act_on_document_api_documents__document_id___action__post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        document_id: number;
+        action: components['schemas']['DocumentAction'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DocumentSummary'];
+        };
+      };
+      /** @description No such document */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorDetail'];
+        };
+      };
+      /** @description The article's triage state doesn't allow it */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorDetail'];
+        };
       };
       /** @description Validation Error */
       422: {
