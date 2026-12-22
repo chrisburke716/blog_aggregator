@@ -96,3 +96,36 @@ No architecture exceptions needed.
   `/library` and the tab queries went into the list-endpoint paragraph, which already named Queue and Done.
   `views-and-states.md` Library row actions match what shipped. The frontend skill notes `createLink` for MUI
   components that navigate (`Tab`). `make check` green (167 frontend tests).
+
+## Review
+`/multi-review` on PR #28 (bugs, ponytail, spec, frontend).
+
+Fixed:
+- **Undo opened its own Undo** (bugs, ponytail; confirmed). With `unsave`/`undone` now in `actionText`, Undo's
+  reverse move showed a second snackbar ("Removed … from the queue" after undoing a Save on Suggestions) that
+  could bounce forever. `handleAction` takes `undo`, and the reverse move never offers Undo. Red first: the three
+  Library undo tests now also check that no alert is left after Undo, and they failed before the fix.
+- **Guard comments** (spec): `routes/library.tsx` says why Queue has no Dismiss and Done has no Save, and that
+  `undoable` is right only because every button shown takes its row out of the tab.
+
+Dropped:
+- **Undo puts the row at the top, not back in place** (frontend, bugs; real). Undo replays `save`/`done`,
+  which restamps `triaged_at`/`done_at`. A true restore would change T-027's action semantics in the backend, and
+  the effect is mild for one user (the row is still in the list, just on top). Recorded as a `shortcut:` comment
+  and raised at the QA gate for the user to decide.
+- **`Tabs` announced as a tablist although they are links** (frontend, nit): `role="tab"` needs a `tablist`
+  parent (ARIA required context), so MUI's `role="navigation"` override trades one a11y warning for another.
+  The tabs show the selected state correctly, so they stay as they are.
+- **An error is lost if you switch tabs mid-action** (bugs, low): `key={tab}` unmounts the view, so the error
+  is never shown. Actions take milliseconds against a local API; the Feeds/Suggestions page change has the same
+  window.
+- **"Removed from the queue" could show outside Queue** (bugs, nit): only reachable through the Undo loop, which
+  is fixed. Suggestions rows are never saved and Feeds isn't undoable.
+- **The article page repeats the default button list** (bugs, nit): spelling out both lists reads more clearly
+  than `undefined` for "all".
+
+### Lessons
+- Widening a lookup table that a guard reads (`action in actionText`) changes every caller of that guard.
+  Grep for the guard when a table grows.
+- The undo tests only checked that the row came back, not what the UI showed afterwards. An undo test should
+  also check that the snackbar is gone.

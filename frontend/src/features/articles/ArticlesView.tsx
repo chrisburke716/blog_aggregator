@@ -50,12 +50,13 @@ export function ArticlesView({ undoable = false, ...listProps }: Props) {
     setOpen(true);
   }
 
-  function handleAction(doc: Schemas['DocumentListItem'], action: DocumentAction) {
+  // `undo` marks the reverse move, which must not offer its own Undo.
+  function handleAction(doc: Schemas['DocumentListItem'], action: DocumentAction, undo = false) {
     act.mutate(
       { id: doc.id, action },
       {
         onSuccess: () => {
-          if (undoable && action in actionText) {
+          if (undoable && !undo && action in actionText) {
             const undoableAction = action as UndoableAction;
             let undone = false;
             show({
@@ -66,7 +67,7 @@ export function ArticlesView({ undoable = false, ...listProps }: Props) {
                 if (undone) return;
                 undone = true;
                 setOpen(false);
-                handleAction(doc, reverseAction[undoableAction]);
+                handleAction(doc, reverseAction[undoableAction], true);
               },
             });
           }

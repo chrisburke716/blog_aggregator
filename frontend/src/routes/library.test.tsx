@@ -121,6 +121,7 @@ test('marking a queued article done drops it, and Undo brings it back', async ()
   await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
   expect(await screen.findByRole('group', { name: `Actions for ${SAVED}` })).toBeInTheDocument();
   expect(posted).toEqual(['1/done', '1/undone']);
+  await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
 });
 
 test('unsaving drops the article from the queue, and Undo saves it again', async () => {
@@ -133,6 +134,7 @@ test('unsaving drops the article from the queue, and Undo saves it again', async
   await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
   expect(await screen.findByRole('group', { name: `Actions for ${SAVED}` })).toBeInTheDocument();
   expect(posted).toEqual(['1/unsave', '1/save']);
+  await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
 });
 
 test('undoing done drops the article from Done, and Undo marks it done again', async () => {
@@ -145,4 +147,5 @@ test('undoing done drops the article from Done, and Undo marks it done again', a
   await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
   expect(await screen.findByRole('group', { name: 'Actions for Finished post' })).toBeInTheDocument();
   expect(posted).toEqual(['2/undone', '2/done']);
+  await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
 });

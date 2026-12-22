@@ -23,6 +23,10 @@ export const libraryRoute = createRoute({
 
 const TabLink = createLink(Tab);
 
+// Every button shown takes its row out of the tab, which is what makes `undoable` right. No Dismiss in Queue
+// (same as unsave here) and no Save in Done (doesn't change the list): settled in T-029.
+// shortcut: Undo replays save/done, which restamps triaged_at/done_at, so the row comes back at the top of
+// page 1 rather than where it was; restore the old timestamp in the backend if that bites.
 const tabs = {
   queue: {
     filters: { triage: 'saved', done: false, sort: 'triaged' },
