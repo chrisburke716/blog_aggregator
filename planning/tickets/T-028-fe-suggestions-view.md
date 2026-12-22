@@ -106,3 +106,7 @@ No architecture exceptions needed.
 - **Step 1** (action hook): red: 3 tests failed on the missing `useDocumentAction`/`reverseAction` exports. Green
   after adding them; errors use the 409's string `detail` as the message (`ensureOk` would quote it). Default MSW
   handler for `POST /api/documents/:id/:action`.
+- **Step 2** (routes and nav): red: the new shell tests and every `/feeds` test failed (no route there). Moved
+  `routes/index.tsx` to `routes/allFeeds.tsx` (`allFeedsRoute`, path `/feeds`); Suggestions is a top-level route
+  at `/` (heading only until step 3). The root test now goes through `renderRoute`. The article back link stays
+  `/` until step 6.

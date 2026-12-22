@@ -49,7 +49,7 @@ test('importing shows the counts and each failed feed with its error', async () 
       ] satisfies Schemas['ImportResult'][]);
     }),
   );
-  renderRoute('/');
+  renderRoute('/feeds');
   const dialog = await importFile();
 
   expect(await within(dialog).findByText('2 added, 1 already following, 1 failed')).toBeInTheDocument();
@@ -67,7 +67,7 @@ test('the sidebar lists the newly added feeds after an import', async () => {
       return HttpResponse.json([row('https://new.example/feed', 'added', newFeed)]);
     }),
   );
-  renderRoute('/');
+  renderRoute('/feeds');
   const dialog = await importFile();
   await within(dialog).findByText('1 added');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
@@ -81,7 +81,7 @@ test('a file that is not OPML shows the API message and keeps the dialog open', 
   server.use(
     http.post('/api/feeds/import', () => HttpResponse.json({ detail: 'Not an OPML file' }, { status: 422 })),
   );
-  renderRoute('/');
+  renderRoute('/feeds');
   const dialog = await importFile('<html></html>');
   expect(await within(dialog).findByText('Not an OPML file')).toBeInTheDocument();
   expect(within(dialog).getByRole('button', { name: 'Import' })).toBeEnabled();
@@ -96,20 +96,20 @@ test('a file over the size cap says so', async () => {
       ),
     ),
   );
-  renderRoute('/');
+  renderRoute('/feeds');
   const dialog = await importFile();
   expect(await within(dialog).findByText('The file is over 1 MB')).toBeInTheDocument();
 });
 
 test('Import is disabled until a file is chosen', async () => {
-  renderRoute('/');
+  renderRoute('/feeds');
   const dialog = await openDialog();
   expect(within(dialog).getByRole('button', { name: 'Import' })).toBeDisabled();
 });
 
 test('the dialog says it is importing and cannot be closed meanwhile', async () => {
   server.use(http.post('/api/feeds/import', () => new Promise(() => {})));
-  renderRoute('/');
+  renderRoute('/feeds');
   const dialog = await importFile();
   expect(await within(dialog).findByRole('button', { name: 'Importing…' })).toBeDisabled();
   expect(within(dialog).getByText(/can take a few minutes/)).toBeInTheDocument();
@@ -127,7 +127,7 @@ test('an import with nothing new says so', async () => {
       ]),
     ),
   );
-  renderRoute('/');
+  renderRoute('/feeds');
   const dialog = await importFile();
   expect(await within(dialog).findByText('Nothing new: 2 already following')).toBeInTheDocument();
 });
@@ -138,7 +138,7 @@ test('the results stay readable right after closing, and reopening starts fresh'
       HttpResponse.json([row('https://new.example/feed', 'added', newFeed)]),
     ),
   );
-  renderRoute('/');
+  renderRoute('/feeds');
   const dialog = await importFile();
   await within(dialog).findByText('1 added');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
@@ -160,7 +160,7 @@ test('a failed import still refreshes the sidebar, since feeds before the failur
       return new HttpResponse(null, { status: 500 });
     }),
   );
-  renderRoute('/');
+  renderRoute('/feeds');
   const dialog = await importFile();
   expect(await within(dialog).findByText("Couldn't import the file (500)")).toBeInTheDocument();
   await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
@@ -170,7 +170,7 @@ test('a failed import still refreshes the sidebar, since feeds before the failur
 });
 
 test('a file that cannot be read shows an error instead of nothing', async () => {
-  renderRoute('/');
+  renderRoute('/feeds');
   const dialog = await openDialog();
   const file = new File(['x'], 'subs.opml');
   file.text = () => Promise.reject(new Error('NotReadableError'));
@@ -190,7 +190,7 @@ test('the importing notice is announced', async () => {
         }),
     ),
   );
-  renderRoute('/');
+  renderRoute('/feeds');
   const dialog = await importFile();
   expect(await within(dialog).findByRole('status')).toHaveTextContent(/can take a few minutes/);
   release();

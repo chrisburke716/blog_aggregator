@@ -26,7 +26,7 @@ test.each(['/feeds/99', '/feeds/abc'])('%s, not a followed feed, says so', async
   expect(
     await screen.findByRole('heading', { level: 1, name: "You don't follow this feed" }),
   ).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Back to all feeds' })).toHaveAttribute('href', '/');
+  expect(screen.getByRole('link', { name: 'Back to all feeds' })).toHaveAttribute('href', '/feeds');
   expect(screen.queryByRole('list', { name: 'Articles' })).not.toBeInTheDocument();
 });
 

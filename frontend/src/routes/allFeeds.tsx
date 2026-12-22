@@ -6,16 +6,16 @@ import { RefreshButton } from '../features/articles/RefreshButton';
 import { SortToggle } from '../features/articles/SortToggle';
 import { feedsLayoutRoute, validateListSearch } from './feeds';
 
-export const indexRoute = createRoute({
+export const allFeedsRoute = createRoute({
   getParentRoute: () => feedsLayoutRoute,
-  path: '/',
+  path: '/feeds',
   validateSearch: validateListSearch,
   component: AllFeedsPage,
 });
 
 function AllFeedsPage() {
-  const { page = 1, sort } = indexRoute.useSearch();
-  const navigate = indexRoute.useNavigate();
+  const { page = 1, sort } = allFeedsRoute.useSearch();
+  const navigate = allFeedsRoute.useNavigate();
   const goToPage = (p: number) => navigate({ search: { page: p > 1 ? p : undefined, sort } });
 
   return (

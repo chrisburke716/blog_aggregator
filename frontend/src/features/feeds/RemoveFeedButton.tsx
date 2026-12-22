@@ -51,7 +51,7 @@ export function RemoveFeedButton({ feed }: Props) {
             color="error"
             variant="contained"
             disabled={remove.isPending}
-            onClick={() => remove.mutate(feed.id, { onSuccess: () => void navigate({ to: '/' }) })}
+            onClick={() => remove.mutate(feed.id, { onSuccess: () => void navigate({ to: '/feeds' }) })}
           >
             {remove.isPending ? 'Removing…' : 'Remove'}
           </Button>

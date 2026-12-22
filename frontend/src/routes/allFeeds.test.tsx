@@ -12,12 +12,12 @@ const page = (items: Schemas['DocumentListItem'][], total = items.length) =>
 
 test('shows skeleton rows while loading', async () => {
   server.use(http.get('/api/documents', () => new Promise(() => {})));
-  renderRoute('/');
+  renderRoute('/feeds');
   expect(await screen.findByRole('status', { name: 'Loading articles' })).toBeInTheDocument();
 });
 
 test('lists each article with its title linked to the article page, feed, date and excerpt', async () => {
-  renderRoute('/');
+  renderRoute('/feeds');
   const first = (await screen.findAllByRole('listitem'))[0]!;
   expect(within(first).getByRole('link', { name: 'Best of metadata in 2026' })).toHaveAttribute(
     'href',
@@ -29,27 +29,27 @@ test('lists each article with its title linked to the article page, feed, date a
 });
 
 test('a scored article shows its top topic and score, an unscored one shows none', async () => {
-  renderRoute('/');
+  renderRoute('/feeds');
   const [scored, unscored] = await screen.findAllByRole('listitem');
   expect(scored).toHaveTextContent('LLM evals 0.86');
   expect(unscored).not.toHaveTextContent(/\d\.\d\d/);
 });
 
 test('an untitled article is listed as Untitled', async () => {
-  renderRoute('/');
+  renderRoute('/feeds');
   expect(await screen.findByRole('link', { name: 'Untitled' })).toHaveAttribute('href', '/articles/2');
 });
 
 test('an empty database says to press Refresh', async () => {
   server.use(http.get('/api/documents', () => page([])));
-  renderRoute('/');
+  renderRoute('/feeds');
   expect(await screen.findByText(/No articles yet/)).toHaveTextContent('Refresh');
 });
 
 test('a page past the end offers the first page', async () => {
   server.use(http.get('/api/documents', () => page([], 30)));
-  renderRoute('/?page=9');
-  expect(await screen.findByRole('link', { name: 'Go to the first page' })).toHaveAttribute('href', '/');
+  renderRoute('/feeds?page=9');
+  expect(await screen.findByRole('link', { name: 'Go to the first page' })).toHaveAttribute('href', '/feeds');
 });
 
 test('page 2 asks the API for offset 25 and paging is shown only when needed', async () => {
@@ -60,20 +60,20 @@ test('page 2 asks the API for offset 25 and paging is shown only when needed', a
       return page(summaries, 30);
     }),
   );
-  renderRoute('/?page=2');
+  renderRoute('/feeds?page=2');
   expect(await screen.findByRole('navigation', { name: 'pagination navigation' })).toBeInTheDocument();
   expect(offsets).toEqual(['25']);
 });
 
 test('no paging when everything fits on one page', async () => {
-  renderRoute('/');
+  renderRoute('/feeds');
   await screen.findAllByRole('listitem');
   expect(screen.queryByRole('navigation', { name: 'pagination navigation' })).not.toBeInTheDocument();
 });
 
 test('clicking a page number moves to that page', async () => {
   server.use(http.get('/api/documents', () => page(summaries, 30)));
-  const { router } = renderRoute('/');
+  const { router } = renderRoute('/feeds');
   await userEvent.click(await screen.findByRole('button', { name: 'Go to page 2' }));
   await waitFor(() => expect(router.state.location.search).toEqual({ page: 2 }));
 });
@@ -86,14 +86,14 @@ test('an invalid page number shows the first page', async () => {
       return page(summaries);
     }),
   );
-  renderRoute('/?page=abc');
+  renderRoute('/feeds?page=abc');
   await screen.findAllByRole('listitem');
   expect(offsets).toEqual(['0']);
 });
 
 test('a load error shows an alert, and Retry before any success shows loading again', async () => {
   server.use(http.get('/api/documents', () => new HttpResponse(null, { status: 500 })));
-  renderRoute('/');
+  renderRoute('/feeds');
   expect(await screen.findByText(/Couldn't load articles \(500\)/)).toBeInTheDocument();
 
   server.use(
@@ -108,7 +108,7 @@ test('a load error shows an alert, and Retry before any success shows loading ag
 });
 
 test('a refetch failing after a success keeps the error and shows Retrying… while it retries', async () => {
-  renderRoute('/');
+  renderRoute('/feeds');
   await screen.findAllByRole('listitem');
 
   server.use(http.get('/api/documents', () => new HttpResponse(null, { status: 503 })));
@@ -153,7 +153,7 @@ test('Refresh is disabled while it runs, then reloads the list on page 1 and rep
       refreshed ? page([{ ...summaries[0]!, id: 9, title: 'Fresh post' }], 30) : page(summaries, 30),
     ),
   );
-  const { router } = renderRoute('/?page=2');
+  const { router } = renderRoute('/feeds?page=2');
   await screen.findAllByRole('listitem');
 
   await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
@@ -173,7 +173,7 @@ test('Refresh names each feed that failed', async () => {
       ]),
     ),
   );
-  renderRoute('/');
+  renderRoute('/feeds');
   await screen.findAllByRole('listitem');
   await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
   const alert = await screen.findByRole('alert');
@@ -183,7 +183,7 @@ test('Refresh names each feed that failed', async () => {
 
 test('Refresh with nothing new says so', async () => {
   server.use(http.post('/api/feeds/refresh', () => HttpResponse.json([result({})])));
-  renderRoute('/');
+  renderRoute('/feeds');
   await screen.findAllByRole('listitem');
   await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('No new articles');
@@ -191,7 +191,7 @@ test('Refresh with nothing new says so', async () => {
 
 test('a failed Refresh request shows an error and keeps the list', async () => {
   server.use(http.post('/api/feeds/refresh', () => new HttpResponse(null, { status: 500 })));
-  renderRoute('/');
+  renderRoute('/feeds');
   await screen.findAllByRole('listitem');
   await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Refresh failed (500)');
@@ -200,7 +200,7 @@ test('a failed Refresh request shows an error and keeps the list', async () => {
 });
 
 test('Refresh with no active feeds says there was nothing to refresh', async () => {
-  renderRoute('/');
+  renderRoute('/feeds');
   await screen.findAllByRole('listitem');
   await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('No active feeds to refresh');
@@ -208,7 +208,7 @@ test('Refresh with no active feeds says there was nothing to refresh', async () 
 
 test('the refresh message keeps its text while it closes', async () => {
   server.use(http.post('/api/feeds/refresh', () => HttpResponse.json([result({})])));
-  renderRoute('/');
+  renderRoute('/feeds');
   await screen.findAllByRole('listitem');
   await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
   const alert = await screen.findByRole('alert');
@@ -223,7 +223,7 @@ test('the list is marked busy while the next page loads', async () => {
       return page(summaries, 30);
     }),
   );
-  renderRoute('/');
+  renderRoute('/feeds');
   await screen.findAllByRole('listitem');
   await userEvent.click(screen.getByRole('button', { name: 'Go to page 2' }));
   expect(screen.getByRole('list', { name: 'Articles' })).toHaveAttribute('aria-busy', 'true');
@@ -245,7 +245,7 @@ const sortsRequested = () => {
 
 test('?sort=priority asks the API for priority order and shows Top pressed', async () => {
   const sorts = sortsRequested();
-  renderRoute('/?sort=priority');
+  renderRoute('/feeds?sort=priority');
   await screen.findAllByRole('listitem');
   expect(sorts).toEqual(['priority']);
   expect(screen.getByRole('button', { name: 'Top' })).toHaveAttribute('aria-pressed', 'true');
@@ -254,7 +254,7 @@ test('?sort=priority asks the API for priority order and shows Top pressed', asy
 
 test('an unknown sort is Newest', async () => {
   const sorts = sortsRequested();
-  renderRoute('/?sort=bogus');
+  renderRoute('/feeds?sort=bogus');
   await screen.findAllByRole('listitem');
   expect(sorts).toEqual([null]);
   expect(screen.getByRole('button', { name: 'Newest' })).toHaveAttribute('aria-pressed', 'true');
@@ -262,7 +262,7 @@ test('an unknown sort is Newest', async () => {
 
 test('Top sorts by priority from page 1, and Newest goes back to the bare URL', async () => {
   const sorts = sortsRequested();
-  const { router } = renderRoute('/?page=2');
+  const { router } = renderRoute('/feeds?page=2');
   await screen.findAllByRole('listitem');
 
   await userEvent.click(screen.getByRole('button', { name: 'Top' }));
@@ -275,7 +275,7 @@ test('Top sorts by priority from page 1, and Newest goes back to the bare URL', 
 
 test('paging keeps the sort', async () => {
   sortsRequested();
-  const { router } = renderRoute('/?sort=priority');
+  const { router } = renderRoute('/feeds?sort=priority');
   await userEvent.click(await screen.findByRole('button', { name: 'Go to page 2' }));
   await waitFor(() => expect(router.state.location.search).toEqual({ page: 2, sort: 'priority' }));
 });
@@ -283,7 +283,7 @@ test('paging keeps the sort', async () => {
 test('Refresh goes to page 1 and keeps the sort', async () => {
   server.use(http.post('/api/feeds/refresh', () => HttpResponse.json([result({})])));
   sortsRequested();
-  const { router } = renderRoute('/?page=2&sort=priority');
+  const { router } = renderRoute('/feeds?page=2&sort=priority');
   await screen.findAllByRole('listitem');
   await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
   await screen.findByRole('alert');

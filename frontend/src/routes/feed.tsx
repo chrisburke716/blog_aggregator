@@ -52,7 +52,7 @@ function FeedPage() {
     return (
       <Stack spacing={2} sx={{ alignItems: 'flex-start' }}>
         <Typography variant="h1">You don&apos;t follow this feed</Typography>
-        <NavLink to="/">Back to all feeds</NavLink>
+        <NavLink to="/feeds">Back to all feeds</NavLink>
       </Stack>
     );
   return <FeedView key={feed.id} feed={feed} />;

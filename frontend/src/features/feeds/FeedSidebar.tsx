@@ -28,7 +28,7 @@ export function FeedSidebar() {
       <AddFeedButton />
       <ImportOpmlButton />
       <List component="div" disablePadding>
-        <NavItem to="/" search={keepSort} activeOptions={activeOptions} activeProps={{ selected: true }}>
+        <NavItem to="/feeds" search={keepSort} activeOptions={activeOptions} activeProps={{ selected: true }}>
           <ListItemText primary="All feeds" />
         </NavItem>
       </List>
