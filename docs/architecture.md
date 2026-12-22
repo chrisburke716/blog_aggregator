@@ -174,8 +174,9 @@ own.
 
 - **document_analysis** (M4): `document_id, kind (summary | why_care | topics), payload JSON, model,
   prompt_hash, created_at`.
-- **document_state** (library, M6): one row per document: a `triage` enum (`new` | `saved` | `dismissed`) plus
-  `triaged_at`, `done_at` (finished reading) and `opened_at` (signal only). Triage moves are enforced in the
+- **Article state** (library, M6, T-027): columns on `document`, not a separate table (one state per article,
+  single user): a `triage` enum (`new` | `saved` | `dismissed`, default `new`) plus `triaged_at`, `done_at`
+  (finished reading) and `opened_at` (signal only, set by an explicit POST). Triage moves are enforced in the
   service; done and opened are independent of triage. No favorite flag: that's a user rating. States and allowed
   moves: [planning/views-and-states.md](../planning/views-and-states.md).
 - **Dedupe for feedless documents** (M7): SQLite treats NULLs in a unique constraint as distinct, so
@@ -188,7 +189,7 @@ own.
 - **Suggestions:** probably **a query, not a table**. A suggestion = a document (from a feed, link or web) that
   is untriaged and not done, ranked by its ratings. Followed-feed articles are included. Add a table only if suggestions need their own
   lifecycle.
-- **Feedback:** covered by `rating` (rater=`user`) plus `document_state`. Add a `feedback` table for free-text
+- **Feedback:** covered by `rating` (rater=`user`) plus the article state columns. Add a `feedback` table for free-text
   notes when needed.
 
 ## Ingestion flow
