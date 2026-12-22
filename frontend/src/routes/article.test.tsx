@@ -1,5 +1,5 @@
 import { focusManager } from '@tanstack/react-query';
-import { act, screen, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import type { Schemas } from '../api/client';
@@ -26,7 +26,6 @@ test('shows the title, feed, author, date, a link to the original and the conten
   expect(original).toHaveAttribute('href', 'https://example.com/best-of-2026');
   expect(original).toHaveAttribute('target', '_blank');
   expect(original).toHaveAttribute('rel', 'noopener noreferrer');
-  expect(screen.getByRole('link', { name: 'Back to all feeds' })).toHaveAttribute('href', '/');
   expect(screen.getByRole('article')).toHaveTextContent('Hello there.');
 });
 
@@ -97,7 +96,7 @@ test('a missing article says so and links back', async () => {
   );
   renderRoute('/articles/999');
   expect(await screen.findByRole('heading', { level: 1, name: 'Article not found' })).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Back to all feeds' })).toHaveAttribute('href', '/');
+  expect(screen.getByRole('link', { name: 'Back' })).toHaveAttribute('href', '/');
 });
 
 test('a non-number id is not found without asking the API', async () => {
@@ -178,4 +177,111 @@ test('shows each topic’s score in the order the API gives, and none when unsco
   renderRoute('/articles/1');
   await screen.findByRole('heading', { level: 1 });
   expect(screen.queryByText(/\d\.\d\d$/)).not.toBeInTheDocument();
+});
+
+const recordPosts = (respond: (action: string) => Partial<Schemas['DocumentDetail']> = () => ({})) => {
+  const posted: string[] = [];
+  let state: Partial<Schemas['DocumentDetail']> = {};
+  server.use(
+    http.get('/api/documents/:id', () => HttpResponse.json({ ...detail, ...state })),
+    http.post('/api/documents/:id/:action', ({ params }) => {
+      posted.push(`${String(params.id)}/${String(params.action)}`);
+      state = { ...state, ...respond(String(params.action)) };
+      return HttpResponse.json({ ...detail, ...state });
+    }),
+  );
+  return posted;
+};
+
+test('opening an article marks it opened, once', async () => {
+  const posted = recordPosts();
+  renderRoute('/articles/1');
+  await screen.findByRole('article');
+  await waitFor(() => expect(posted).toEqual(['1/opened']));
+});
+
+test('a missing article is not marked opened', async () => {
+  const posted: string[] = [];
+  server.use(
+    http.get('/api/documents/:id', () =>
+      HttpResponse.json({ detail: 'Document not found' }, { status: 404 }),
+    ),
+    http.post('/api/documents/:id/:action', ({ params }) => {
+      posted.push(String(params.action));
+      return HttpResponse.json(detail);
+    }),
+  );
+  renderRoute('/articles/999');
+  await screen.findByRole('heading', { level: 1, name: 'Article not found' });
+  expect(posted).toEqual([]);
+});
+
+test('the article page offers Save and Done but not Dismiss, and they flip after the action', async () => {
+  const posted = recordPosts((action) =>
+    action === 'save' ? { triage: 'saved' } : action === 'done' ? { done_at: '2026-12-22T10:00:00Z' } : {},
+  );
+  renderRoute('/articles/1');
+  const actions = await screen.findByRole('group', { name: 'Actions for Best of metadata in 2026' });
+  expect(within(actions).queryByRole('button', { name: 'Dismiss' })).not.toBeInTheDocument();
+
+  await userEvent.click(within(actions).getByRole('button', { name: 'Save' }));
+  await waitFor(() =>
+    expect(within(actions).getByRole('button', { name: 'Save' })).toHaveAttribute('aria-pressed', 'true'),
+  );
+  await userEvent.click(within(actions).getByRole('button', { name: 'Done' }));
+  await waitFor(() =>
+    expect(within(actions).getByRole('button', { name: 'Done' })).toHaveAttribute('aria-pressed', 'true'),
+  );
+  expect(posted).toEqual(['1/opened', '1/save', '1/done']);
+});
+
+test('a failed action on the article page says so', async () => {
+  server.use(
+    http.post('/api/documents/:id/:action', ({ params }) =>
+      params.action === 'opened'
+        ? HttpResponse.json(detail)
+        : HttpResponse.json({ detail: "Can't save a dismissed article" }, { status: 409 }),
+    ),
+  );
+  renderRoute('/articles/1');
+  await userEvent.click(await screen.findByRole('button', { name: 'Save' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent("Can't save a dismissed article");
+});
+
+test('Back returns to the page the article was opened from', async () => {
+  const { router } = renderRoute('/feeds');
+  await userEvent.click(await screen.findByRole('link', { name: 'Best of metadata in 2026' }));
+  await screen.findByRole('article');
+  await userEvent.click(screen.getByRole('link', { name: 'Back' }));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/feeds'));
+});
+
+test('Back on a direct visit goes to Suggestions', async () => {
+  const { router } = renderRoute('/articles/1');
+  await screen.findByRole('article');
+  const back = screen.getByRole('link', { name: 'Back' });
+  expect(back).toHaveAttribute('href', '/');
+  await userEvent.click(back);
+  await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+});
+
+test('Ctrl-click on Back leaves the page to the browser (new tab), not history back', async () => {
+  const user = userEvent.setup();
+  const { router } = renderRoute('/feeds');
+  await user.click(await screen.findByRole('link', { name: 'Best of metadata in 2026' }));
+  await screen.findByRole('article');
+  await user.keyboard('{Control>}');
+  await user.click(screen.getByRole('link', { name: 'Back' }));
+  await user.keyboard('{/Control}');
+  expect(router.state.location.pathname).toBe('/articles/1');
+});
+
+test('a dismissed article shows Dismiss pressed so it can be undismissed', async () => {
+  const posted = recordPosts((action) => (action === 'undismiss' ? { triage: 'new' } : {}));
+  server.use(http.get('/api/documents/:id', () => HttpResponse.json({ ...detail, triage: 'dismissed' })));
+  renderRoute('/articles/1');
+  const dismiss = await screen.findByRole('button', { name: 'Dismiss' });
+  expect(dismiss).toHaveAttribute('aria-pressed', 'true');
+  await userEvent.click(dismiss);
+  await waitFor(() => expect(posted).toContain('1/undismiss'));
 });

@@ -36,6 +36,7 @@ frontend/src/
   router.ts             # builds the route tree; register every new route here
   routes/               # one file per route (code-based TanStack Router: createRoute), __root.tsx = shell;
                         # feeds.tsx = pathless layout (sidebar) around the article list pages; each layout sets its width
+                        # pages: / Suggestions, /feeds All feeds, /feeds/$feedId, /articles/$documentId
   components/           # shared presentational components
   features/<name>/      # components used by one feature only; promote to components/ when reused
   test/                 # setup.ts, server.ts + handlers.ts (MSW), render.tsx (renderWithProviders)
@@ -76,6 +77,13 @@ Tests sit next to the code: `ArticleList.tsx` + `ArticleList.test.tsx`.
   mutation in a component that outlives the dialog, and don't let the dialog close while it is pending.
 - When a mutation's caller navigates to a page that reads the invalidated query, return the invalidation
   from the hook's `onSuccess` so the mutation waits for fresh data; otherwise the page flashes the old state.
+- Undo for an action that takes a row out of the current list: the view that owns the list (outside its
+  loading/empty early returns, so it survives the list going empty) shows a Snackbar with an Undo button that
+  sends the reverse move. Where the row stays (its toggle button shows the new state), clicking again is the undo,
+  so no Snackbar. An Alert with an `action` loses its close button; Escape and `autoHideDuration` still close it.
+  MUI Snackbar quirks: ignore `reason === 'clickaway'` (any page click closes it otherwise); key it per notice
+  (the hide timer restarts only when `open` changes); lock Undo while a mutation runs and let it fire once.
+- A list whose rows disappear on action can empty its last page: a page past the end redirects to the last page.
 - Retry has two paths. A query that has never had data goes back to `isPending` (with `error` cleared) when
   it refetches, so the loading state shows again. A query that had data and then failed stays in `error`
   while it refetches, so the error view needs its own busy state (`disabled={isFetching}`). Test both.
@@ -151,9 +159,10 @@ states). Specifics:
 - `userEvent` for interaction, `findBy...` to wait for async results.
 - Handlers live in `src/test/handlers.ts`; override per test with `server.use(...)` for error and empty cases.
 - Render with `renderWithProviders` from `src/test/render.tsx`: a fresh `QueryClient` with `retry: false`.
-- Test route components by exporting the page component and rendering it directly (see
-  `routes/index.test.tsx`); pages that use router hooks render through the real route tree with `renderRoute(path)` from
-  `src/test/render.tsx`.
+- Test pages through the real route tree with `renderRoute(path)` from `src/test/render.tsx` (see
+  `routes/allFeeds.test.tsx`); components without router hooks render directly with `renderWithProviders`.
+- A list whose rows change on action: `fakeDocumentsApi()` from `src/test/fakeDocumentsApi.ts` applies moves and
+  honours the list filters and paging, and returns the posted actions.
 
 ## Before you finish
 - `npm run lint`, `npm run typecheck`, `npm test` pass (and `make check` once it includes the frontend).

@@ -6,9 +6,11 @@ import Link from '@mui/material/Link';
 import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { createRoute } from '@tanstack/react-router';
-import { useDocument } from '../api/documents';
+import { createRoute, useCanGoBack, useRouter } from '@tanstack/react-router';
+import { useEffect } from 'react';
+import { useDocument, useDocumentAction, useMarkOpened } from '../api/documents';
 import { NavLink } from '../components/NavLink';
+import { ArticleActions } from '../features/articles/ArticleActions';
 import { ArticleContent } from '../features/articles/ArticleContent';
 import { formatDate, formatScore } from '../format';
 import { rootRoute } from './__root';
@@ -23,11 +25,22 @@ function ArticlePage() {
   const { documentId } = articleRoute.useParams();
   // Number() alone would accept '1e2' or '0x10'.
   const id = /^\d+$/.test(documentId) ? Number(documentId) : NaN;
+  const router = useRouter();
+  const canGoBack = useCanGoBack();
   return (
     <Container maxWidth="md">
       <Stack spacing={3}>
-        <NavLink to="/" sx={{ alignSelf: 'flex-start' }}>
-          Back to all feeds
+        {/* Articles open from Suggestions and from Feeds, so go back to wherever that was; a direct visit gets `/`. */}
+        <NavLink
+          to="/"
+          sx={{ alignSelf: 'flex-start' }}
+          onClick={(e) => {
+            if (!canGoBack || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+            e.preventDefault();
+            router.history.back();
+          }}
+        >
+          Back
         </NavLink>
         {Number.isInteger(id) && id > 0 ? <ArticleView id={id} /> : <NotFound />}
       </Stack>
@@ -37,6 +50,14 @@ function ArticlePage() {
 
 function ArticleView({ id }: { id: number }) {
   const { data: doc, error, isPending, isFetching, refetch } = useDocument(id);
+  const act = useDocumentAction();
+  const { mutate: markOpened } = useMarkOpened();
+  const loadedId = doc?.id;
+  // Syncs the server's opened flag with the article being on screen. `opened` is idempotent, so StrictMode's
+  // second run is harmless, and a failure only loses a flag nothing shows yet.
+  useEffect(() => {
+    if (loadedId !== undefined) markOpened(loadedId);
+  }, [loadedId, markOpened]);
 
   // Also covers Retry before the first success: a query that never had data goes back to `pending` on refetch.
   if (isPending)
@@ -86,6 +107,14 @@ function ArticleView({ id }: { id: number }) {
         <Link href={doc.url} target="_blank" rel="noopener noreferrer" sx={{ alignSelf: 'flex-start' }}>
           Open original
         </Link>
+        <ArticleActions
+          doc={doc}
+          // Dismiss belongs to triage lists; here it shows only so a dismissed article can be undismissed.
+          showDismiss={doc.triage === 'dismissed'}
+          disabled={act.isPending}
+          onAction={(action) => act.mutate({ id: doc.id, action })}
+        />
+        {act.error && <Alert severity="error">{act.error.message}</Alert>}
       </Stack>
       {doc.content_html ? (
         <ArticleContent html={doc.content_html} />

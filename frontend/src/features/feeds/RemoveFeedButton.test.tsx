@@ -31,7 +31,7 @@ test('confirming removes the feed and returns to All feeds without it', async ()
   expect(dialog).toHaveTextContent('adding the feed again brings them back');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
 
-  await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/feeds'));
   expect(deleted).toEqual(['1']);
   const nav = screen.getByRole('navigation', { name: 'Feeds' });
   await waitFor(() => expect(within(nav).queryByRole('link', { name: 'Metadata' })).not.toBeInTheDocument());

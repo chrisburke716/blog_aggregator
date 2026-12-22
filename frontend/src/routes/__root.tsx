@@ -17,7 +17,12 @@ function RootLayout() {
           <Typography variant="h6" component="span">
             Blog Aggregator
           </Typography>
-          <NavLink to="/">Feeds</NavLink>
+          <NavLink to="/" activeOptions={{ exact: true, includeSearch: false }}>
+            Suggestions
+          </NavLink>
+          <NavLink to="/feeds" activeOptions={{ includeSearch: false }}>
+            Feeds
+          </NavLink>
         </Toolbar>
       </AppBar>
       {/* No Container here: list pages are wider than reading pages, so each layout picks its own width. */}
@@ -33,7 +38,7 @@ function NotFoundPage() {
     <Container maxWidth="md">
       <Stack spacing={2} sx={{ alignItems: 'flex-start' }}>
         <Typography variant="h1">Page not found</Typography>
-        <NavLink to="/">Back to all feeds</NavLink>
+        <NavLink to="/">Back to suggestions</NavLink>
       </Stack>
     </Container>
   );

@@ -81,6 +81,9 @@ export const handlers = [
     HttpResponse.json({ items: summaries, total: summaries.length } satisfies Schemas['DocumentPage']),
   ),
   http.get('/api/documents/:id', () => HttpResponse.json(detail satisfies Schemas['DocumentDetail'])),
+  http.post('/api/documents/:id/:action', () =>
+    HttpResponse.json(first satisfies Schemas['DocumentSummary']),
+  ),
   http.post('/api/feeds/refresh', () => HttpResponse.json([] satisfies Schemas['RefreshResponse'][])),
   http.get('/api/feeds', () => HttpResponse.json(feeds satisfies Schemas['FeedResponse'][])),
   http.post('/api/feeds', () => HttpResponse.json(metadataFeed, { status: 201 })),

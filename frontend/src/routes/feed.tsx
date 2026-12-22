@@ -52,7 +52,7 @@ function FeedPage() {
     return (
       <Stack spacing={2} sx={{ alignItems: 'flex-start' }}>
         <Typography variant="h1">You don&apos;t follow this feed</Typography>
-        <NavLink to="/">Back to all feeds</NavLink>
+        <NavLink to="/feeds">Back to all feeds</NavLink>
       </Stack>
     );
   return <FeedView key={feed.id} feed={feed} />;
@@ -86,7 +86,12 @@ function FeedView({ feed }: { feed: Schemas['FeedResponse'] }) {
       {feed.last_fetch_status === 'error' && (
         <Alert severity="warning">Last fetch failed: {feed.last_fetch_error ?? 'unknown error'}</Alert>
       )}
-      <ArticlesView feedId={feed.id} page={page} sort={sort} onPageChange={goToPage} />
+      <ArticlesView
+        filters={{ feed_id: feed.id, sort }}
+        page={page}
+        onPageChange={goToPage}
+        emptyText="No articles yet. Press Refresh to fetch your feeds."
+      />
     </Stack>
   );
 }
