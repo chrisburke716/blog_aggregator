@@ -190,9 +190,10 @@ export interface paths {
     /**
      * Act On Document
      * @description Triage moves: save (new), dismiss (new, saved), unsave (saved), undismiss (dismissed).
+     *     Repeating a triage move is a 409.
      *
-     *     done, undone and opened work in any triage state. Repeats are no-ops: opened
-     *     keeps the first time.
+     *     done, undone and opened work in any triage state, and repeating them changes nothing
+     *     (done and opened keep the first time).
      */
     post: operations['act_on_document_api_documents__document_id___action__post'];
     delete?: never;
