@@ -161,3 +161,5 @@ Run from this worktree: `make dev` and `make dev-fe`, at the URLs they print.
 7. [x] Keyboard: Tab to the tabs and press Enter on Done. Expected: a visible focus ring; Done opens. (QA: Tab goes Suggestions > Feeds > Library > the Queue tab; MUI tabs use arrow keys between tabs, so ArrowRight focuses Done with a grey focus ripple and Enter opens `?tab=done`; /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-5/screens/7-focus.png)
 8. [x] Layout and console: Library on both tabs at desktop width: tabs under the heading, the selected tab
    underlined, row buttons in one row, no console errors or warnings. (QA: as expected on both tabs; console clean apart from the two 502s check 6 causes on purpose; /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-5/screens/8-queue.png, /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-5/screens/8-done.png)
+
+Explainer: ~/explainers/2026-12-22-T-029-library-view.html at 36c4aa4
