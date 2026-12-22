@@ -159,9 +159,10 @@ states). Specifics:
 - `userEvent` for interaction, `findBy...` to wait for async results.
 - Handlers live in `src/test/handlers.ts`; override per test with `server.use(...)` for error and empty cases.
 - Render with `renderWithProviders` from `src/test/render.tsx`: a fresh `QueryClient` with `retry: false`.
-- Test route components by exporting the page component and rendering it directly (see
-  `routes/index.test.tsx`); pages that use router hooks render through the real route tree with `renderRoute(path)` from
-  `src/test/render.tsx`.
+- Test pages through the real route tree with `renderRoute(path)` from `src/test/render.tsx` (see
+  `routes/allFeeds.test.tsx`); components without router hooks render directly with `renderWithProviders`.
+- A list whose rows change on action: `fakeDocumentsApi()` from `src/test/fakeDocumentsApi.ts` applies moves and
+  honours the list filters and paging, and returns the posted actions.
 
 ## Before you finish
 - `npm run lint`, `npm run typecheck`, `npm test` pass (and `make check` once it includes the frontend).

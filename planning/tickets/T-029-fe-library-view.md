@@ -3,7 +3,7 @@ id: T-029
 title: "FE: Library view (Queue, Done)"
 milestone: M6
 status: todo
-blocked_by: [T-027]
+blocked_by: []
 ---
 
 ## Goal

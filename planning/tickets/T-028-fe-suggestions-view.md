@@ -2,7 +2,7 @@
 id: T-028
 title: "FE: Suggestions view and article actions"
 milestone: M6
-status: in-progress
+status: done
 blocked_by: [T-027]
 ---
 
@@ -11,7 +11,7 @@ Land on the best untriaged articles and clear them with save, dismiss or done.
 Views: [views-and-states.md](../views-and-states.md).
 
 ## Scope
-- Nav becomes Suggestions · Feeds · Library. `/` is Suggestions: untriaged, not done, sorted by priority (the
+- Nav becomes Suggestions · Feeds (Library joins with its page in T-029, settled 2026-12-22). `/` is Suggestions: untriaged, not done, sorted by priority (the
   landing change T-022 deferred to M6).
 - Row actions: save, dismiss, done in Suggestions and Feeds. Feeds rows show the article's state (saved, done).
 - Article page: save and done buttons; on load it records opened (`POST .../opened`).
@@ -171,13 +171,13 @@ Dropped:
 Run from this worktree: `make dev` and `make dev-fe`, at the URLs they print.
 
 ### Walkthrough
-1. [ ] Open the app's root URL. Expected: the nav reads Suggestions · Feeds with Suggestions in bold, and the page
+1. [x] Open the app's root URL. Expected: the nav reads Suggestions · Feeds with Suggestions in bold, and the page
    lists scored, untriaged articles, highest priority first, each row with Save, Dismiss and Done buttons.
-2. [ ] Click Dismiss on the top row. Expected: the row leaves the list and a snackbar says Dismissed “<title>”
+2. [x] Click Dismiss on the top row. Expected: the row leaves the list and a snackbar says Dismissed “<title>”
    with Undo. Click Undo: the row comes back in its place.
-3. [ ] Click Save on a row, then Feeds in the nav. Expected: the URL is `/feeds`, All feeds lists every article,
+3. [x] Click Save on a row, then Feeds in the nav. Expected: the URL is `/feeds`, All feeds lists every article,
    and the saved article's Save button shows pressed. Clicking it again unsaves it, with no snackbar.
-4. [ ] Back on Suggestions, open an article's title. Expected: the article page has Save and Done (no Dismiss).
+4. [x] Back on Suggestions, open an article's title. Expected: the article page has Save and Done (no Dismiss).
    Click Done: the button shows pressed. Click Back: you return to Suggestions, and that article is gone from
    the list.
 
@@ -199,7 +199,7 @@ Run from this worktree: `make dev` and `make dev-fe`, at the URLs they print.
 8. [x] Back on a direct visit: open `/articles/<id>` in a fresh tab and click Back. Expected: lands on Suggestions. (QA: fresh tab `/articles/5` → Back → `/`; opened from `/feeds` → Back → `/feeds`)
 9. [x] Old links: `/feeds/<id>` still opens that feed; an unknown path shows "Page not found" with "Back to
    suggestions"; `/feeds?page=999` redirects to the last page. (QA: `/feeds/1` h1 "Hamel's Blog (descriptions)"; `/nope` → "Back to suggestions" href `/`; `/feeds?page=999` → `?page=2`, 4 rows)
-10. [ ] Layout and console: Suggestions, All feeds and an article at desktop width, no row button wrapping awkwardly,
-    the pressed toggle visibly different, the current nav link bold, no console errors or warnings. (needs you: no console errors or warnings; current nav link weight 700 vs 400; buttons sit in one row; the pressed toggle is light grey (rgba 0,0,0,.12) with darker text, readable but subtle: your call; /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-4/screens/10-feeds-pressed.png, /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-4/screens/10-suggestions.png, /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-4/screens/10-article.png)
+10. [x] Layout and console: Suggestions, All feeds and an article at desktop width, no row button wrapping awkwardly,
+    the pressed toggle visibly different, the current nav link bold, no console errors or warnings. (QA, user confirmed 2026-12-22: no console errors or warnings; current nav link weight 700 vs 400; buttons sit in one row; the pressed toggle is light grey (rgba 0,0,0,.12) with darker text, readable, user OK with it; /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-4/screens/10-feeds-pressed.png, /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-4/screens/10-suggestions.png, /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-4/screens/10-article.png)
 
 Explainer: ~/explainers/2026-12-22-T-028-suggestions-view.html at 4293dc9
