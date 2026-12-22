@@ -143,20 +143,21 @@ Backend only: try it through the API from this worktree (`make dev`, then the `/
    null.
 
 ### /qa checks
-1. [ ] Migration on seeded data: `make seed-fixtures` into a migrated DB, then `GET /api/documents`. Expected:
-   every item has `triage: "new"` and null `triaged_at` and `done_at`, and `total` matches the unfiltered count.
-2. [ ] Unknown article: `POST /api/documents/999999/save`. Expected: 404 `{"detail": "Document not found"}`.
-3. [ ] Unknown action: `POST /api/documents/<id>/archive`. Expected: 422.
-4. [ ] Disallowed move: dismiss an article, then `save` it. Expected: 409
-   `{"detail": "Can't save a dismissed article"}`, and `GET` shows it still dismissed.
-5. [ ] Done is independent: `done` on a dismissed article. Expected: 200 with `triage` still `dismissed`.
-   Posting `done` again returns the same `done_at`.
-6. [ ] Opened is internal: `POST .../opened`. Expected: 200, and neither the response nor
+/qa run 2026-12-22 at 334e53c:
+1. [x] Migration on seeded data: `make seed-fixtures` into a migrated DB, then `GET /api/documents`. Expected:
+   every item has `triage: "new"` and null `triaged_at` and `done_at`, and `total` matches the unfiltered count. (QA: 11 fixture docs, total 11, triage {new}, triaged_at and done_at all null)
+2. [x] Unknown article: `POST /api/documents/999999/save`. Expected: 404 `{"detail": "Document not found"}`. (QA: 404 `{'detail': 'Document not found'}`)
+3. [x] Unknown action: `POST /api/documents/<id>/archive`. Expected: 422. (QA: 422)
+4. [x] Disallowed move: dismiss an article, then `save` it. Expected: 409
+   `{"detail": "Can't save a dismissed article"}`, and `GET` shows it still dismissed. (QA: dismiss 200, save 409 `Can't save a dismissed article`, GET triage dismissed)
+5. [x] Done is independent: `done` on a dismissed article. Expected: 200 with `triage` still `dismissed`.
+   Posting `done` again returns the same `done_at`. (QA: 200 dismissed 2026-12-22T13:46:04.066705Z, again same done_at)
+6. [x] Opened is internal: `POST .../opened`. Expected: 200, and neither the response nor
    `GET /api/documents/<id>` contains `opened_at`. The column is set in the DB (`sqlite3`), and a second POST
-   keeps the first time.
-7. [ ] Filters and totals: with one saved, one dismissed and one done article, `total` for `triage=new`,
+   keeps the first time. (QA: 200, opened_at in neither response nor detail; DB 13:46:04.071222, unchanged after a 2nd POST 1.1 s later. Doc 9, opened in the UI via GET, kept a null opened_at)
+7. [x] Filters and totals: with one saved, one dismissed and one done article, `total` for `triage=new`,
    `triage=saved`, `triage=dismissed`, `done=true` and `done=false` each equals its item count, and
    new + saved + dismissed adds up to the unfiltered total. `scored=true` on the unscored fixtures is 0 items,
-   `total` 0.
-8. [ ] Bad filter values: `triage=archived`, `done=maybe` and `sort=random` each return 422.
-9. [ ] Frontend unaffected: the Feeds page loads the article list and an article opens, with no console errors.
+   `total` 0. (QA: all 11/11, new 9/9, saved 1/1, dismissed 1/1, done=true 1/1, done=false 10/10, scored=true 0/0; 9+1+1 = 11)
+8. [x] Bad filter values: `triage=archived`, `done=maybe` and `sort=random` each return 422. (QA: 422, 422, 422)
+9. [x] Frontend unaffected: the Feeds page loads the article list and an article opens, with no console errors. (QA: 11 rows; clicking "Best of metadata in 2026" opened /articles/9 with that h1; console clean; screens/9-list.png, 9-article.png)
