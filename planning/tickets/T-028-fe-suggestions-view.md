@@ -101,3 +101,8 @@ Resolves nothing open in `Q-`/`D-` (Q-01/Q-07 already say landing moves to Sugge
 No architecture exceptions needed.
 
 *Go-ahead 2026-12-22*
+
+## Build log
+- **Step 1** (action hook): red: 3 tests failed on the missing `useDocumentAction`/`reverseAction` exports. Green
+  after adding them; errors use the 409's string `detail` as the message (`ensureOk` would quote it). Default MSW
+  handler for `POST /api/documents/:id/:action`.

@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { client, ensureOk, type Schemas } from './client';
 import type { paths } from './schema';
 
@@ -32,5 +32,34 @@ export function useDocument(id: number) {
       });
       return result.response.status === 404 ? null : ensureOk(result);
     },
+  });
+}
+
+export type DocumentAction = Schemas['DocumentAction'];
+export type RowAction = 'save' | 'dismiss' | 'done';
+
+export const reverseAction: Record<RowAction, DocumentAction> = {
+  save: 'unsave',
+  dismiss: 'undismiss',
+  done: 'undone',
+};
+
+export function useDocumentAction() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, action }: { id: number; action: DocumentAction }) => {
+      const result = await client.POST('/api/documents/{document_id}/{action}', {
+        params: { path: { document_id: id, action } },
+      });
+      if (!result.data) {
+        const detail = (result.error as { detail?: unknown } | undefined)?.detail;
+        throw new Error(
+          typeof detail === 'string' ? detail : `Couldn't ${action} (${result.response.status})`,
+        );
+      }
+      return result.data;
+    },
+    // Invalidate rather than patch the cache: the response has no `top_topic`, so a patched row would lose its chip.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: documentKeys.all }),
   });
 }
