@@ -12,7 +12,7 @@ filters, sort and row actions), each with a filter bar. Filters live in the URL,
 |---|---|---|---|
 | **Suggestions** | untriaged, not done, all sources (followed feeds included) | score | save, dismiss, done, follow feed |
 | **Feeds** | All feeds, or one feed (sidebar). Everything; an "untriaged only" toggle is optional, off by default | newest | save, dismiss, done |
-| **Library** | tabs: Queue (saved, not done) · Done (done, saved or not) | newest saved / done | done, rate |
+| **Library** | tabs: Queue (saved, not done) · Done (done, saved or not) | newest saved / done | Queue: save, done · Done: done (undo snackbar on both); rate in M8 |
 | Search | header box → the all-articles view with `?q=` | relevance | as Feeds |
 
 Landing page: All feeds until scoring exists (M5), then Suggestions. Search is a filter, not a page. A feed's page

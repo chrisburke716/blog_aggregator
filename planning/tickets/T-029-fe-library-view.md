@@ -92,3 +92,7 @@ No architecture exceptions needed.
   undo snackbar from one tab doesn't carry over to the other. The `actions` prop became `readonly` so the table can
   stay `as const`. Loading is covered by the shared `ArticlesView` tests (Suggestions); Library tests error and both
   empty texts.
+- **Step 5** (docs and check): `docs/architecture.md` has no frontend route list (the plan assumed one), so
+  `/library` and the tab queries went into the list-endpoint paragraph, which already named Queue and Done.
+  `views-and-states.md` Library row actions match what shipped. The frontend skill notes `createLink` for MUI
+  components that navigate (`Tab`). `make check` green (167 frontend tests).
