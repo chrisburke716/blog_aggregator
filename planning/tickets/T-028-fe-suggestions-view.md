@@ -182,21 +182,22 @@ Run from this worktree: `make dev` and `make dev-fe`, at the URLs they print.
    the list.
 
 ### /qa checks
-1. [ ] Suggestions query: the page's `GET /api/documents` asks for `triage=new&done=false&scored=true&sort=priority`
-   (browser network log). Expected: no unscored or already-done article in the list.
-2. [ ] Empty Suggestions (fixture DB with every article dismissed or done). Expected: "Nothing to triage. New
-   articles show up here once they're scored." with no Refresh hint.
-3. [ ] Snackbar stays put: after Dismiss, click on the page heading. Expected: the snackbar is still there; it
-   hides by itself after about 10 s; Escape closes it at once.
-4. [ ] Undo after the last row: on the last Suggestions page with one row, dismiss it. Expected: the page moves to
-   the new last page (or the empty sentence), the snackbar still shows, and Undo brings the article back.
-5. [ ] Dismissed row in Feeds: dismiss a row from Feeds. Expected: Dismiss shows pressed, Save greyed out with the
-   tooltip "Undismiss first"; clicking Dismiss again undismisses it.
-6. [ ] Dismissed article page: open a dismissed article. Expected: Dismiss shows (pressed) next to Save and Done.
-7. [ ] Opened flag: open an article, then check its row in the QA DB (`opened_at` isn't in the API). Expected:
-   `opened_at` is set; opening it again keeps the first value.
-8. [ ] Back on a direct visit: open `/articles/<id>` in a fresh tab and click Back. Expected: lands on Suggestions.
-9. [ ] Old links: `/feeds/<id>` still opens that feed; an unknown path shows "Page not found" with "Back to
-   suggestions"; `/feeds?page=999` redirects to the last page.
+/qa run 2026-12-22 at 53e57cc: 9 pass, 1 needs you. Data: fixtures + 18 filler copies, priorities set by SQL (26 suggestions, 2 unscored, 1 done).
+1. [x] Suggestions query: the page's `GET /api/documents` asks for `triage=new&done=false&scored=true&sort=priority`
+   (browser network log). Expected: no unscored or already-done article in the list. (QA: request `?triage=new&done=false&scored=true&sort=priority&limit=25&offset=0`; 25 rows, top "A Field Guide to Evals" at 0.89; the done and the 2 unscored articles absent)
+2. [x] Empty Suggestions (fixture DB with every article dismissed or done). Expected: "Nothing to triage. New
+   articles show up here once they're scored." with no Refresh hint. (QA: every article dismissed → "Nothing to triage…" shown, no "Press Refresh")
+3. [x] Snackbar stays put: after Dismiss, click on the page heading. Expected: the snackbar is still there; it
+   hides by itself after about 10 s; Escape closes it at once. (QA: "Dismissed “A Field Guide to Evals” Undo" still visible after clicking the h1; auto-hid at ≈10.2 s; Escape closed it at once)
+4. [x] Undo after the last row: on the last Suggestions page with one row, dismiss it. Expected: the page moves to
+   the new last page (or the empty sentence), the snackbar still shows, and Undo brings the article back. (QA: `/?page=2` had 1 row; dismissing it moved to `/` with 25 rows and the snackbar still up; Undo set triage back to `new` and pagination returned)
+5. [x] Dismissed row in Feeds: dismiss a row from Feeds. Expected: Dismiss shows pressed, Save greyed out with the
+   tooltip "Undismiss first"; clicking Dismiss again undismisses it. (QA: Dismiss pressed, Save disabled with title "Undismiss first", no undo snackbar; second click unpressed it)
+6. [x] Dismissed article page: open a dismissed article. Expected: Dismiss shows (pressed) next to Save and Done. (QA: dismissed article shows Save, Dismiss (aria-pressed=true), Done; a new article shows Save, Done)
+7. [x] Opened flag: open an article, then check its row in the QA DB (`opened_at` isn't in the API). Expected:
+   `opened_at` is set; opening it again keeps the first value. (QA: `opened_at` 2026-12-22 15:49:20.137883 after opening; unchanged after a reload a second later)
+8. [x] Back on a direct visit: open `/articles/<id>` in a fresh tab and click Back. Expected: lands on Suggestions. (QA: fresh tab `/articles/5` → Back → `/`; opened from `/feeds` → Back → `/feeds`)
+9. [x] Old links: `/feeds/<id>` still opens that feed; an unknown path shows "Page not found" with "Back to
+   suggestions"; `/feeds?page=999` redirects to the last page. (QA: `/feeds/1` h1 "Hamel's Blog (descriptions)"; `/nope` → "Back to suggestions" href `/`; `/feeds?page=999` → `?page=2`, 4 rows)
 10. [ ] Layout and console: Suggestions, All feeds and an article at desktop width, no row button wrapping awkwardly,
-    the pressed toggle visibly different, the current nav link bold, no console errors or warnings.
+    the pressed toggle visibly different, the current nav link bold, no console errors or warnings. (needs you: no console errors or warnings; current nav link weight 700 vs 400; buttons sit in one row; the pressed toggle is light grey (rgba 0,0,0,.12) with darker text, readable but subtle: your call; /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-4/screens/10-feeds-pressed.png, /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-4/screens/10-suggestions.png, /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-4/screens/10-article.png)
