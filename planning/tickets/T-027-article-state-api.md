@@ -83,3 +83,9 @@ Resolves nothing in `Q-`/`D-`; Q-01/Q-03/Q-07 are already settled in views-and-s
 No architecture exceptions needed.
 
 *Go-ahead 2026-12-21*
+
+## Build log
+- **Step 1** Columns and migration (`ad21eb47c7fb`). Red: `test_existing_documents_become_new_with_no_state_timestamps`
+  (no such column: triage), `test_ingested_documents_start_untriaged` and
+  `test_updating_an_edited_entry_keeps_its_article_state` (Document has no attribute `triage`). Green after the
+  columns and migration; autogenerate output needed only formatting.

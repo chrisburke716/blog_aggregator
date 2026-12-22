@@ -8,7 +8,14 @@ from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
 
 from blog_aggregator.clients.feed import FeedClient
-from blog_aggregator.models import ContentStatus, Document, DocumentSource, Feed, FeedStatus
+from blog_aggregator.models import (
+    ContentStatus,
+    Document,
+    DocumentSource,
+    Feed,
+    FeedStatus,
+    Triage,
+)
 from blog_aggregator.services import ingestion
 from blog_aggregator.services.ingestion import (
     BackfillFailedError,
@@ -270,6 +277,35 @@ def test_entry_with_newer_updated_date_is_updated_in_place(
     titles = {d.title for d in session.scalars(select(Document))}
     assert "Best of metadata in 2026 (edited)" in titles
     assert doc_count(session) == 3
+
+
+def test_ingested_documents_start_untriaged(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    service(session, serve(MURAT)).refresh(make_feed())
+
+    assert {d.triage for d in session.scalars(select(Document))} == {Triage.NEW}
+    assert all(type(d.triage) is Triage for d in session.scalars(select(Document)))
+
+
+def test_updating_an_edited_entry_keeps_its_article_state(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    feed = make_feed()
+    service(session, serve(MURAT)).refresh(feed)
+    when = datetime(2026, 12, 20, tzinfo=UTC)
+    for doc in session.scalars(select(Document)):
+        doc.triage, doc.triaged_at, doc.done_at, doc.opened_at = Triage.SAVED, when, when, when
+    session.commit()
+    edited = MURAT.replace(
+        b"2026-12-09T11:28:18.670-05:00", b"2026-12-10T09:00:00.000-05:00", 1
+    ).replace(b"Best of metadata in 2026", b"Best of metadata in 2026 (edited)", 1)
+
+    assert service(session, serve(edited)).refresh(feed).updated == 1
+    states = {
+        (d.triage, d.triaged_at, d.done_at, d.opened_at) for d in session.scalars(select(Document))
+    }
+    assert states == {(Triage.SAVED, when, when, when)}
 
 
 def test_caching_headers_saved_and_304_stores_nothing(

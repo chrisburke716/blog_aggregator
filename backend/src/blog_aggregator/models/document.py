@@ -24,6 +24,12 @@ class ContentStatus(StrEnum):
     FAILED = "failed"
 
 
+class Triage(StrEnum):
+    NEW = "new"
+    SAVED = "saved"
+    DISMISSED = "dismissed"
+
+
 class Document(TimestampMixin, Base):
     __tablename__ = "document"
     __table_args__ = (
@@ -50,5 +56,12 @@ class Document(TimestampMixin, Base):
     extra: Mapped[dict[str, Any]] = mapped_column(MutableDict.as_mutable(JSON), default=dict)
     fetched_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     priority: Mapped[float | None] = mapped_column(index=True)  # max of current topic relevance
+    # Article state: only DocumentService's moves write these; ingestion must leave them alone.
+    triage: Mapped[Triage] = mapped_column(
+        str_enum(Triage), default=Triage.NEW, server_default=Triage.NEW.value
+    )
+    triaged_at: Mapped[datetime | None] = mapped_column(UTCDateTime)  # null iff triage is new
+    done_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    opened_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
 
     feed: Mapped[Feed | None] = relationship()

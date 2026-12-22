@@ -83,3 +83,26 @@ def test_year_1_dates_become_null_and_real_dates_stay(tmp_path: Path) -> None:
         ).all()
     engine.dispose()
     assert rows == [("faq", None, None), ("faq2", None, None), ("post", real, real)]
+
+
+def test_existing_documents_become_new_with_no_state_timestamps(tmp_path: Path) -> None:
+    db_url = f"sqlite:///{tmp_path / 'm.db'}"
+    cfg = Config(BACKEND_DIR / "alembic.ini")
+    cfg.cmd_opts = type("Opts", (), {"x": [f"db_url={db_url}"]})()  # type: ignore[assignment]
+    command.upgrade(cfg, "28e9910720ff")
+    engine = create_db_engine(db_url)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO document (source, dedupe_key, url, content_status, extra, created_at,"
+                " updated_at) VALUES ('feed', 'k', 'https://x.example.com/', 'full', '{}',"
+                " '2026-12-21', '2026-12-21')"
+            )
+        )
+    command.upgrade(cfg, "head")
+    with engine.connect() as conn:
+        row = conn.execute(
+            text("SELECT triage, triaged_at, done_at, opened_at FROM document")
+        ).one()
+    engine.dispose()
+    assert tuple(row) == ("new", None, None, None)
