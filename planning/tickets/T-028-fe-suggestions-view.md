@@ -201,3 +201,5 @@ Run from this worktree: `make dev` and `make dev-fe`, at the URLs they print.
    suggestions"; `/feeds?page=999` redirects to the last page. (QA: `/feeds/1` h1 "Hamel's Blog (descriptions)"; `/nope` → "Back to suggestions" href `/`; `/feeds?page=999` → `?page=2`, 4 rows)
 10. [ ] Layout and console: Suggestions, All feeds and an article at desktop width, no row button wrapping awkwardly,
     the pressed toggle visibly different, the current nav link bold, no console errors or warnings. (needs you: no console errors or warnings; current nav link weight 700 vs 400; buttons sit in one row; the pressed toggle is light grey (rgba 0,0,0,.12) with darker text, readable but subtle: your call; /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-4/screens/10-feeds-pressed.png, /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-4/screens/10-suggestions.png, /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-4/screens/10-article.png)
+
+Explainer: ~/explainers/2026-12-22-T-028-suggestions-view.html at 4293dc9
