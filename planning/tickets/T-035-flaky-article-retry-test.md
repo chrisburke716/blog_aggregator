@@ -58,3 +58,12 @@ Not changed: `AddFeedButton.test.tsx`'s `delay(50)` slows the refetch so a wrong
 None. No architecture exceptions needed; resolves no `Q-`/`D-`.
 
 *Go-ahead 2026-12-23*
+
+## Build log
+**Step 1** Reproduced: the full frontend suite, run 15 times next to 12 busy `yes` processes on 8 cores, failed
+once (run 10). The failure was `article.test.tsx:121`, the `Loading article` spinner assertion: `findByRole`
+returned the spinner, and it was gone by the time `toBeInTheDocument` ran. That confirms the likely cause.
+
+**Step 2** Added `src/test/hold.ts` and switched both article tests over to it. There's no red run: this fixes
+a flaky test, so step 1's loaded failure stands in for one. Proof: `article.test.tsx` passed 30 times out of
+30 under the same load.

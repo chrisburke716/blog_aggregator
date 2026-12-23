@@ -1,9 +1,10 @@
 import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { delay, http, HttpResponse } from 'msw';
+import { http, HttpResponse } from 'msw';
 import type { Schemas } from '../api/client';
 import { detail } from '../test/handlers';
+import { hold } from '../test/hold';
 import { renderRoute } from '../test/render';
 import { server } from '../test/server';
 
@@ -111,14 +112,16 @@ test('a load error shows an alert, and Retry loads it again', async () => {
   renderRoute('/articles/1');
   expect(await screen.findByText(/Couldn't load the article \(500\)/)).toBeInTheDocument();
 
+  const response = hold();
   server.use(
     http.get('/api/documents/:id', async () => {
-      await delay(50);
+      await response.wait;
       return HttpResponse.json(detail);
     }),
   );
   await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(await screen.findByRole('status', { name: 'Loading article' })).toBeInTheDocument();
+  response.release();
   expect(await screen.findByRole('article')).toBeInTheDocument();
 });
 
@@ -134,14 +137,16 @@ test('a refetch failing after a success keeps the error and shows Retrying… wh
   });
   expect(await screen.findByText(/Couldn't load the article \(503\)/)).toBeInTheDocument();
 
+  const response = hold();
   server.use(
     http.get('/api/documents/:id', async () => {
-      await delay(50);
+      await response.wait;
       return HttpResponse.json(detail);
     }),
   );
   await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(await screen.findByRole('button', { name: 'Retrying…' })).toBeDisabled();
+  response.release();
   expect(await screen.findByRole('article')).toBeInTheDocument();
   focusManager.setFocused(undefined);
 });
