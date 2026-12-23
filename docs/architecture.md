@@ -182,13 +182,14 @@ own.
 
 - **document_analysis** (M4): `document_id, kind (summary | why_care | topics), payload JSON, model,
   prompt_hash, created_at`.
-- **Dedupe for feedless documents** (M7): SQLite treats NULLs in a unique constraint as distinct, so
-  `(feed_id, dedupe_key)` doesn't dedupe documents with no feed. When M7 creates them, add a partial unique
-  index in a migration: `Index("uq_document_dedupe_key_no_feed", "dedupe_key", unique=True,
-  sqlite_where=Document.feed_id.is_(None))`. It adds an index without rebuilding the table. Also widen
-  `DocumentRepo.get_by_dedupe_key` / `get_by_url` to accept `feed_id=None` (`.is_(None)`, since `= NULL` never
-  matches), and let `make_document` build a feedless document.
-- **document_link** (M7): `from_document_id, url, anchor_text, is_article (classified), target_document_id`.
+- **Dedupe for feedless documents** (later, M10 web search at the earliest): M7 ignores links without a feed, so
+  every document still has a feed. If feedless documents arrive: SQLite treats NULLs in a unique constraint as
+  distinct, so `(feed_id, dedupe_key)` doesn't dedupe them. Add a partial unique index in a migration:
+  `Index("uq_document_dedupe_key_no_feed", "dedupe_key", unique=True, sqlite_where=Document.feed_id.is_(None))`,
+  and widen `DocumentRepo.get_by_dedupe_key` / `get_by_url` to accept `feed_id=None` (`.is_(None)`).
+- **document_link** (M7, T-031): `from_document_id, url (normalized), status (article | no_feed | not_article |
+  skipped | failed), target_document_id`. Links come only from followed-feed articles (first order). Feed
+  citations (T-034) are a query over it: linking document's feed → target document's feed.
 - **Suggestions:** probably **a query, not a table**. A suggestion = a document (from a feed, link or web) that
   is untriaged and not done, ranked by its ratings. Followed-feed articles are included. Add a table only if suggestions need their own
   lifecycle.

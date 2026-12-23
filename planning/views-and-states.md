@@ -1,7 +1,7 @@
 # Views and article states (Q-01, Q-03, Q-07, Q-11)
 
 Design note, settled 2026-12-18. Library (M6) and suggestions (M5) work builds from this. Open: declining
-suggested feeds (decide in M7).
+suggested feeds (deferred in M7).
 
 ## Views
 
@@ -74,7 +74,7 @@ stateDiagram-v2
     [*] --> Active: add feed
     [*] --> Candidate: discovered from a link/web article (M7)
     Candidate --> Active: follow
-    Candidate --> Declined: don't suggest (M7, open)
+    Candidate --> Declined: don't suggest (deferred)
     Declined --> Candidate: revisit (mechanism open)
     Active --> Paused: pause
     Paused --> Active: resume
@@ -85,7 +85,8 @@ stateDiagram-v2
 ```
 
 "Suggested feed" is a query, not a state: a `candidate` feed with at least N saved articles (later, also its
-profile). Decide in M7:
+profile). M7 (T-032/T-033) lists candidate feeds sorted by saved articles, with no threshold N, and defers
+declining. When declining is built:
 - **Decline is not a blocklist.** Declining means "don't suggest this feed now". It must be revisitable later
   (e.g. a list of declined feeds, or resurfacing when the signal keeps growing). A blocklist ("never show
   anything from this source", articles included) is a separate concept, if it's wanted at all.
