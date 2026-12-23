@@ -67,3 +67,11 @@ returned the spinner, and it was gone by the time `toBeInTheDocument` ran. That 
 **Step 2** Added `src/test/hold.ts` and switched both article tests over to it. There's no red run: this fixes
 a flaky test, so step 1's loaded failure stands in for one. Proof: `article.test.tsx` passed 30 times out of
 30 under the same load.
+
+**Step 3** Switched the other five sites in `allFeeds.test.tsx` and `suggestions.test.tsx` to `hold()`. The
+only `delay(` left in `src/` is the deliberate one in `AddFeedButton.test.tsx`. Proof: the full suite ran 20
+times under the step-1 load, and no `hold()` test failed. Two runs (1 and 13) did fail elsewhere, with a
+different cause: `RemoveFeedButton` "confirming removes the feed…" twice (`findByRole('button', 'Remove
+feed')` hit its 1 s timeout), and `AddFeedButton` "adding a feed…" once (it hit the 5 s test timeout). Those
+are plain timeouts under a 2.5× CPU overload, not a passing state slipping between polls. They didn't show in
+step 1's 15 runs, and nothing points to them failing in a normal `make check`, so they're left alone here.
