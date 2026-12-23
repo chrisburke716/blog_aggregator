@@ -75,3 +75,5 @@ different cause: `RemoveFeedButton` "confirming removes the feed…" twice (`fin
 feed')` hit its 1 s timeout), and `AddFeedButton` "adding a feed…" once (it hit the 5 s test timeout). Those
 are plain timeouts under a 2.5× CPU overload, not a passing state slipping between polls. They didn't show in
 step 1's 15 runs, and nothing points to them failing in a normal `make check`, so they're left alone here.
+
+**Step 4** Added the `hold()` rule to `docs/testing.md` (Frontend) and the frontend skill's Testing section.

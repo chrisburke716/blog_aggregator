@@ -92,6 +92,8 @@ across folders.
   `ArticleList.test.tsx`), the usual convention for Vitest/React.
 - Test what the user sees and does (text, roles, clicks). Avoid testing component internals.
 - MSW fakes the API at the network layer. Handlers return data shaped like the generated API types.
+- To assert a loading or pending state, hold the response open with `hold()` (`src/test/hold.ts`) and
+  release it after the assertion. A `delay()` races the assertion under load.
 - Every data-fetching view gets tests for its loading, error and empty states.
 - Playwright end-to-end tests later, only if needed.
 
