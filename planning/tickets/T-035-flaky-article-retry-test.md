@@ -74,6 +74,27 @@ times under the step-1 load, and no `hold()` test failed. Two runs (1 and 13) di
 different cause: `RemoveFeedButton` "confirming removes the feed…" twice (`findByRole('button', 'Remove
 feed')` hit its 1 s timeout), and `AddFeedButton` "adding a feed…" once (it hit the 5 s test timeout). Those
 are plain timeouts under a 2.5× CPU overload, not a passing state slipping between polls. They didn't show in
-step 1's 15 runs, and nothing points to them failing in a normal `make check`, so they're left alone here.
+step 1's 15 runs, and nothing points to them failing in a normal `make check`, so they're left alone here. Carried to T-036.
 
 **Step 4** Added the `hold()` rule to `docs/testing.md` (Frontend) and the frontend skill's Testing section.
+
+## Review
+`/multi-review` of PR #30, four reviewers (bugs, ponytail, spec, frontend). Verdict: ready after one fix.
+
+Fixed:
+- The two flakes that showed only under load weren't tracked anywhere, which breaks CLAUDE.md's rule that
+  deferred work goes into a ticket. All four reviewers flagged it. They're now
+  [T-036](T-036-load-timeouts-feed-button-tests.md).
+
+Dropped:
+- (bugs, med) "If the loading-state check fails, `release()` never runs, so the request stays held, and the
+  Retrying… tests skip `focusManager.setFocused(undefined)`." This only happens after a test has already
+  failed. The frontend reviewer checked: each test gets a fresh `QueryClient`, `afterEach(server.resetHandlers)`
+  drops the held handler, and a promise that never settles doesn't hang Vitest. The focus leak existed before
+  this change too.
+
+### Lessons
+- Repro under load first, then fix: the load loop both confirmed the cause and gave the proof for the fix.
+  The same loop also turned up a second, unrelated class of failure. A loaded loop belongs in any
+  flaky-test ticket.
+- Deferred findings go into a ticket while building, not after review: all four reviewers caught this one.
