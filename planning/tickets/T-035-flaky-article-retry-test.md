@@ -2,7 +2,7 @@
 id: T-035
 title: "Flaky test: article load error Retry"
 milestone: —
-status: todo
+status: in-progress
 blocked_by: []
 ---
 
@@ -22,3 +22,37 @@ the mocked response only takes `delay(50)`. Under full-suite load, the spinner c
   the spinner (a promise the handler awaits, resolved after the assertion), in both tests.
 - Grep other tests for `delay(` followed by a transient-state assertion and fix the same pattern.
 - Add the pattern to `docs/testing.md` or the frontend skill if it's general.
+
+## Plan
+Test-only change; nothing user-visible, so Manual QA will say there's nothing to run.
+
+Every site where an MSW handler `delay(...)`s so a test can catch a transient state:
+
+| File | Test | Transient assertion |
+|---|---|---|
+| `routes/article.test.tsx` | load error → Retry | `Loading article` spinner |
+| `routes/article.test.tsx` | refetch failing after success | `Retrying…` disabled |
+| `routes/allFeeds.test.tsx` | load error → Retry | `Loading articles` spinner |
+| `routes/allFeeds.test.tsx` | refetch failing after success | `Retrying…` disabled |
+| `routes/allFeeds.test.tsx` | Refresh disabled while it runs | `Refreshing…` disabled (sync `getBy` after the click) |
+| `routes/allFeeds.test.tsx` | list busy while next page loads | `aria-busy="true"`, Save disabled (sync `getBy`) |
+| `routes/suggestions.test.tsx` | skeleton while loading | `Loading articles` skeleton |
+
+Not changed: `AddFeedButton.test.tsx`'s `delay(50)` slows the refetch so a wrong implementation would flash
+"not followed"; it asserts an absence, and a slower machine only makes that check stricter.
+
+1. **Reproduce.** Run the frontend suite in a loop under CPU load (parallel busy processes) until the article
+   test fails, and log which assertion failed and how many runs it took. If it won't fail in ~30 runs, log
+   that and go on: the race is visible in the code.
+2. **`hold()` helper + article tests.** `src/test/hold.ts`: `hold()` returns `{ wait, release }`; a handler
+   `await wait` and the test calls `release()` after asserting the transient state. Convert both article
+   tests. Tests (behaviors unchanged): "Retry after a load error shows the loading state, then the article";
+   "Retry after a failed refetch shows Retrying…, then the article". Proof: the step-1 load loop passes with
+   no failures.
+3. **Other sites.** Convert the five `allFeeds` and `suggestions` sites in the table the same way. Proof: same
+   load loop, no failures.
+4. **Docs.** One rule in the frontend skill's Testing section and `docs/testing.md` Frontend: to assert a
+   loading/pending state, hold the response with `hold()` instead of `delay()`.
+
+### Open points
+None. No architecture exceptions needed; resolves no `Q-`/`D-`.
