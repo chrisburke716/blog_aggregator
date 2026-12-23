@@ -65,8 +65,9 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | [T-032](tickets/T-032-link-api.md) | API: links on articles, candidate feeds, suggestions from links | M7 | todo | T-031 |
 | [T-033](tickets/T-033-fe-linked-articles.md) | FE: linked articles, suggested feeds, follow | M7 | todo | T-032 |
 | [T-034](tickets/T-034-feed-graph.md) | Feed citation graph | M7 | todo | T-032 |
+| [T-035](tickets/T-035-flaky-article-retry-test.md) | Flaky test: article load error Retry | — | todo | — |
 
-M5 and M4 tickets written 2026-12-19 (T-021..T-024); M6 tickets 2026-12-21 (T-027..T-029); M7 tickets 2026-12-23 (T-030..T-034); M8+ still to write.
+M5 and M4 tickets written 2026-12-19 (T-021..T-024); M6 tickets 2026-12-21 (T-027..T-029); M7 tickets 2026-12-23 (T-030..T-034, plus T-035 flaky test); M8+ still to write.
 
 ---
 
