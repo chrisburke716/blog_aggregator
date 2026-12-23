@@ -2,7 +2,7 @@
 id: T-029
 title: "FE: Library view (Queue, Done)"
 milestone: M6
-status: in-progress
+status: done
 blocked_by: []
 ---
 
@@ -134,15 +134,16 @@ Dropped:
 Run from this worktree: `make dev` and `make dev-fe`, at the URLs they print.
 
 ### Walkthrough
-1. [ ] On Suggestions, click Save on two rows and Done on a third. Expected: each leaves the list with its
+Run by the user 2026-12-22: all pass. Undo putting the row at the top of the queue is accepted.
+1. [x] On Suggestions, click Save on two rows and Done on a third. Expected: each leaves the list with its
    snackbar. Click Undo on the last one: the row comes back and no second snackbar appears.
-2. [ ] Click Library in the nav. Expected: the nav reads Suggestions · Feeds · Library with Library in bold, the
+2. [x] Click Library in the nav. Expected: the nav reads Suggestions · Feeds · Library with Library in bold, the
    Queue tab is selected, and the two saved articles are listed, latest saved first, each with Save (pressed) and
    Done.
-3. [ ] Click Done on a queued article. Expected: it leaves the Queue with "Marked “<title>” done" and Undo.
-4. [ ] Click the Done tab. Expected: the URL ends in `?tab=done`, and the article you just finished is listed first
+3. [x] Click Done on a queued article. Expected: it leaves the Queue with "Marked “<title>” done" and Undo.
+4. [x] Click the Done tab. Expected: the URL ends in `?tab=done`, and the article you just finished is listed first
    with only a pressed Done button. Press Back: you're on Queue again.
-5. [ ] On Queue, click the pressed Save. Expected: the row leaves with "Removed “<title>” from the queue" and Undo;
+5. [x] On Queue, click the pressed Save. Expected: the row leaves with "Removed “<title>” from the queue" and Undo;
    Undo brings it back (at the top of the queue: Undo saves it again, so it counts as just saved).
 
 ### /qa checks
