@@ -55,7 +55,37 @@ Nothing here is user-visible: no app code, migration or stored data. The output 
      QA-staleness rule ignore it). Instead the run log checks the counts by hand on 3 articles.
 2. **Findings**: run it, write `## Findings` (numbers, proposed skip list, sample notes such as feeds only
    found at the site root, which answers T-031's discovery open point), and a recommended backfill scope.
-   Settled with the user (at the QA gate), then recorded in the decision log and T-031's `## Carried over`.
+   Settled with the user (at the QA gate), then recorded in the decision log and T-031's `## Review
+`/multi-review` 2026-12-23 (bugs, ponytail, spec; no frontend changes).
+
+Fixed:
+- Summary-cost deviation from the plan's 8k cap is now logged, with the capped figure shown. [bugs, ponytail, spec]
+- Volume table now shows real posts at ~75% precision next to the raw hit count. [ponytail, spec, bugs]
+- Site-root discovery: measured (14 of 115 `no_feed` hosts), which answers what plan step 2 promised. [spec]
+- (b)/(c) cutoffs compared `isoformat()`'s `T` against SQLite's space format; they now use the stored
+  format. [bugs, ponytail]
+- `except Exception` hid script bugs as `failed`; it now catches only HTTP errors. [bugs]
+- `site()` now uses `urlsplit().hostname`. [ponytail]
+- Docstring: `sqlite3 .backup` (keeps WAL rows) instead of `cp`. [bugs, ponytail]
+- `--no-skip` switch, so the skip list can be rechecked as open point 1 intended. [spec]
+- Fetch time comes from the sample's wall clock, not mean ÷ 8; the gap between (c) and (b) is explained. [bugs]
+
+Dropped:
+- `site()` treats subdomains as other sites (`blog.x.com` → `x.com`). It barely moves counts that only feed
+  a ratio, and T-031 stores own-site links anyway. [bugs, low]
+- `normalize_url` keeps http vs https as different URLs. That is app dedupe behavior, outside this spike;
+  T-031 can decide whether resolution maps them together. [bugs, low]
+- Crashes on empty inputs: a throwaway script over a known DB. [bugs, low]
+
+### Lessons
+- Run the false-positive check (what do the "hits" actually look like?) before writing the findings, not
+  after: run 1's Wikipedia hits and run 2's homepages both came from reading the hit list.
+- A cost estimate that departs from the plan's assumption needs a Build log line at the time; three
+  reviewers caught the same miss.
+- The plan promised to answer a neighbour ticket's open point. Plans should list those promises as explicit
+  checks, so they aren't dropped while writing up.
+
+## Carried over`.
 
 ### Open points
 1. **Where the script lives.** (a) committed under `planning/spikes/`, outside lint, tests and CI;
@@ -81,8 +111,10 @@ feed and passes 150 words) and 1 a GitHub gist. Image CDNs (`blogger.googleuserc
 non-HTML-path filter to the script, then resampled 200 from what was left (a second 200 fetches, 35 s), so
 the hit rate measures what T-031 will actually fetch.
 
-**Step 2** Findings written below from run 2; prices looked up 2026-12-23. The backfill scope is settled
-with the user at the QA gate.
+**Step 2** Findings written below from run 3 (run 2 plus the review fixes: the site-root check and
+wall-clock fetch time; same seed, same 42 hits). Prices looked up 2026-12-23. Deviation: summaries are priced
+on full uncapped text (the plan said T-021's 8k-char cap). Uncapped is the conservative choice, and both
+figures are shown. The backfill scope is settled with the user at the QA gate.
 
 ## Findings
 Data: worktree copy of `data/app.db`, 2026-12-23. 525 articles from `active` feeds published on or after
@@ -108,35 +140,43 @@ Data: worktree copy of `data/app.db`, 2026-12-23. 525 articles from `active` fee
 Plus a path filter: `.png .jpg .jpeg .gif .webp .svg .pdf .mp4 .zip`. In run 1, every skipped domain with 4+
 samples was 100% `no_feed`/`failed` (except Wikipedia, 8 of 8 false hits). `bsky.app`,
 `news.ycombinator.com`, `amazon.com` and `scholar.google.com` were also `no_feed` in run 2, but on fewer
-links; T-031 can add them cheaply.
+links. Add them, plus `lobste.rs`, `archive.is` and `pypi.org`, which only "pass" through a site-root feed
+(below). To recheck the list, run the script with `--no-skip`.
 
-### Resolution sample (run 2: 200 of the 1,809 non-skipped URLs, seed 30)
-- `article` **42 (21%, ±6 pts)**, `no_feed` 140 (70%), `not_article` 8 (4%), `failed` 10 (5%).
-- Mean fetch 0.9 s, so 200 URLs take 35 s on 8 threads.
+### Resolution sample (run 3: 200 of the 1,809 non-skipped URLs, seed 30)
+- `article` **42 (21%, ±6 pts)**, `no_feed` 141 (70%), `not_article` 8 (4%), `failed` 9 (4%).
+- 200 URLs take 16-35 s on 8 threads (two runs).
 - Precision: about 10 of the 42 hits are not blog posts: homepages or blog indexes (`will62794.github.io`,
   `dubroy.com/blog`, `daisyui.com`, `scattered-thoughts.net`), docs (`platform.openai.com/docs`,
   `aider.chat/docs`), a forum thread, a mailing-list post and an Amp thread page. **For T-031:** reject
   URLs whose path is empty, `/` or ends in `/blog`; that alone drops 4 of them. Expect ~75% of `article`
   hits to be real posts.
-- Notable `no_feed` sites: `anthropic.com` (4), `openai.com` (3), `epoch.ai` (4), `brooker.co.za` (2). The
-  page doesn't advertise a feed. I didn't measure whether the site root does, so T-031's discovery open
-  point stays open; a root check on the ~140 `no_feed` URLs is a cheap first step there.
+- Site root (T-031's discovery open point): of 115 `no_feed` hosts, **14 advertise a feed at `/`**. About 8
+  are real blogs (`answer.ai`, `emptysqua.re`, `epoch.ai`, `hamel.dev`, `hillelwayne.com`, `lethain.com`,
+  `sunshowers.io`, `foundation.tlapl.us`). The rest are aggregators or project sites (`news.ycombinator.com`,
+  `lobste.rs`, `archive.is`, `pypi.org`, `mlflow.org`, `pytorch.org`). A root fallback would add roughly
+  +4 pts of hits (not measured end to end), provided the aggregators are skip-listed. `anthropic.com`,
+  `openai.com` and `brooker.co.za` advertise no feed on the page or at the root.
 - Extracted article text: mean 3,011 words, median 1,458.
 
-### Volume (URLs left after the skip list × 21%)
-| Option | Fetches | Linked articles | Fetch time (8 threads) |
+### Volume (URLs left after the skip list × 21%; real posts at ~75% of hits)
+| Option | Fetches | Linked articles (real posts) | Fetch time (8 threads) |
 |---|---|---|---|
-| (a) all post-cutoff | 1,809 | ~380 | ~3-4 min |
-| (b) last 12 months | 1,013 | ~213 | ~2 min |
-| (c) going forward | ~162 / month | ~34 / month | seconds per poll |
+| (a) all post-cutoff | 1,809 | ~380 (~285) | ~2-5 min |
+| (b) last 12 months | 1,013 | ~213 (~160) | ~1-3 min |
+| (c) going forward | ~163 / month | ~34 (~25) / month | seconds per poll |
 
-Candidate-feed fetches (one per new site, for entry content) add at most one fetch per hit.
+Candidate-feed fetches (one per new site, for entry content) add at most one fetch per hit. (c) runs at
+twice (b)'s monthly average because feeds only expose their latest entries: Simon Willison's feed holds 44
+articles from the last 91 days and the same 44 for the year. So (a) and (b) cover only what feeds still
+carry, and the 3-month rate is the better forward estimate.
 
 ### Cost
 Prices (2026-12-23): Decisions API `gpt-6-luna` $0.042 in / $0 out (T-021); chat `gpt-6-luna` $0.10 / $0.50;
 `gpt-6-terra` $1 / $5 per 1M tokens. The model ID is listed as **`gpt-6.1-terra`**, so T-024 should check
 the ID. Scoring: ~2k tokens per article (T-021's capped shape). Summaries: full text, uncapped
 (3,011 words ≈ 4k tokens + ~300 prompt in, ~300 out), so ~$0.0006 per article on Luna and ~$0.006 on Terra.
+With T-021's 8k-char cap (~2.3k in), summaries cost about 60% of the figures below.
 
 | Option | Scoring (Decisions, Luna) | Summaries, Luna | Summaries, Terra |
 |---|---|---|---|
@@ -148,9 +188,70 @@ the ID. Scoring: ~2k tokens per article (T-021's capped shape). Summaries: full 
 **(a) all post-cutoff, then (c) going forward.** Even with Terra summaries for every linked article it
 costs under $3 once and ~$0.20/month, and the fetches take minutes. Neither cost nor time separates the
 options, so take the most suggestions. Ship T-031 with the skip list and path filter above, plus the
-homepage/`/blog` path rule.
+homepage/`/blog` path rule. For discovery, use the page then the site root (T-031's lean), with the
+aggregators added to the skip list.
 
 *Scope: pending the user's answer at the QA gate.*
 
+## Review
+`/multi-review` 2026-12-23 (bugs, ponytail, spec; no frontend changes).
+
+Fixed:
+- Summary-cost deviation from the plan's 8k cap is now logged, with the capped figure shown. [bugs, ponytail, spec]
+- Volume table now shows real posts at ~75% precision next to the raw hit count. [ponytail, spec, bugs]
+- Site-root discovery: measured (14 of 115 `no_feed` hosts), which answers what plan step 2 promised. [spec]
+- (b)/(c) cutoffs compared `isoformat()`'s `T` against SQLite's space format; they now use the stored
+  format. [bugs, ponytail]
+- `except Exception` hid script bugs as `failed`; it now catches only HTTP errors. [bugs]
+- `site()` now uses `urlsplit().hostname`. [ponytail]
+- Docstring: `sqlite3 .backup` (keeps WAL rows) instead of `cp`. [bugs, ponytail]
+- `--no-skip` switch, so the skip list can be rechecked as open point 1 intended. [spec]
+- Fetch time comes from the sample's wall clock, not mean ÷ 8; the gap between (c) and (b) is explained. [bugs]
+
+Dropped:
+- `site()` treats subdomains as other sites (`blog.x.com` → `x.com`). It barely moves counts that only feed
+  a ratio, and T-031 stores own-site links anyway. [bugs, low]
+- `normalize_url` keeps http vs https as different URLs. That is app dedupe behavior, outside this spike;
+  T-031 can decide whether resolution maps them together. [bugs, low]
+- Crashes on empty inputs: a throwaway script over a known DB. [bugs, low]
+
+### Lessons
+- Run the false-positive check (what do the "hits" actually look like?) before writing the findings, not
+  after: run 1's Wikipedia hits and run 2's homepages both came from reading the hit list.
+- A cost estimate that departs from the plan's assumption needs a Build log line at the time; three
+  reviewers caught the same miss.
+- The plan promised to answer a neighbour ticket's open point. Plans should list those promises as explicit
+  checks, so they aren't dropped while writing up.
+
 ## Carried over
-None yet: once the scope is settled, the skip list, path rules and scope go into T-031's `## Carried over`.
+None yet: once the scope is settled, the skip list, path rules and scope go into T-031's `## Review
+`/multi-review` 2026-12-23 (bugs, ponytail, spec; no frontend changes).
+
+Fixed:
+- Summary-cost deviation from the plan's 8k cap is now logged, with the capped figure shown. [bugs, ponytail, spec]
+- Volume table now shows real posts at ~75% precision next to the raw hit count. [ponytail, spec, bugs]
+- Site-root discovery: measured (14 of 115 `no_feed` hosts), which answers what plan step 2 promised. [spec]
+- (b)/(c) cutoffs compared `isoformat()`'s `T` against SQLite's space format; they now use the stored
+  format. [bugs, ponytail]
+- `except Exception` hid script bugs as `failed`; it now catches only HTTP errors. [bugs]
+- `site()` now uses `urlsplit().hostname`. [ponytail]
+- Docstring: `sqlite3 .backup` (keeps WAL rows) instead of `cp`. [bugs, ponytail]
+- `--no-skip` switch, so the skip list can be rechecked as open point 1 intended. [spec]
+- Fetch time comes from the sample's wall clock, not mean ÷ 8; the gap between (c) and (b) is explained. [bugs]
+
+Dropped:
+- `site()` treats subdomains as other sites (`blog.x.com` → `x.com`). It barely moves counts that only feed
+  a ratio, and T-031 stores own-site links anyway. [bugs, low]
+- `normalize_url` keeps http vs https as different URLs. That is app dedupe behavior, outside this spike;
+  T-031 can decide whether resolution maps them together. [bugs, low]
+- Crashes on empty inputs: a throwaway script over a known DB. [bugs, low]
+
+### Lessons
+- Run the false-positive check (what do the "hits" actually look like?) before writing the findings, not
+  after: run 1's Wikipedia hits and run 2's homepages both came from reading the hit list.
+- A cost estimate that departs from the plan's assumption needs a Build log line at the time; three
+  reviewers caught the same miss.
+- The plan promised to answer a neighbour ticket's open point. Plans should list those promises as explicit
+  checks, so they aren't dropped while writing up.
+
+## Carried over`.

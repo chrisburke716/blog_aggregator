@@ -1,7 +1,9 @@
 """T-030 spike: link volume, resolution hit rate and LLM cost of first-order linked articles.
 
-Run from the repo root (fetches 200 live pages):
-    cp data/app.db /tmp/t030.db && uv run --project backend python planning/spikes/t030_links.py /tmp/t030.db
+Run from the repo root (fetches 200 live pages, plus one site root per `no_feed` host):
+    sqlite3 data/app.db ".backup $SCRATCH/t030.db"
+    uv run --project backend python planning/spikes/t030_links.py $SCRATCH/t030.db [--no-skip]
+--no-skip samples without SKIP and NON_HTML, to recheck the skip list.
 """
 
 import random
@@ -14,6 +16,8 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit
+
+import httpx2 as httpx
 
 from blog_aggregator.clients.feed import default_http_client
 from blog_aggregator.ingestion.dedupe import normalize_url
@@ -56,8 +60,7 @@ def links(html: str, base: str) -> set[str]:
 
 
 def site(url: str) -> str:
-    host = urlsplit(url).netloc.split("@")[-1].split(":")[0]
-    return host.removeprefix("www.")
+    return (urlsplit(url).hostname or "").removeprefix("www.")
 
 
 def skipped(url: str) -> bool:
@@ -77,7 +80,7 @@ def resolve(http, url: str) -> tuple[str, int, float]:
             content = extract(page, str(r.url))
             words = (content.word_count or 0) if content else 0
             status = "article" if words >= MIN_WORDS else "not_article"
-    except Exception:
+    except httpx.HTTPError:
         status, words = "failed", 0
     return status, words, time.monotonic() - start
 
@@ -86,7 +89,16 @@ def pct(n: int, d: int) -> str:
     return f"{n} ({100 * n / d:.0f}%)" if d else "0"
 
 
-def main(db_path: str) -> None:
+def root_has_feed(http: httpx.Client, url: str) -> bool:
+    root = f"{urlsplit(url).scheme}://{urlsplit(url).netloc}/"
+    try:
+        r = http.get(root)
+        return r.is_success and bool(feed_links(r.content, str(r.url)))
+    except httpx.HTTPError:
+        return False
+
+
+def main(db_path: str, use_skip: bool) -> None:
     db = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
     rows = db.execute(
         "select d.url, d.published_at, d.content_html from document d join feed f on f.id = d.feed_id"
@@ -96,7 +108,8 @@ def main(db_path: str) -> None:
     known = {normalize_url(u) for (u,) in db.execute("select url from document")}
 
     now = datetime.now(UTC)
-    year_ago, quarter_ago = (now - timedelta(days=365)).isoformat(), (now - timedelta(days=91)).isoformat()
+    # published_at is stored as "YYYY-MM-DD HH:MM:SS.ffffff"; isoformat's "T" would sort after the boundary day.
+    year_ago, quarter_ago = (f"{now - timedelta(days=d):%Y-%m-%d %H:%M:%S}" for d in (365, 91))
     per_article, internal, external_by_article = [], 0, []
     for url, published, html in rows:
         found = links(html, url) - {normalize_url(url)}
@@ -109,7 +122,7 @@ def main(db_path: str) -> None:
     distinct = set(all_links)
     already = distinct & known
     unknown = sorted(distinct - known)
-    skip = {u for u in unknown if skipped(u)}
+    skip = {u for u in unknown if skipped(u)} if use_skip else set()
     to_fetch = sorted(set(unknown) - skip)
     domains = Counter(site(u) for u in all_links)
 
@@ -131,6 +144,9 @@ def main(db_path: str) -> None:
         t0 = time.monotonic()
         results = list(pool.map(lambda u: resolve(http, u), sample))
         wall = time.monotonic() - t0
+        no_feed_hosts = {site(u): u for u, (st, _, _) in zip(sample, results, strict=True) if st == "no_feed"}
+        root_hits = sorted(h for h, ok in zip(no_feed_hosts, pool.map(lambda u: root_has_feed(http, u),
+                                                                   no_feed_hosts.values()), strict=True) if ok)
     statuses = Counter(s for s, _, _ in results)
     words = [w for s, w, _ in results if s == "article"]
     hit = statuses["article"] / len(sample)
@@ -139,6 +155,8 @@ def main(db_path: str) -> None:
           f" mean fetch {statistics.mean(t for *_, t in results):.1f}s)\n")
     for s in ("article", "no_feed", "not_article", "failed"):
         print(f"- {s}: {pct(statuses[s], len(sample))}")
+    print(f"- `no_feed` hosts whose site root advertises a feed: {len(root_hits)} of {len(no_feed_hosts)}:"
+          f" {', '.join(root_hits)}")
     if words:
         print(f"- article words: mean {statistics.mean(words):.0f}, median {statistics.median(words):.0f}")
     by_domain: dict[str, Counter[str]] = {}
@@ -154,10 +172,10 @@ def main(db_path: str) -> None:
     for label, n in (("(a) all post-cutoff", len(to_fetch)), ("(b) last 12 months", len(distinct_since(year_ago))),
                      ("(c) per month, going forward", quarter / 3)):
         print(f"- {label}: {n:.0f} fetches → ~{n * hit:.0f} linked articles,"
-              f" ~{n * statistics.mean(t for *_, t in results) / 8 / 60:.1f} min on 8 threads")
+              f" ~{n * wall / len(sample) / 60:.1f} min on 8 threads (sample wall-clock rate)")
     print("\nArticles found: " + ", ".join(u for u, (st, _, _) in zip(sample, results, strict=True) if st == "article"))
     print(f"\nMean article words (for cost): {statistics.mean(words) if words else 0:.0f}")
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1], "--no-skip" not in sys.argv)
