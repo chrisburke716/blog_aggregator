@@ -23,6 +23,9 @@ function RootLayout() {
           <NavLink to="/feeds" activeOptions={{ includeSearch: false }}>
             Feeds
           </NavLink>
+          <NavLink to="/library" activeOptions={{ includeSearch: false }}>
+            Library
+          </NavLink>
         </Toolbar>
       </AppBar>
       {/* No Container here: list pages are wider than reading pages, so each layout picks its own width. */}

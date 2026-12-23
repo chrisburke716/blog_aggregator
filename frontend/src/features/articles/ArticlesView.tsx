@@ -11,11 +11,12 @@ import {
   type DocumentAction,
   type DocumentListParams,
   reverseAction,
-  type RowAction,
+  type UndoableAction,
   useDocumentAction,
   useDocuments,
 } from '../../api/documents';
 import { type ActionNotice, ActionSnackbar } from './ActionSnackbar';
+import type { ArticleButton } from './ArticleActions';
 import { ArticleList } from './ArticleList';
 
 const PAGE_SIZE = 25;
@@ -25,14 +26,17 @@ type Props = {
   page: number;
   onPageChange: (page: number) => void;
   emptyText: string;
+  actions?: readonly ArticleButton[];
   /** The list's filters drop a row once it's acted on, so offer Undo. Elsewhere the row's buttons undo it. */
   undoable?: boolean;
 };
 
-const actionText: Record<RowAction, (title: string) => string> = {
+const actionText: Record<UndoableAction, (title: string) => string> = {
   save: (t) => `Saved “${t}”`,
   dismiss: (t) => `Dismissed “${t}”`,
   done: (t) => `Marked “${t}” done`,
+  unsave: (t) => `Removed “${t}” from the queue`,
+  undone: (t) => `Marked “${t}” not done`,
 };
 
 export function ArticlesView({ undoable = false, ...listProps }: Props) {
@@ -46,23 +50,24 @@ export function ArticlesView({ undoable = false, ...listProps }: Props) {
     setOpen(true);
   }
 
-  function handleAction(doc: Schemas['DocumentListItem'], action: DocumentAction) {
+  // `undo` marks the reverse move, which must not offer its own Undo.
+  function handleAction(doc: Schemas['DocumentListItem'], action: DocumentAction, undo = false) {
     act.mutate(
       { id: doc.id, action },
       {
         onSuccess: () => {
-          if (undoable && action in actionText) {
-            const rowAction = action as RowAction;
+          if (undoable && !undo && action in actionText) {
+            const undoableAction = action as UndoableAction;
             let undone = false;
             show({
               severity: 'success',
-              text: actionText[rowAction](doc.title ?? 'Untitled'),
+              text: actionText[undoableAction](doc.title ?? 'Untitled'),
               onUndo: () => {
                 // A double click lands before the re-render that disables the button.
                 if (undone) return;
                 undone = true;
                 setOpen(false);
-                handleAction(doc, reverseAction[rowAction]);
+                handleAction(doc, reverseAction[undoableAction], true);
               },
             });
           }
@@ -92,7 +97,15 @@ type ListBodyProps = Omit<Props, 'undoable'> & {
   onAction: (doc: Schemas['DocumentListItem'], action: DocumentAction) => void;
 };
 
-function ListBody({ filters, page, onPageChange, emptyText, actionsDisabled, onAction }: ListBodyProps) {
+function ListBody({
+  filters,
+  page,
+  onPageChange,
+  emptyText,
+  actions,
+  actionsDisabled,
+  onAction,
+}: ListBodyProps) {
   const { data, error, isPending, isFetching, isPlaceholderData, refetch } = useDocuments({
     ...filters,
     limit: PAGE_SIZE,
@@ -139,6 +152,7 @@ function ListBody({ filters, page, onPageChange, emptyText, actionsDisabled, onA
       <ArticleList
         items={data.items}
         loading={isPlaceholderData}
+        actions={actions}
         actionsDisabled={actionsDisabled || isPlaceholderData}
         onAction={onAction}
       />

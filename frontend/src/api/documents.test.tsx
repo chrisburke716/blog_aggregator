@@ -49,8 +49,12 @@ test('a refused move shows the server message', async () => {
   expect(result.current.error?.message).toBe("Can't save a dismissed article");
 });
 
-test('each row action has a reverse move', () => {
-  expect(reverseAction.save).toBe('unsave');
-  expect(reverseAction.dismiss).toBe('undismiss');
-  expect(reverseAction.done).toBe('undone');
+test('each undoable action has the reverse move that brings the row back', () => {
+  expect(reverseAction).toEqual({
+    save: 'unsave',
+    dismiss: 'undismiss',
+    done: 'undone',
+    unsave: 'save',
+    undone: 'done',
+  });
 });

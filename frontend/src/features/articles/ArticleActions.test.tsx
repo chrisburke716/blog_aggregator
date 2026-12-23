@@ -2,14 +2,14 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Schemas } from '../../api/client';
 import { renderWithProviders } from '../../test/render';
-import { ArticleActions } from './ArticleActions';
+import { type ArticleButton, ArticleActions } from './ArticleActions';
 
 type Doc = Pick<Schemas['DocumentListItem'], 'id' | 'title' | 'triage' | 'done_at'>;
 const doc = (d: Partial<Doc>): Doc => ({ id: 1, title: 'A post', triage: 'new', done_at: null, ...d });
 
-function setup(d: Partial<Doc>, showDismiss = true) {
+function setup(d: Partial<Doc>, actions?: ArticleButton[]) {
   const onAction = vi.fn();
-  renderWithProviders(<ArticleActions doc={doc(d)} showDismiss={showDismiss} onAction={onAction} />);
+  renderWithProviders(<ArticleActions doc={doc(d)} actions={actions} onAction={onAction} />);
   return onAction;
 }
 
@@ -45,8 +45,7 @@ test('a dismissed article can be undismissed but not saved', async () => {
   expect(onAction.mock.calls).toEqual([['undismiss']]);
 });
 
-test('without dismiss, only save and done show', () => {
-  setup({}, false);
-  expect(screen.queryByRole('button', { name: 'Dismiss' })).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
+test('a row shows only the buttons asked for', () => {
+  setup({ done_at: '2026-12-22T10:00:00Z' }, ['done']);
+  expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Done']);
 });

@@ -148,7 +148,8 @@ Feed content is untrusted. The backend sanitizes it with nh3, and the frontend s
 ## Routing
 - Route search params (validated with a schema in the route definition) hold filter and pagination state,
   so the back button and shared links work.
-- Navigate with the router's `Link` and `useNavigate`, never `window.location`.
+- Navigate with the router's `Link` and `useNavigate`, never `window.location`. An MUI component that navigates
+  (a nav link, a `Tab`) is wrapped once with `createLink` (`NavLink`, Library's `TabLink`), so the URL holds the state.
 - Unknown paths render the root route's `notFoundComponent` (`routes/__root.tsx`) inside the shell.
 
 ## Testing
