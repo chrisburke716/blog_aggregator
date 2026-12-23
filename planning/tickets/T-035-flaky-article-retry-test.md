@@ -56,3 +56,5 @@ Not changed: `AddFeedButton.test.tsx`'s `delay(50)` slows the refetch so a wrong
 
 ### Open points
 None. No architecture exceptions needed; resolves no `Q-`/`D-`.
+
+*Go-ahead 2026-12-23*
