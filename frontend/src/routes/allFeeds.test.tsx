@@ -1,10 +1,11 @@
 import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { delay, http, HttpResponse } from 'msw';
+import { http, HttpResponse } from 'msw';
 import type { Schemas } from '../api/client';
 import { fakeDocumentsApi } from '../test/fakeDocumentsApi';
 import { summaries } from '../test/handlers';
+import { hold } from '../test/hold';
 import { renderRoute } from '../test/render';
 import { server } from '../test/server';
 
@@ -102,14 +103,16 @@ test('a load error shows an alert, and Retry before any success shows loading ag
   renderRoute('/feeds');
   expect(await screen.findByText(/Couldn't load articles \(500\)/)).toBeInTheDocument();
 
+  const response = hold();
   server.use(
     http.get('/api/documents', async () => {
-      await delay(50); // long enough to see the retry's loading state
+      await response.wait;
       return page(summaries);
     }),
   );
   await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(await screen.findByRole('status', { name: 'Loading articles' })).toBeInTheDocument();
+  response.release();
   expect(await screen.findAllByRole('listitem')).toHaveLength(2);
 });
 
@@ -125,14 +128,16 @@ test('a refetch failing after a success keeps the error and shows Retrying… wh
   });
   expect(await screen.findByText(/Couldn't load articles \(503\)/)).toBeInTheDocument();
 
+  const response = hold();
   server.use(
     http.get('/api/documents', async () => {
-      await delay(50);
+      await response.wait;
       return page(summaries);
     }),
   );
   await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(await screen.findByRole('button', { name: 'Retrying…' })).toBeDisabled();
+  response.release();
   expect(await screen.findAllByRole('listitem')).toHaveLength(2);
   focusManager.setFocused(undefined);
 });
@@ -149,9 +154,10 @@ const result = (r: Partial<Schemas['RefreshResponse']>): Schemas['RefreshRespons
 
 test('Refresh is disabled while it runs, then reloads the list on page 1 and reports new articles', async () => {
   let refreshed = false;
+  const response = hold();
   server.use(
     http.post('/api/feeds/refresh', async () => {
-      await delay(50);
+      await response.wait;
       refreshed = true;
       return HttpResponse.json([result({ new: 2 }), result({ feed_id: 2, new: 1 })]);
     }),
@@ -164,6 +170,7 @@ test('Refresh is disabled while it runs, then reloads the list on page 1 and rep
 
   await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
   expect(screen.getByRole('button', { name: 'Refreshing…' })).toBeDisabled();
+  response.release();
 
   expect(await screen.findByRole('link', { name: 'Fresh post' })).toBeInTheDocument();
   expect(router.state.location.search).toEqual({});
@@ -223,9 +230,10 @@ test('the refresh message keeps its text while it closes', async () => {
 });
 
 test('the list is marked busy while the next page loads', async () => {
+  const response = hold();
   server.use(
     http.get('/api/documents', async ({ request }) => {
-      if (new URL(request.url).searchParams.get('offset') === '25') await delay(100);
+      if (new URL(request.url).searchParams.get('offset') === '25') await response.wait;
       return page(summaries, 30);
     }),
   );
@@ -234,6 +242,7 @@ test('the list is marked busy while the next page loads', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Go to page 2' }));
   expect(screen.getByRole('list', { name: 'Articles' })).toHaveAttribute('aria-busy', 'true');
   expect(screen.getAllByRole('button', { name: 'Save' })[0]).toBeDisabled();
+  response.release();
   await waitFor(() =>
     expect(screen.getByRole('list', { name: 'Articles' })).toHaveAttribute('aria-busy', 'false'),
   );

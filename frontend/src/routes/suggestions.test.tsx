@@ -1,9 +1,10 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { delay, http, HttpResponse } from 'msw';
+import { http, HttpResponse } from 'msw';
 import type { Schemas } from '../api/client';
 import { fakeDocumentsApi } from '../test/fakeDocumentsApi';
 import { summaries } from '../test/handlers';
+import { hold } from '../test/hold';
 import { renderRoute } from '../test/render';
 import { server } from '../test/server';
 
@@ -30,14 +31,16 @@ test('Suggestions asks for untriaged, not done, scored articles by priority', as
 });
 
 test('Suggestions shows a skeleton while loading', async () => {
+  const response = hold();
   server.use(
     http.get('/api/documents', async () => {
-      await delay(50);
+      await response.wait;
       return page(summaries);
     }),
   );
   renderRoute('/');
   expect(await screen.findByLabelText('Loading articles')).toBeInTheDocument();
+  response.release();
   await screen.findAllByRole('listitem');
 });
 

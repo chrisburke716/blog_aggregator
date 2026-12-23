@@ -159,6 +159,8 @@ states). Specifics:
   or MUI internals.
 - `userEvent` for interaction, `findBy...` to wait for async results.
 - Handlers live in `src/test/handlers.ts`; override per test with `server.use(...)` for error and empty cases.
+- Asserting a loading/pending state: the handler awaits `hold()`'s `wait` (`src/test/hold.ts`), the test calls
+  `release()` after the assertion. Never `delay()` for this: under load the state can come and go between polls.
 - Render with `renderWithProviders` from `src/test/render.tsx`: a fresh `QueryClient` with `retry: false`.
 - Test pages through the real route tree with `renderRoute(path)` from `src/test/render.tsx` (see
   `routes/allFeeds.test.tsx`); components without router hooks render directly with `renderWithProviders`.
