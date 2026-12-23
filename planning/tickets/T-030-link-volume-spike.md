@@ -72,8 +72,9 @@ No architecture exceptions needed: the script reads a copy of the DB and writes 
 *Go-ahead 2026-12-23*
 
 ## Build log
-**Step 1** Script `planning/spikes/t030_links.py`. No red run: throwaway script with no tests, as planned. I
-checked it by hand: in 3 articles the per-article link counts matched their `<a href>`s. First run (200 URLs from
+**Step 1** Script `planning/spikes/t030_links.py`. No red run: throwaway script with no tests, as planned. Checked by
+hand on 3 murat articles from March 2026: a regex count of their `<a href>`s (2, 9, 8) matches the script's distinct
+links. First run (200 URLs from
 everything still to resolve): 10% `article`, but 8 of those 20 were Wikipedia (it advertises a recent-changes
 feed and passes 150 words) and 1 a GitHub gist. Image CDNs (`blogger.googleusercontent.com`,
 `substackcdn.com`) carried 1,235 links, all `no_feed`. Deviation: I added the proposed skip list and a
