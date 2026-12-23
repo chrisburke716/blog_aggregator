@@ -85,6 +85,18 @@ Dropped:
 - The plan promised to answer a neighbour ticket's open point. Plans should list those promises as explicit
   checks, so they aren't dropped while writing up.
 
+## Manual QA
+Nothing to run in the app: the change is a planning script and findings, and the app behaves exactly as before.
+So there's no `/qa` run and no explainer. The one user step is the decision the ticket's Output asks for.
+
+### Walkthrough
+1. [ ] Read `## Findings` and settle the backfill scope for T-031 (recommended: all post-cutoff, then going
+   forward; page then site-root discovery; the skip list and path rules as proposed). Expected: an answer
+   recorded under "Scope", then a decision-log row and T-031 `## Carried over`.
+
+### /qa checks
+None: nothing to run.
+
 ## Carried over`.
 
 ### Open points
@@ -176,7 +188,7 @@ Prices (2026-12-23): Decisions API `gpt-6-luna` $0.042 in / $0 out (T-021); chat
 `gpt-6-terra` $1 / $5 per 1M tokens. The model ID is listed as **`gpt-6.1-terra`**, so T-024 should check
 the ID. Scoring: ~2k tokens per article (T-021's capped shape). Summaries: full text, uncapped
 (3,011 words ≈ 4k tokens + ~300 prompt in, ~300 out), so ~$0.0006 per article on Luna and ~$0.006 on Terra.
-With T-021's 8k-char cap (~2.3k in), summaries cost about 60% of the figures below.
+With T-021's 8k-char cap (~2.3k in), summaries cost about 65% of the figures below.
 
 | Option | Scoring (Decisions, Luna) | Summaries, Luna | Summaries, Terra |
 |---|---|---|---|
