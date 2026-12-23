@@ -98,3 +98,7 @@ Dropped:
   The same loop also turned up a second, unrelated class of failure. A loaded loop belongs in any
   flaky-test ticket.
 - Deferred findings go into a ticket while building, not after review: all four reviewers caught this one.
+
+## Manual QA
+Nothing to run: the change is test code and docs only, and the app behaves exactly as before. The proof is the
+load loops in the Build log plus `make check`. So there's no walkthrough, no `/qa` run and no explainer.
