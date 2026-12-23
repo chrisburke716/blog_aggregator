@@ -65,7 +65,7 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | [T-032](tickets/T-032-link-api.md) | API: links on articles, candidate feeds, suggestions from links | M7 | todo | T-031 |
 | [T-033](tickets/T-033-fe-linked-articles.md) | FE: linked articles, suggested feeds, follow | M7 | todo | T-032 |
 | [T-034](tickets/T-034-feed-graph.md) | Feed citation graph | M7 | todo | T-032 |
-| [T-035](tickets/T-035-flaky-article-retry-test.md) | Flaky test: article load error Retry | — | in-progress | — |
+| [T-035](tickets/T-035-flaky-article-retry-test.md) | Flaky test: article load error Retry | — | done | — |
 | [T-036](tickets/T-036-load-timeouts-feed-button-tests.md) | Test timeouts under CPU load: feed add/remove tests | — | todo | — |
 
 M5 and M4 tickets written 2026-12-19 (T-021..T-024); M6 tickets 2026-12-21 (T-027..T-029); M7 tickets 2026-12-23 (T-030..T-034, plus T-035 flaky test); M8+ still to write.
@@ -112,6 +112,7 @@ M5 and M4 tickets written 2026-12-19 (T-021..T-024); M6 tickets 2026-12-21 (T-02
 
 | Date | ID | Decision | Notes |
 |------|----|----------|-------|
+| 2026-12-23 | T-035 | Frontend tests that assert a loading or pending state hold the MSW response with `hold()` (`src/test/hold.ts`) and release it after the assertion; never `delay()` for this | `delay()` raced the assertion under load. docs/testing.md Frontend; frontend skill Testing. Load-only timeouts in the feed button tests carried to [T-036](tickets/T-036-load-timeouts-feed-button-tests.md) |
 | 2026-12-23 | M7 | First-order links only: links are extracted from articles of followed feeds, never from linked articles. A link becomes a document only if its page advertises a feed (`<link rel="alternate">`), extracts as 150+ words and isn't on a domain skip list; it gets a `candidate` feed and `source=link`. Non-feed links are ignored, so M7 needs no feedless documents. No LLM link classification: relevance scoring sinks junk | [T-031](tickets/T-031-link-resolution.md); architecture.md "Candidate feeds" |
 | 2026-12-23 | M7 | Linked articles are scored whatever their publish date (exception to Q-13's cutoff for `source=link`). Candidate feeds' articles show in Suggestions, Library and the candidate feed's page, not in All feeds (changes T-010's removed-only rule). Following a candidate makes feed ingestion match existing documents by URL too. Declining suggested feeds deferred (Q-11) | [T-031](tickets/T-031-link-resolution.md), [T-032](tickets/T-032-link-api.md) |
 | 2026-12-23 | M7 | Backfill scope for link extraction waits on a volume and cost spike (T-030: linked articles, scoring cost, summary cost on `gpt-6-luna`/`gpt-6-terra`). Feed citation graph uses `react-force-graph-2d` (T-034) | [T-030](tickets/T-030-link-volume-spike.md) |
