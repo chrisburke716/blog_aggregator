@@ -13,6 +13,7 @@ import { useFeeds } from '../../api/feeds';
 import { feedName } from '../../format';
 import { AddFeedButton } from './AddFeedButton';
 import { ImportOpmlButton } from './ImportOpmlButton';
+import { SuggestedFeeds } from './SuggestedFeeds';
 
 // The List components are divs, not ul: the items are links, and a ul may only hold li.
 const NavItem = createLink(ListItemButton);
@@ -33,6 +34,7 @@ export function FeedSidebar() {
         </NavItem>
       </List>
       <FeedLinks />
+      <SuggestedFeeds />
     </Box>
   );
 }

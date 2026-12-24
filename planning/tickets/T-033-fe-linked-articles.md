@@ -107,3 +107,7 @@ the plan named rows only; one component keeps them the same).
 **Step 3** Red: the link-order and "Linked from" tests failed, with no "Linked articles" region and no "Linked from"
 text. Added `LinkedArticles` (a section labelled by its h2, rows using `SourceLine`) and `LinkedFrom` (one line
 under the byline). Both render nothing when their list is empty.
+
+**Step 4** Red: all 6 new sidebar tests failed, with no "Suggested feeds" region. Added `SuggestedFeeds` (a section
+under the followed list): skeleton, error + Retry, empty sentence, the first 10 with "Show all (N)" / "Show fewer",
+and "N saved · cited by M" per feed.
