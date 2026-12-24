@@ -1,9 +1,17 @@
 from collections.abc import Collection
 
-from sqlalchemy import select, update
-from sqlalchemy.orm import Session
+from sqlalchemy import Select, func, select, update
+from sqlalchemy.orm import Session, contains_eager
 
-from blog_aggregator.models import DocumentLink, LinkStatus
+from blog_aggregator.models import Document, DocumentLink, Feed, FeedStatus, LinkStatus
+
+
+def _shown(query: Select[Document], exclude_feed_status: FeedStatus) -> Select[Document]:
+    return (
+        query.outerjoin(Feed, Document.feed_id == Feed.id)
+        .where(Feed.status.is_distinct_from(exclude_feed_status))
+        .options(contains_eager(Document.feed))
+    )
 
 
 class DocumentLinkRepo:
@@ -41,4 +49,35 @@ class DocumentLinkRepo:
             update(DocumentLink)
             .where(DocumentLink.url == url, DocumentLink.status == LinkStatus.PENDING)
             .values(status=status, target_document_id=target_document_id)
+        )
+
+    def targets(self, document_id: int, *, exclude_feed_status: FeedStatus) -> list[Document]:
+        """Articles this document links to, in the order it first links them."""
+        first = (
+            select(DocumentLink.target_document_id, func.min(DocumentLink.id).label("first_id"))
+            .where(
+                DocumentLink.from_document_id == document_id,
+                DocumentLink.status == LinkStatus.ARTICLE,
+                DocumentLink.target_document_id != document_id,
+            )
+            .group_by(DocumentLink.target_document_id)
+            .subquery()
+        )
+        query = select(Document).join(first, first.c.target_document_id == Document.id)
+        return list(
+            self._session.scalars(_shown(query, exclude_feed_status).order_by(first.c.first_id))
+        )
+
+    def sources(self, document_id: int, *, exclude_feed_status: FeedStatus) -> list[Document]:
+        """Articles linking to this document, newest first."""
+        linking = select(DocumentLink.from_document_id).where(
+            DocumentLink.target_document_id == document_id,
+            DocumentLink.status == LinkStatus.ARTICLE,
+        )
+        query = select(Document).where(Document.id.in_(linking), Document.id != document_id)
+        newest = func.coalesce(Document.published_at, Document.created_at).desc()
+        return list(
+            self._session.scalars(
+                _shown(query, exclude_feed_status).order_by(newest, Document.id.desc())
+            )
         )

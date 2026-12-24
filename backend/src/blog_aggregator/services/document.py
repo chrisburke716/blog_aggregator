@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from blog_aggregator.models import Document, FeedStatus, Rating, Triage
 from blog_aggregator.models.base import utcnow
 from blog_aggregator.repos.document import DocumentRepo, DocumentSort
+from blog_aggregator.repos.link import DocumentLinkRepo
 from blog_aggregator.repos.rating import RatingRepo
 from blog_aggregator.services.topics import Topic, load_topics
 
@@ -75,6 +76,7 @@ class DocumentService:
         self._session = session
         self._repo = DocumentRepo(session)
         self._ratings = RatingRepo(session)
+        self._links = DocumentLinkRepo(session)
         self._topics = load_topics() if topics is None else topics
 
     def list_documents(
@@ -146,6 +148,13 @@ class DocumentService:
     def topic_scores(self, document: Document) -> list[TopicScore]:
         """Latest score per current topic, in topic-file order; unscored topics are left out."""
         return self._scores(self._ratings.latest(document.id))
+
+    def links(self, document: Document) -> tuple[list[Document], list[Document]]:
+        """Resolved articles this document links to, and those linking to it."""
+        return (
+            self._links.targets(document.id, exclude_feed_status=HIDDEN),
+            self._links.sources(document.id, exclude_feed_status=HIDDEN),
+        )
 
     def _scores(self, latest: dict[str, Rating]) -> list[TopicScore]:
         return [

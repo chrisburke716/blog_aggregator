@@ -115,3 +115,9 @@ an unexpected keyword `followed`), `test_followed_filter_leaves_linked_articles_
 items returned), and the All feeds test `asks only for followed feeds` (no `followed` param sent).
 `test_suggestions_and_a_candidates_page_include_its_linked_articles` is a guard and passed before the change.
 `followed=true` uses `is_distinct_from(candidate)` so a feedless document would still count as followed.
+
+**Step 3** Red: `test_targets_are_article_links_in_link_order_distinct_without_self_or_removed_feeds` and
+`test_sources_are_articles_linking_here_newest_first` (`DocumentLinkRepo` has no `targets`/`sources`),
+`test_detail_lists_links_out_and_in_as_summaries` (`KeyError: 'links'`). The repo methods take
+`exclude_feed_status` like `DocumentRepo`'s list, so the service's `HIDDEN` stays the one rule. The frontend's
+detail fixture gains empty `links`/`linked_from` (required in the generated type).

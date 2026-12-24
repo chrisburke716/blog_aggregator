@@ -58,6 +58,9 @@ def get_document(document_id: int, service: DocumentServiceDep) -> DocumentDetai
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Document not found") from None
     detail = DocumentDetail.model_validate(document)
     detail.scores = [TopicScore.model_validate(s) for s in service.topic_scores(document)]
+    links, linked_from = service.links(document)
+    detail.links = [DocumentSummary.model_validate(d) for d in links]
+    detail.linked_from = [DocumentSummary.model_validate(d) for d in linked_from]
     return detail
 
 

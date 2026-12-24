@@ -313,13 +313,15 @@ def test_followed_filter_splits_followed_feeds_from_candidates_on_page_and_count
     linked = make_document(feed=make_feed(status=FeedStatus.CANDIDATE), source=DocumentSource.LINK)
     make_document(feed=make_feed(status=FeedStatus.REMOVED))
     repo = DocumentRepo(session)
-    hide = {"exclude_feed_status": FeedStatus.REMOVED}
+    hide = FeedStatus.REMOVED
 
     def ids(followed: bool) -> set[int]:
-        page = repo.list_page(feed_id=None, limit=10, offset=0, followed=followed, **hide)
+        page = repo.list_page(
+            feed_id=None, limit=10, offset=0, followed=followed, exclude_feed_status=hide
+        )
         return {d.id for d in page}
 
     assert ids(True) == {active.id, paused.id}
     assert ids(False) == {linked.id}
-    assert repo.count(feed_id=None, followed=True, **hide) == 2
-    assert repo.count(feed_id=None, followed=False, **hide) == 1
+    assert repo.count(feed_id=None, followed=True, exclude_feed_status=hide) == 2
+    assert repo.count(feed_id=None, followed=False, exclude_feed_status=hide) == 1

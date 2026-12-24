@@ -262,6 +262,18 @@ export interface components {
        * @default []
        */
       scores: components['schemas']['TopicScore'][];
+      /**
+       * Links
+       * @description Articles this one links to
+       * @default []
+       */
+      links: components['schemas']['DocumentSummary'][];
+      /**
+       * Linked From
+       * @description Articles linking to it
+       * @default []
+       */
+      linked_from: components['schemas']['DocumentSummary'][];
     };
     /** DocumentListItem */
     DocumentListItem: {

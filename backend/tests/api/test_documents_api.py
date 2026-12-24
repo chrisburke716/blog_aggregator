@@ -7,9 +7,11 @@ from sqlalchemy.orm import Session
 from blog_aggregator.models import (
     ContentStatus,
     Document,
+    DocumentLink,
     DocumentSource,
     Feed,
     FeedStatus,
+    LinkStatus,
     Rater,
     Rating,
     Triage,
@@ -348,3 +350,40 @@ def test_suggestions_and_a_candidates_page_include_its_linked_articles(
 
     assert [i["id"] for i in suggestions["items"]] == [linked.id]
     assert [i["id"] for i in page["items"]] == [linked.id]
+
+
+def test_detail_lists_links_out_and_in_as_summaries(
+    client: TestClient,
+    session: Session,
+    make_feed: Callable[..., Feed],
+    make_document: Callable[..., Document],
+) -> None:
+    citing = make_document(feed=make_feed(title="Murat"))
+    candidate = make_feed(title="Other blog", status=FeedStatus.CANDIDATE)
+    linked = make_document(feed=candidate, source=DocumentSource.LINK, title="Linked")
+    session.add(
+        DocumentLink(
+            from_document_id=citing.id,
+            url=linked.url,
+            status=LinkStatus.ARTICLE,
+            target_document_id=linked.id,
+        )
+    )
+    lonely = make_document()
+    session.commit()
+
+    out = client.get(f"/api/documents/{citing.id}").json()
+    back = client.get(f"/api/documents/{linked.id}").json()
+    none = client.get(f"/api/documents/{lonely.id}").json()
+
+    (link,) = out["links"]
+    assert (link["id"], link["title"], link["feed_title"], link["feed_status"]) == (
+        linked.id,
+        "Linked",
+        "Other blog",
+        "candidate",
+    )
+    assert not CONTENT_FIELDS & link.keys()
+    assert out["linked_from"] == []
+    assert [d["id"] for d in back["linked_from"]] == [citing.id]
+    assert (none["links"], none["linked_from"]) == ([], [])

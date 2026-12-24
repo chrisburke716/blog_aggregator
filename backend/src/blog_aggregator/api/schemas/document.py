@@ -39,7 +39,10 @@ class DocumentSummary(BaseModel):
 
 class DocumentDetail(DocumentSummary):
     content_html: str | None
-    scores: list[TopicScore] = []  # filled by the router; required in the response schema
+    # filled by the router; required in the response schema
+    scores: list[TopicScore] = []
+    links: list[DocumentSummary] = Field(default=[], description="Articles this one links to")
+    linked_from: list[DocumentSummary] = Field(default=[], description="Articles linking to it")
 
 
 class DocumentListItem(DocumentSummary):
