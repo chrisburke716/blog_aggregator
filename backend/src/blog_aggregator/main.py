@@ -12,7 +12,7 @@ from blog_aggregator.clients.feed import FeedClient, default_http_client
 from blog_aggregator.config import Settings, get_settings
 from blog_aggregator.db import create_db_engine, create_session_factory
 from blog_aggregator.logging_setup import configure_logging
-from blog_aggregator.services.ingestion import poll_feeds
+from blog_aggregator.services.polling import poll_feeds
 
 log = logging.getLogger(__name__)
 

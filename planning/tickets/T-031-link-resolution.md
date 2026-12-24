@@ -200,3 +200,8 @@ Resolves: nothing open (Q-13's exception was logged 2026-12-23 at M7 planning). 
   merges two feed entries sharing a URL.
 - **Step 8** `RatingRepo.needing`: with `since`, `source=link` documents count whatever their date. Red: the
   new test got `set()` for a 2019 and an undated linked article. `make score --since` follows the same rule.
+- **Step 9** Poller runs `LinkService.run(stop)` after refreshes and backfills, in its own try, before scoring.
+  Red: the tick test found no linked article (`NoResultFound`); the failing-pass test had no `LinkService` to
+  patch. Deviation: `poll_feeds` and `TICK` moved from `services/ingestion.py` to a new `services/polling.py`
+  (`links.py` imports ingestion's `feed_locks`/`fill`, so ingestion importing `LinkService` would cycle; the
+  poller coordinates three services anyway). `main.py` and `test_polling.py` import from there.

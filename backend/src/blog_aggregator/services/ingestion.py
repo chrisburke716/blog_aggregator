@@ -6,9 +6,8 @@ from datetime import timedelta
 from enum import StrEnum
 from functools import partial
 
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm import Session
 
-from blog_aggregator.clients.decisions import DecisionClient
 from blog_aggregator.clients.feed import FeedClient, FeedFetchError
 from blog_aggregator.ingestion.adapters import blogger
 from blog_aggregator.ingestion.adapters.generic import parse
@@ -21,14 +20,9 @@ from blog_aggregator.models import ContentStatus, Document, DocumentSource, Feed
 from blog_aggregator.models.base import utcnow
 from blog_aggregator.repos.document import DocumentRepo
 from blog_aggregator.repos.feed import FeedRepo
-from blog_aggregator.services.parallel import StoppedError, map_in_sessions
-from blog_aggregator.services.scoring import ScoringService
+from blog_aggregator.services.parallel import map_in_sessions
 
 log = logging.getLogger(__name__)
-
-# Polls more often than the interval: a feed is at most interval + TICK old, and a laptop waking
-# from sleep catches up within one tick.
-TICK = timedelta(minutes=5)
 
 # Two refreshes of one feed would race on the (feed_id, dedupe_key) insert.
 feed_locks: defaultdict[int, threading.Lock] = defaultdict(threading.Lock)
@@ -321,35 +315,3 @@ def fill(document: Document, entry: EntryData, content: ProcessedContent) -> Non
     document.content_status = content.status
     document.word_count = content.word_count
     document.fetched_at = utcnow()
-
-
-def poll_feeds(
-    session_factory: sessionmaker[Session],
-    client: FeedClient,
-    interval: timedelta,
-    stop: threading.Event,
-    decisions: DecisionClient | None = None,
-) -> None:
-    """Background thread: each tick refreshes feeds older than `interval`, continues unfinished
-    backfills, then scores unscored articles if `decisions` is set, until `stop` is set. The first
-    tick runs at once."""
-    while True:
-        try:
-            with session_factory() as session:
-                service = IngestionService(session, client)
-                service.refresh_stale(interval, stop)
-                service.backfill_unfinished(stop)
-        except StoppedError:
-            return
-        except Exception:
-            log.exception("feed poll failed")
-        if decisions is not None:
-            try:
-                with session_factory() as session:
-                    ScoringService(session, decisions).score_pending(stop)
-            except StoppedError:
-                return
-            except Exception:
-                log.exception("scoring failed")
-        if stop.wait(TICK.total_seconds()):
-            return
