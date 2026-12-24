@@ -93,6 +93,14 @@ export const candidateFeed: Schemas['CandidateFeedResponse'] = {
 
 export const candidates = [candidateFeed];
 
+export const feedGraph: Schemas['FeedGraphResponse'] = {
+  nodes: [
+    { id: 1, title: 'Metadata', site_url: 'https://example.com', status: 'active', cited: 0 },
+    { id: 9, title: 'Linked Blog', site_url: 'https://linked.example', status: 'candidate', cited: 4 },
+  ],
+  edges: [{ source: 1, target: 9, articles: 4 }],
+};
+
 // Default happy-path handlers. Tests override with server.use(...) for error and empty cases.
 export const handlers = [
   http.get('/api/documents', () =>
@@ -104,7 +112,8 @@ export const handlers = [
   ),
   http.post('/api/feeds/refresh', () => HttpResponse.json([] satisfies Schemas['RefreshResponse'][])),
   http.get('/api/feeds', () => HttpResponse.json(feeds satisfies Schemas['FeedResponse'][])),
-  // Before /api/feeds/:id, which would match "candidates" too.
+  // Before /api/feeds/:id, which would match "candidates" and "graph" too.
+  http.get('/api/feeds/graph', () => HttpResponse.json(feedGraph)),
   http.get('/api/feeds/candidates', () =>
     HttpResponse.json(candidates satisfies Schemas['CandidateFeedResponse'][]),
   ),

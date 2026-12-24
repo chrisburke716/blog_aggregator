@@ -145,7 +145,9 @@ Feed content is untrusted. The backend sanitizes it with nh3, and the frontend s
 - Every `IconButton` has an `aria-label`. Every input has a visible label (`TextField label=...`).
 - One `h1` per page, headings in order. Use `Typography variant` for looks and `component` for the
   real element.
-- Everything works with the keyboard; never remove focus outlines.
+- Everything works with the keyboard; never remove focus outlines. Accepted exception: the `/graph` canvas
+  (T-034) is mouse-only, since every feed on it is reachable from the sidebar; it carries `role="img"` and an
+  `aria-label` saying so.
 
 ## Routing
 - Route search params (validated with a schema in the route definition) hold filter and pagination state,

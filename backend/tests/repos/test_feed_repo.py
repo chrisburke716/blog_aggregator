@@ -151,3 +151,37 @@ def test_candidates_sort_by_saves_then_citations_then_articles(
     rows = FeedRepo(session).candidates_with_counts()
 
     assert [f.id for f, *_ in rows] == [saved.id, cited.id, big.id, empty.id]
+
+
+def test_citation_edges_count_distinct_linking_articles_per_feed_pair(
+    session: Session, make_feed: Callable[..., Feed], make_document: Callable[..., Document]
+) -> None:
+    murat, hamel = make_feed(), make_feed(status=FeedStatus.PAUSED)
+    other = make_feed(status=FeedStatus.CANDIDATE)
+    first, second = make_document(feed=other), make_document(feed=other)
+    twice = make_document(feed=murat)
+    _cite(session, twice, first)
+    _cite(session, twice, second)
+    _cite(session, make_document(feed=murat), first)
+    _cite(session, make_document(feed=murat), make_document(feed=hamel))
+
+    edges = FeedRepo(session).citation_edges()
+
+    assert sorted(edges) == sorted([(murat.id, other.id, 2), (murat.id, hamel.id, 1)])
+
+
+def test_citation_edges_leave_out_self_links_unresolved_links_and_removed_feeds(
+    session: Session, make_feed: Callable[..., Feed], make_document: Callable[..., Document]
+) -> None:
+    murat, gone = make_feed(), make_feed(status=FeedStatus.REMOVED)
+    other = make_feed(status=FeedStatus.CANDIDATE)
+    _cite(session, make_document(feed=murat), make_document(feed=murat))
+    _cite(session, make_document(feed=gone), make_document(feed=other))
+    _cite(session, make_document(feed=murat), make_document(feed=gone))
+    unresolved = make_document(feed=other)
+    _cite(session, make_document(feed=murat), unresolved)
+    session.query(DocumentLink).filter_by(target_document_id=unresolved.id).update(
+        {"status": LinkStatus.PENDING}
+    )
+
+    assert FeedRepo(session).citation_edges() == []

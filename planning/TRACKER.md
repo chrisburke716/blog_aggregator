@@ -64,7 +64,7 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | [T-031](tickets/T-031-link-resolution.md) | Link resolution: linked articles and candidate feeds | M7 | done | — |
 | [T-032](tickets/T-032-link-api.md) | API: links on articles, candidate feeds, suggestions from links | M7 | done | — |
 | [T-033](tickets/T-033-fe-linked-articles.md) | FE: linked articles, suggested feeds, follow | M7 | done | — |
-| [T-034](tickets/T-034-feed-graph.md) | Feed citation graph | M7 | todo | — |
+| [T-034](tickets/T-034-feed-graph.md) | Feed citation graph | M7 | in-progress | — |
 | [T-035](tickets/T-035-flaky-article-retry-test.md) | Flaky test: article load error Retry | — | done | — |
 | [T-036](tickets/T-036-load-timeouts-feed-button-tests.md) | Test timeouts under CPU load: feed add/remove tests | — | todo | — |
 | [T-037](tickets/T-037-iframe-text-in-excerpts.md) | Raw `<iframe>` markup in Hamel excerpts | — | todo | — |
@@ -114,6 +114,7 @@ M5 and M4 tickets written 2026-12-19 (T-021..T-024); M6 tickets 2026-12-21 (T-02
 
 | Date | ID | Decision | Notes |
 |------|----|----------|-------|
+| 2026-12-24 | T-034 | Feed citation graph at `/graph` (app-bar link): only feeds on at least one edge; node size = linking articles into it; followed feeds labelled, candidates on hover. The canvas is mouse-only, an accepted exception to the keyboard rule: every feed on it is reachable from the sidebar | [T-034](tickets/T-034-feed-graph.md) |
 | 2026-12-23 | T-033 | Follow a candidate feed from its feed page: a Follow button in place of Remove, no confirm, the page switches to Remove. Candidate rows read "via <feed> · not followed" with the feed name linking to its page. Sidebar "Suggested feeds" shows the first 10 with a "Show all (N)" toggle and "N saved · cited by M". Removed feeds get no Follow button | [T-033](tickets/T-033-fe-linked-articles.md) |
 | 2026-12-23 | T-030 | Link backfill scope: all followed-feed articles from 2022-11-01 that feeds still carry (~1,800 fetches, ~380 linked articles), then new articles at each poll (~34/month). Skip list and path rules from T-030's Findings; discovery checks the page, then the site root | Cost doesn't separate the options: under $3 once with Terra summaries for every linked article, ~$0.20/month. Hit rate 21% after the skip list, ~75% of hits real posts. Script: `planning/spikes/t030_links.py` |
 | 2026-12-23 | T-035 | Frontend tests that assert a loading or pending state hold the MSW response with `hold()` (`src/test/hold.ts`) and release it after the assertion; never `delay()` for this | `delay()` raced the assertion under load. docs/testing.md Frontend; frontend skill Testing. Load-only timeouts in the feed button tests carried to [T-036](tickets/T-036-load-timeouts-feed-button-tests.md) |

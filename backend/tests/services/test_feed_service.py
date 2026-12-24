@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from blog_aggregator.clients.feed import FeedClient
 from blog_aggregator.ingestion.opml import OpmlParseError
-from blog_aggregator.models import Document, Feed, FeedStatus
+from blog_aggregator.models import Document, DocumentLink, Feed, FeedStatus, LinkStatus
 from blog_aggregator.repos.feed import FeedRepo
 from blog_aggregator.services.document import DocumentService
 from blog_aggregator.services.feed import (
@@ -397,3 +397,43 @@ def test_get_returns_a_feed_of_any_status(session: Session, make_feed: Callable[
 def test_get_unknown_feed_raises_not_found(session: Session) -> None:
     with pytest.raises(FeedNotFoundError):
         service(session, {}).get(999)
+
+
+def test_graph_nodes_are_feeds_on_an_edge_sized_by_incoming_linking_articles(
+    session: Session, make_feed: Callable[..., Feed], make_document: Callable[..., Document]
+) -> None:
+    murat, hamel, lonely = make_feed(), make_feed(), make_feed()
+    other = make_feed(status=FeedStatus.CANDIDATE)
+    for source, target_feed in [(murat, other), (murat, other), (hamel, other), (murat, hamel)]:
+        link(session, make_document(feed=source), make_document(feed=target_feed))
+    session.commit()
+
+    graph = service(session, {}).graph()
+
+    cited = {node.feed.id: node.cited for node in graph.nodes}
+    assert cited == {murat.id: 0, hamel.id: 1, other.id: 3}
+    assert lonely.id not in cited
+    assert sorted(graph.edges) == sorted(
+        [(murat.id, other.id, 2), (hamel.id, other.id, 1), (murat.id, hamel.id, 1)]
+    )
+
+
+def test_graph_without_links_is_empty(session: Session, make_feed: Callable[..., Feed]) -> None:
+    make_feed()
+    session.commit()
+
+    graph = service(session, {}).graph()
+
+    assert (graph.nodes, graph.edges) == ([], [])
+
+
+def link(session: Session, source: Document, target: Document) -> None:
+    session.add(
+        DocumentLink(
+            from_document_id=source.id,
+            url=target.url,
+            status=LinkStatus.ARTICLE,
+            target_document_id=target.id,
+        )
+    )
+    session.flush()

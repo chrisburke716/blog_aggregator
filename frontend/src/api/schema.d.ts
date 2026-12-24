@@ -62,6 +62,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/feeds/graph': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Feed Graph
+     * @description Which feeds link to which: feeds on an edge; self-links and removed feeds left out.
+     */
+    get: operations['feed_graph_api_feeds_graph_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/feeds/import': {
     parameters: {
       query?: never;
@@ -420,6 +440,46 @@ export interface components {
        */
       url: string;
     };
+    /** FeedGraphEdge */
+    FeedGraphEdge: {
+      /**
+       * Source
+       * @description The linking feed's id
+       */
+      source: number;
+      /**
+       * Target
+       * @description The linked feed's id
+       */
+      target: number;
+      /**
+       * Articles
+       * @description Articles of `source` linking to an article of `target`
+       */
+      articles: number;
+    };
+    /** FeedGraphNode */
+    FeedGraphNode: {
+      /** Id */
+      id: number;
+      /** Title */
+      title: string | null;
+      /** Site Url */
+      site_url: string | null;
+      status: components['schemas']['FeedStatus'];
+      /**
+       * Cited
+       * @description Articles linking to its articles, from other feeds
+       */
+      cited: number;
+    };
+    /** FeedGraphResponse */
+    FeedGraphResponse: {
+      /** Nodes */
+      nodes: components['schemas']['FeedGraphNode'][];
+      /** Edges */
+      edges: components['schemas']['FeedGraphEdge'][];
+    };
     /** FeedResponse */
     FeedResponse: {
       /** Id */
@@ -658,6 +718,26 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['CandidateFeedResponse'][];
+        };
+      };
+    };
+  };
+  feed_graph_api_feeds_graph_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FeedGraphResponse'];
         };
       };
     };

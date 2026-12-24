@@ -6,6 +6,9 @@ from blog_aggregator.api.schemas.feed import (
     CandidateFeedResponse,
     ErrorDetail,
     FeedCreate,
+    FeedGraphEdge,
+    FeedGraphNode,
+    FeedGraphResponse,
     FeedResponse,
     ImportResult,
     OpmlImport,
@@ -46,6 +49,17 @@ def list_candidate_feeds(service: FeedServiceDep) -> list[CandidateFeedResponse]
         )
         for c in service.list_candidates()
     ]
+
+
+# before /feeds/{feed_id}, or "graph" is read as an id
+@router.get("/feeds/graph", response_model=FeedGraphResponse)
+def feed_graph(service: FeedServiceDep) -> FeedGraphResponse:
+    """Which feeds link to which: feeds on an edge; self-links and removed feeds left out."""
+    graph = service.graph()
+    return FeedGraphResponse(
+        nodes=[FeedGraphNode.model_validate(n) for n in graph.nodes],
+        edges=[FeedGraphEdge(source=s, target=t, articles=n) for s, t, n in graph.edges],
+    )
 
 
 @router.post(
