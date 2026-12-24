@@ -6,7 +6,15 @@ from sqlalchemy import Engine
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from blog_aggregator.models import Feed, FeedStatus
+from blog_aggregator.models import (
+    Document,
+    DocumentLink,
+    DocumentSource,
+    Feed,
+    FeedStatus,
+    LinkStatus,
+    Triage,
+)
 from blog_aggregator.repos.feed import FeedRepo
 
 
@@ -92,3 +100,54 @@ def test_list_excluding_skips_given_statuses_in_id_order(
     got = FeedRepo(session).list_excluding({FeedStatus.REMOVED})
 
     assert [f.id for f in got] == [paused.id, active.id]
+
+
+def _cite(session: Session, source: Document, target: Document) -> None:
+    session.add(
+        DocumentLink(
+            from_document_id=source.id,
+            url=target.url,
+            status=LinkStatus.ARTICLE,
+            target_document_id=target.id,
+        )
+    )
+    session.flush()
+
+
+def test_candidates_with_counts_count_articles_saves_and_citing_followed_feeds(
+    session: Session, make_feed: Callable[..., Feed], make_document: Callable[..., Document]
+) -> None:
+    murat, hamel = make_feed(), make_feed(status=FeedStatus.PAUSED)
+    gone = make_feed(status=FeedStatus.REMOVED)
+    popular = make_feed(status=FeedStatus.CANDIDATE)
+    saved = make_document(feed=popular, source=DocumentSource.LINK, triage=Triage.SAVED)
+    other = make_document(feed=popular, source=DocumentSource.LINK)
+    for citing, target in [(murat, saved), (murat, other), (hamel, saved), (gone, saved)]:
+        _cite(session, make_document(feed=citing), target)
+    quiet = make_feed(status=FeedStatus.CANDIDATE)
+    _cite(session, make_document(feed=murat), make_document(feed=quiet))
+
+    rows = FeedRepo(session).candidates_with_counts()
+
+    assert [(f.id, articles, saves, cited_by) for f, articles, saves, cited_by in rows] == [
+        (popular.id, 2, 1, 2),
+        (quiet.id, 1, 0, 1),
+    ]
+
+
+def test_candidates_sort_by_saves_then_citations_then_articles(
+    session: Session, make_feed: Callable[..., Feed], make_document: Callable[..., Document]
+) -> None:
+    followed = make_feed()
+    cited = make_feed(status=FeedStatus.CANDIDATE)
+    _cite(session, make_document(feed=followed), make_document(feed=cited))
+    big = make_feed(status=FeedStatus.CANDIDATE)
+    make_document(feed=big)
+    make_document(feed=big)
+    saved = make_feed(status=FeedStatus.CANDIDATE)
+    make_document(feed=saved, triage=Triage.SAVED)
+    empty = make_feed(status=FeedStatus.CANDIDATE)
+
+    rows = FeedRepo(session).candidates_with_counts()
+
+    assert [f.id for f, *_ in rows] == [saved.id, cited.id, big.id, empty.id]

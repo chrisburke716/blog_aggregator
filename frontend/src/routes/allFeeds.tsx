@@ -29,7 +29,7 @@ function AllFeedsPage() {
         </Stack>
       </Stack>
       <ArticlesView
-        filters={{ sort }}
+        filters={{ sort, followed: true }}
         page={page}
         onPageChange={goToPage}
         emptyText="No articles yet. Press Refresh to fetch your feeds."

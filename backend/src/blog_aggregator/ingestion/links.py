@@ -19,20 +19,22 @@ SKIP_DOMAINS = frozenset(
 NON_HTML = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".pdf", ".mp4", ".zip")
 
 
-def page_links(html: str, base_url: str) -> set[str]:
-    """Normalized absolute http(s) links of a page, the page itself excluded."""
+def page_links(html: str, base_url: str) -> list[str]:
+    """Normalized absolute http(s) links of a page in page order, once each, the page itself
+    excluded."""
     parser = _HrefParser()
     parser.feed(html)
     parser.close()
-    links: set[str] = set()
+    links: dict[str, None] = {}
     for href in parser.hrefs:
         try:
             url = normalize_url(urljoin(base_url, href))
         except ValueError:  # e.g. a malformed IPv6 host in someone's HTML
             continue
         if urlsplit(url).scheme in {"http", "https"}:
-            links.add(url)
-    return links - {normalize_url(base_url)}
+            links[url] = None
+    links.pop(normalize_url(base_url), None)
+    return list(links)
 
 
 def skip(url: str, from_url: str | None) -> bool:

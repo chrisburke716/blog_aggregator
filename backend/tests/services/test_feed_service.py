@@ -384,3 +384,16 @@ def test_an_insert_error_that_is_not_a_parallel_add_is_raised(
 
     with pytest.raises(IntegrityError):
         service(session, {FEED_URL: MURAT}).add(FEED_URL)
+
+
+def test_get_returns_a_feed_of_any_status(session: Session, make_feed: Callable[..., Feed]) -> None:
+    candidate = make_feed(status=FeedStatus.CANDIDATE)
+    removed = make_feed(status=FeedStatus.REMOVED)
+
+    assert service(session, {}).get(candidate.id) is candidate
+    assert service(session, {}).get(removed.id) is removed
+
+
+def test_get_unknown_feed_raises_not_found(session: Session) -> None:
+    with pytest.raises(FeedNotFoundError):
+        service(session, {}).get(999)

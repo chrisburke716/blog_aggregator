@@ -1,9 +1,10 @@
 from collections.abc import Callable
+from datetime import UTC, datetime
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from blog_aggregator.models import Document, DocumentLink, LinkStatus
+from blog_aggregator.models import Document, DocumentLink, Feed, FeedStatus, LinkStatus
 from blog_aggregator.repos.link import DocumentLinkRepo
 
 
@@ -64,3 +65,53 @@ def test_set_status_settles_every_pending_row_with_that_url(
     rows = session.scalars(select(DocumentLink).where(DocumentLink.url == "https://n.com/1")).all()
     assert [(r.status, r.target_document_id) for r in rows] == [(LinkStatus.ARTICLE, target.id)] * 2
     assert repo.pending_urls() == ["https://n.com/2"]
+
+
+def _link(
+    session: Session, source: Document, url: str, target: Document | None, status=LinkStatus.ARTICLE
+) -> None:
+    session.add(
+        DocumentLink(
+            from_document_id=source.id,
+            url=url,
+            status=status,
+            target_document_id=target.id if target else None,
+        )
+    )
+    session.flush()
+
+
+def test_targets_are_article_links_in_link_order_distinct_without_self_or_removed_feeds(
+    session: Session, make_feed: Callable[..., Feed], make_document: Callable[..., Document]
+) -> None:
+    doc, first, second = make_document(), make_document(), make_document()
+    gone = make_document(feed=make_feed(status=FeedStatus.REMOVED))
+    _link(session, doc, "https://n.com/2", second)
+    _link(session, doc, "https://n.com/1", first)
+    _link(session, doc, "https://n.com/2/", second)  # a second URL resolved to the same article
+    _link(session, doc, "https://own.com/me", doc)
+    _link(session, doc, "https://n.com/gone", gone)
+    _link(session, doc, "https://n.com/x", None, LinkStatus.NO_FEED)
+
+    targets = DocumentLinkRepo(session).targets(doc.id, exclude_feed_status=FeedStatus.REMOVED)
+
+    assert [d.id for d in targets] == [second.id, first.id]
+
+
+def test_sources_are_articles_linking_here_newest_first(
+    session: Session, make_feed: Callable[..., Feed], make_document: Callable[..., Document]
+) -> None:
+    target = make_document()
+    old = make_document(published_at=datetime(2024, 1, 1, tzinfo=UTC))
+    new = make_document(published_at=datetime(2026, 1, 1, tzinfo=UTC))
+    gone = make_document(feed=make_feed(status=FeedStatus.REMOVED))
+    pending = make_document()
+    for source in (old, new, gone):
+        _link(session, source, "https://n.com/t", target)
+    _link(session, new, "https://n.com/t/", target)
+    _link(session, pending, "https://n.com/t", target, LinkStatus.PENDING)
+    _link(session, target, "https://own.com/t", target)
+
+    sources = DocumentLinkRepo(session).sources(target.id, exclude_feed_status=FeedStatus.REMOVED)
+
+    assert [d.id for d in sources] == [new.id, old.id]

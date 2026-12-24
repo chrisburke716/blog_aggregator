@@ -7,8 +7,11 @@ from sqlalchemy.orm import Session
 from blog_aggregator.models import (
     ContentStatus,
     Document,
+    DocumentLink,
     DocumentSource,
     Feed,
+    FeedStatus,
+    LinkStatus,
     Rater,
     Rating,
     Triage,
@@ -291,3 +294,96 @@ def test_view_filters_select_suggestions_queue_and_done(
 
 def test_an_unknown_triage_filter_is_rejected(client: TestClient) -> None:
     assert client.get("/api/documents", params={"triage": "archived"}).status_code == 422
+
+
+def test_list_items_and_detail_carry_their_feed_status(
+    client: TestClient,
+    session: Session,
+    make_feed: Callable[..., Feed],
+    make_document: Callable[..., Document],
+) -> None:
+    followed = make_document(feed=make_feed(status=FeedStatus.ACTIVE))
+    linked = make_document(feed=make_feed(status=FeedStatus.CANDIDATE), source=DocumentSource.LINK)
+    session.commit()
+
+    items = client.get("/api/documents").json()["items"]
+    detail = client.get(f"/api/documents/{linked.id}").json()
+
+    assert {i["id"]: i["feed_status"] for i in items} == {
+        followed.id: "active",
+        linked.id: "candidate",
+    }
+    assert detail["feed_status"] == "candidate"
+
+
+def test_followed_filter_leaves_linked_articles_out_of_items_and_total(
+    client: TestClient,
+    session: Session,
+    make_feed: Callable[..., Feed],
+    make_document: Callable[..., Document],
+) -> None:
+    followed = make_document(feed=make_feed())
+    make_document(feed=make_feed(status=FeedStatus.CANDIDATE), source=DocumentSource.LINK)
+    session.commit()
+
+    body = client.get("/api/documents", params={"followed": True}).json()
+
+    assert [i["id"] for i in body["items"]] == [followed.id]
+    assert body["total"] == 1
+
+
+def test_suggestions_and_a_candidates_page_include_its_linked_articles(
+    client: TestClient,
+    session: Session,
+    make_feed: Callable[..., Feed],
+    make_document: Callable[..., Document],
+) -> None:
+    candidate = make_feed(status=FeedStatus.CANDIDATE)
+    linked = make_document(feed=candidate, source=DocumentSource.LINK, priority=0.8)
+    make_document(feed=make_feed())
+    session.commit()
+
+    suggestions = client.get(
+        "/api/documents", params={"triage": "new", "done": False, "scored": True}
+    ).json()
+    page = client.get("/api/documents", params={"feed_id": candidate.id}).json()
+
+    assert [i["id"] for i in suggestions["items"]] == [linked.id]
+    assert [i["id"] for i in page["items"]] == [linked.id]
+
+
+def test_detail_lists_links_out_and_in_as_summaries(
+    client: TestClient,
+    session: Session,
+    make_feed: Callable[..., Feed],
+    make_document: Callable[..., Document],
+) -> None:
+    citing = make_document(feed=make_feed(title="Murat"))
+    candidate = make_feed(title="Other blog", status=FeedStatus.CANDIDATE)
+    linked = make_document(feed=candidate, source=DocumentSource.LINK, title="Linked")
+    session.add(
+        DocumentLink(
+            from_document_id=citing.id,
+            url=linked.url,
+            status=LinkStatus.ARTICLE,
+            target_document_id=linked.id,
+        )
+    )
+    lonely = make_document()
+    session.commit()
+
+    out = client.get(f"/api/documents/{citing.id}").json()
+    back = client.get(f"/api/documents/{linked.id}").json()
+    none = client.get(f"/api/documents/{lonely.id}").json()
+
+    (link,) = out["links"]
+    assert (link["id"], link["title"], link["feed_title"], link["feed_status"]) == (
+        linked.id,
+        "Linked",
+        "Other blog",
+        "candidate",
+    )
+    assert not CONTENT_FIELDS & link.keys()
+    assert out["linked_from"] == []
+    assert [d["id"] for d in back["linked_from"]] == [citing.id]
+    assert (none["links"], none["linked_from"]) == ([], [])

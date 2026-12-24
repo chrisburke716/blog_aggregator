@@ -31,10 +31,13 @@ def list_documents(
     triage: Triage | None = None,
     done: bool | None = None,
     scored: bool | None = None,
+    followed: bool | None = None,
 ) -> DocumentPage:
-    """Filters combine with AND. `done` and `scored` mean done_at / priority is set."""
+    """Filters combine with AND. `done` and `scored` mean done_at / priority is set.
+    `followed=true` keeps followed feeds' articles, `false` only candidate feeds' (linked articles).
+    """
     documents = service.list_documents(
-        feed_id, limit, offset, sort, triage=triage, done=done, scored=scored
+        feed_id, limit, offset, sort, triage=triage, done=done, scored=scored, followed=followed
     )
     page = DocumentPage.model_validate(documents)
     for item in page.items:
@@ -55,6 +58,9 @@ def get_document(document_id: int, service: DocumentServiceDep) -> DocumentDetai
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Document not found") from None
     detail = DocumentDetail.model_validate(document)
     detail.scores = [TopicScore.model_validate(s) for s in service.topic_scores(document)]
+    links, linked_from = service.links(document)
+    detail.links = [DocumentSummary.model_validate(d) for d in links]
+    detail.linked_from = [DocumentSummary.model_validate(d) for d in linked_from]
     return detail
 
 

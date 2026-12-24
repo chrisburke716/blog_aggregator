@@ -365,3 +365,14 @@ def test_a_write_error_on_one_url_doesnt_stop_the_other_hosts(
     got = links(session)
     assert got[POST][0] is LinkStatus.ARTICLE
     assert got[bad] == (LinkStatus.PENDING, None)
+
+
+def test_links_are_recorded_in_page_order(
+    session: Session, make_feed: Callable[..., Feed], make_document: Callable[..., Document]
+) -> None:
+    linking(make_document, make_feed(), "https://z.example.org/p", "https://a.example.org/p")
+
+    LinkService(session, FakeWeb({}).client).extract_pending()
+
+    rows = session.scalars(select(DocumentLink).order_by(DocumentLink.id)).all()
+    assert [r.url for r in rows] == ["https://z.example.org/p", "https://a.example.org/p"]

@@ -8,7 +8,15 @@ from sqlalchemy.orm import Session
 
 from blog_aggregator.api.deps import get_feed_client
 from blog_aggregator.clients.feed import FeedClient
-from blog_aggregator.models import Document, Feed, FeedStatus
+from blog_aggregator.models import (
+    Document,
+    DocumentLink,
+    DocumentSource,
+    Feed,
+    FeedStatus,
+    LinkStatus,
+    Triage,
+)
 
 MURAT = (Path(__file__).parent.parent / "fixtures" / "feeds" / "murat_atom.xml").read_bytes()
 
@@ -274,3 +282,74 @@ def test_import_over_the_size_cap_is_422(client: TestClient) -> None:
     response = client.post("/api/feeds/import", json={"opml": "x" * 1_000_001})
     assert response.status_code == 422
     assert response.json()["detail"][0]["type"] == "string_too_long"
+
+
+def test_candidates_lists_candidate_feeds_with_their_counts(
+    client: TestClient,
+    session: Session,
+    make_feed: Callable[..., Feed],
+    make_document: Callable[..., Document],
+) -> None:
+    followed = make_feed(title="Murat")
+    candidate = make_feed(title="Other blog", status=FeedStatus.CANDIDATE)
+    linked = make_document(feed=candidate, source=DocumentSource.LINK, triage=Triage.SAVED)
+    session.add(
+        DocumentLink(
+            from_document_id=make_document(feed=followed).id,
+            url=linked.url,
+            status=LinkStatus.ARTICLE,
+            target_document_id=linked.id,
+        )
+    )
+    session.commit()
+
+    response = client.get("/api/feeds/candidates")
+
+    assert response.status_code == 200
+    (item,) = response.json()
+    assert (item["id"], item["title"], item["status"]) == (candidate.id, "Other blog", "candidate")
+    assert (item["articles"], item["saved"], item["cited_by"]) == (1, 1, 1)
+
+
+def test_get_feed_returns_a_candidate_and_404s_an_unknown_id(
+    client: TestClient, session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    candidate = make_feed(title="Other blog", status=FeedStatus.CANDIDATE)
+    session.commit()
+
+    response = client.get(f"/api/feeds/{candidate.id}")
+
+    assert response.status_code == 200
+    assert (response.json()["title"], response.json()["status"]) == ("Other blog", "candidate")
+    assert client.get("/api/feeds/999").status_code == 404
+    assert client.get("/api/feeds/candidates").status_code == 200  # not read as a feed id
+
+
+def test_following_a_candidate_moves_it_and_its_linked_article_to_followed(
+    client: TestClient,
+    session: Session,
+    make_feed: Callable[..., Feed],
+    make_document: Callable[..., Document],
+) -> None:
+    candidate = make_feed(
+        feed_url="https://other.example.com/feed.xml", status=FeedStatus.CANDIDATE
+    )
+    linked = make_document(
+        feed=candidate, source=DocumentSource.LINK, url="https://other.example.com/post"
+    )
+    session.commit()
+    atom = (
+        "<?xml version='1.0'?><feed xmlns='http://www.w3.org/2005/Atom'><title>Other</title>"
+        "<entry><id>tag:other,1</id><title>Post</title>"
+        "<link rel='alternate' href='https://other.example.com/post'/>"
+        "<content type='html'>&lt;p&gt;Body&lt;/p&gt;</content></entry></feed>"
+    )
+    use_feed(client, lambda _: httpx.Response(200, content=atom.encode()))
+
+    response = client.post("/api/feeds", json={"url": candidate.feed_url})
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "active"
+    assert client.get("/api/feeds/candidates").json() == []
+    followed = client.get("/api/documents", params={"followed": True}).json()
+    assert [d["id"] for d in followed["items"]] == [linked.id]

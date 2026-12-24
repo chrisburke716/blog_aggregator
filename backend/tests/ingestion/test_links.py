@@ -5,17 +5,20 @@ from blog_aggregator.ingestion.links import page_links, skip
 ARTICLE = "https://me.example.com/posts/1"
 
 
-def test_page_links_are_absolute_normalized_http_links_without_the_page_itself() -> None:
+def test_page_links_are_absolute_normalized_http_links_in_page_order_without_the_page_itself() -> (
+    None
+):
     html = b"""
+      <a href="https://x.org/b">first</a>
       <a href="/posts/2">own</a> <a href="//Other.COM/a/">proto</a>
       <a href="https://x.org/b#sec">frag</a> <a href="mailto:me@x.org">m</a>
       <a href="javascript:void(0)">j</a> <a href="#top">top</a> <a href="http://[bad/x">bad</a> <a href="https://me.example.com/posts/1">self</a>
     """
-    assert page_links(html.decode(), ARTICLE) == {
+    assert page_links(html.decode(), ARTICLE) == [
+        "https://x.org/b",
         "https://me.example.com/posts/2",
         "https://other.com/a",
-        "https://x.org/b",
-    }
+    ]
 
 
 @pytest.mark.parametrize(

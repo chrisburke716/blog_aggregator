@@ -42,6 +42,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/feeds/candidates': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Candidate Feeds
+     * @description Feeds of linked articles, not followed: most saved first, then most cited.
+     */
+    get: operations['list_candidate_feeds_api_feeds_candidates_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/feeds/import': {
     parameters: {
       query?: never;
@@ -71,7 +91,11 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get?: never;
+    /**
+     * Get Feed
+     * @description Any feed, followed or not: candidates and removed feeds open by id too.
+     */
+    get: operations['get_feed_api_feeds__feed_id__get'];
     put?: never;
     post?: never;
     /**
@@ -151,6 +175,7 @@ export interface paths {
     /**
      * List Documents
      * @description Filters combine with AND. `done` and `scored` mean done_at / priority is set.
+     *     `followed=true` keeps followed feeds' articles, `false` only candidate feeds' (linked articles).
      */
     get: operations['list_documents_api_documents_get'];
     put?: never;
@@ -215,6 +240,36 @@ export interface components {
       /** Updated */
       updated: number;
     };
+    /** CandidateFeedResponse */
+    CandidateFeedResponse: {
+      /** Id */
+      id: number;
+      /** Feed Url */
+      feed_url: string;
+      /** Site Url */
+      site_url: string | null;
+      /** Title */
+      title: string | null;
+      status: components['schemas']['FeedStatus'];
+      /** Last Fetched At */
+      last_fetched_at: string | null;
+      /** Last Fetch Status */
+      last_fetch_status: string | null;
+      /** Last Fetch Error */
+      last_fetch_error: string | null;
+      /** Articles */
+      articles: number;
+      /**
+       * Saved
+       * @description Its articles I saved
+       */
+      saved: number;
+      /**
+       * Cited By
+       * @description Feeds I follow with an article linking to one of its
+       */
+      cited_by: number;
+    };
     /**
      * ContentStatus
      * @enum {string}
@@ -233,6 +288,7 @@ export interface components {
       feed_id: number | null;
       /** Feed Title */
       feed_title?: string | null;
+      feed_status?: components['schemas']['FeedStatus'] | null;
       /** Title */
       title: string | null;
       /** Url */
@@ -260,6 +316,18 @@ export interface components {
        * @default []
        */
       scores: components['schemas']['TopicScore'][];
+      /**
+       * Links
+       * @description Articles this one links to
+       * @default []
+       */
+      links: components['schemas']['DocumentSummary'][];
+      /**
+       * Linked From
+       * @description Articles linking to it
+       * @default []
+       */
+      linked_from: components['schemas']['DocumentSummary'][];
     };
     /** DocumentListItem */
     DocumentListItem: {
@@ -269,6 +337,7 @@ export interface components {
       feed_id: number | null;
       /** Feed Title */
       feed_title?: string | null;
+      feed_status?: components['schemas']['FeedStatus'] | null;
       /** Title */
       title: string | null;
       /** Url */
@@ -311,6 +380,7 @@ export interface components {
       feed_id: number | null;
       /** Feed Title */
       feed_title?: string | null;
+      feed_status?: components['schemas']['FeedStatus'] | null;
       /** Title */
       title: string | null;
       /** Url */
@@ -572,6 +642,26 @@ export interface operations {
       };
     };
   };
+  list_candidate_feeds_api_feeds_candidates_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CandidateFeedResponse'][];
+        };
+      };
+    };
+  };
   import_feeds_api_feeds_import_post: {
     parameters: {
       query?: never;
@@ -601,6 +691,46 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['ErrorDetail'];
+        };
+      };
+    };
+  };
+  get_feed_api_feeds__feed_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        feed_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FeedResponse'];
+        };
+      };
+      /** @description No such feed */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorDetail'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
         };
       };
     };
@@ -785,6 +915,7 @@ export interface operations {
         triage?: components['schemas']['Triage'] | null;
         done?: boolean | null;
         scored?: boolean | null;
+        followed?: boolean | null;
       };
       header?: never;
       path?: never;

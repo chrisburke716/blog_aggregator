@@ -49,6 +49,8 @@ export const detail: Schemas['DocumentDetail'] = {
   ...first,
   content_html: '<p>Hello <a href="https://example.com/x">there</a>.</p>',
   scores: [],
+  links: [],
+  linked_from: [],
 };
 
 export const metadataFeed: Schemas['FeedResponse'] = {

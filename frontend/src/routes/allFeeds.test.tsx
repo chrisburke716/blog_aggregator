@@ -320,3 +320,16 @@ test('in Feeds an action keeps the row, shows its new state and offers no undo',
   expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
   expect(posted).toEqual(['2/save']);
 });
+
+test('asks only for followed feeds, leaving linked articles out', async () => {
+  const followed: (string | null)[] = [];
+  server.use(
+    http.get('/api/documents', ({ request }) => {
+      followed.push(new URL(request.url).searchParams.get('followed'));
+      return page(summaries);
+    }),
+  );
+  renderRoute('/feeds');
+  await screen.findAllByRole('listitem');
+  expect(followed).toEqual(['true']);
+});

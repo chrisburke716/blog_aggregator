@@ -2,7 +2,7 @@ from datetime import datetime
 
 from pydantic import AliasPath, BaseModel, ConfigDict, Field
 
-from blog_aggregator.models import ContentStatus, Triage
+from blog_aggregator.models import ContentStatus, FeedStatus, Triage
 
 
 class TopicScore(BaseModel):
@@ -21,6 +21,9 @@ class DocumentSummary(BaseModel):
     id: int
     feed_id: int | None
     feed_title: str | None = Field(validation_alias=AliasPath("feed", "title"), default=None)
+    feed_status: FeedStatus | None = Field(
+        validation_alias=AliasPath("feed", "status"), default=None
+    )
     title: str | None
     url: str
     author: str | None
@@ -36,7 +39,10 @@ class DocumentSummary(BaseModel):
 
 class DocumentDetail(DocumentSummary):
     content_html: str | None
-    scores: list[TopicScore] = []  # filled by the router; required in the response schema
+    # filled by the router; required in the response schema
+    scores: list[TopicScore] = []
+    links: list[DocumentSummary] = Field(default=[], description="Articles this one links to")
+    linked_from: list[DocumentSummary] = Field(default=[], description="Articles linking to it")
 
 
 class DocumentListItem(DocumentSummary):
