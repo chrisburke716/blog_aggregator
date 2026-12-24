@@ -63,5 +63,6 @@ class Document(TimestampMixin, Base):
     triaged_at: Mapped[datetime | None] = mapped_column(UTCDateTime)  # null iff triage is new
     done_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     opened_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    links_extracted_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
 
     feed: Mapped[Feed | None] = relationship()
