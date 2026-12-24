@@ -2,7 +2,7 @@
 id: T-031
 title: "Link resolution: linked articles and candidate feeds (backend ingestion)"
 milestone: M7
-status: todo
+status: in-progress
 blocked_by: []
 ---
 
@@ -53,3 +53,109 @@ From T-030 (settled 2026-12-23; numbers and reasoning in T-030 `## Findings`):
   ending in `/blog` (homepages and blog indexes pass the feed + 150-word test).
 - Expect ~21% `article` after the skip list, and ~75% of those to be real posts. Recheck with
   `planning/spikes/t030_links.py --no-skip`.
+
+## Plan
+
+Nothing user-visible in the UI beyond linked articles starting to appear in lists (Suggestions once scored;
+All feeds too until T-032, see open point 4). The rest is backend: a table, a poller pass, a scoring tweak.
+
+Design in one paragraph: `document_link` is both the edge list and the work queue. A pass has two phases.
+**Extract** (no network, one transaction): for each followed-feed article not yet extracted, parse the links in
+its `content_html`, insert one `document_link` row per distinct URL, decided on the spot where possible (already
+a document → `article` + target; skip list / path rule / own site → `skipped`; URL resolved before → copy that
+row's status and target), else `pending`; stamp the article `links_extracted_at`. **Resolve** (network): every
+distinct `pending` URL, grouped by host, one worker per host on `map_in_sessions` (8 workers, so at most one
+request per host at a time); each URL fetches first, then writes in a short transaction (feed get-or-create,
+document, `UPDATE document_link SET status, target WHERE url = ?`) and commits. A stopped or crashed pass leaves
+`pending` rows that the next pass picks up. Backfill is just the first pass: the extract query is "active feed,
+`published_at` >= 2022-11-01, has `content_html`, `links_extracted_at` null", which is the T-030 scope and also
+every new article afterwards.
+
+1. **Schema.** `models/link.py`: `DocumentLink` (`id`, `from_document_id` fk `ON DELETE CASCADE`, `url`
+   normalized, indexed, `status` `str_enum(LinkStatus)` = `pending | article | no_feed | not_article | skipped |
+   failed` (`pending` is new: the queue), `target_document_id` nullable fk, `created_at`/`updated_at`, unique
+   `(from_document_id, url)`). `document.links_extracted_at` (`UTCDateTime`, null). Alembic migration
+   (autogenerate, read by hand). Tests: models match migrations (existing test); deleting a document deletes
+   its outgoing links (cascade).
+2. **Link rules, pure** (`ingestion/links.py`): `page_links(html, base_url) -> set[str]`: absolute http(s)
+   `<a href>`s, normalized (`normalize_url`), the article's own URL dropped. `skip(url, from_url) -> bool`:
+   domain on the skip list (domain or subdomain; the T-030 list, plus the extra seven if open point 1 lands as
+   recommended), a non-HTML extension, an empty path, `/`, or a path ending in `/blog`, or the same host as the
+   linking article (`www.` ignored; open point 3). Tests: relative and protocol-relative links resolve;
+   `mailto:`/`javascript:` and fragments-only drop; `x.wikipedia.org` skips but `notwikipedia.org` doesn't;
+   `/img.PNG`, `/`, `/blog`, `/blog/` skip, `/blog/post` doesn't; same-host links skip.
+3. **Page metadata** (`ingestion/extract.py`): `page_meta(page, url) -> PageMeta(title, author, published_at)`
+   via `trafilatura.extract_metadata`; date as UTC midnight, unparseable/missing → None. Tests: a fixture page
+   with a date and title; a page without a date gives `published_at` None.
+4. **Repos.** `repos/link.py` `DocumentLinkRepo`: `add`, `resolved(urls) -> {url: (status, target_id)}` (any
+   non-pending row), `pending_urls()`, `set_status(url, status, target_id)` (all rows with that URL).
+   `DocumentRepo`: `pending_link_extraction(since)` (the extract query above, `content_html` undeferred),
+   `ids_by_url() -> {normalized url: id}` (shortcut: whole-table scan per pass, fine at ~2-3k documents; index
+   a normalized URL column if it grows), `link_document_by_url(feed_id, url)` (a `source=link` document of the
+   feed whose normalized URL matches). Tests per method, real temp SQLite.
+5. **Feed discovery shared** (`services/feed.py`): pull the page → `<link rel="alternate">` → first that
+   parses loop out of `FeedService._find_feed_url` into `discover_feed(client, fetched) -> (feed_url, FeedData)
+   | None`, plus the site-root fallback used only by links (open point 1). `FeedService.add` behavior unchanged
+   (its tests stay green, no root probing for manual adds).
+6. **`LinkService`** (`services/links.py`): `extract_pending()` and `resolve_pending(stop)`, plus
+   `run(stop)` = both. Resolving one URL: fetch the page (`FeedFetchError` → `failed`); after redirects, if the
+   final URL is already a document → `article` edge; trafilatura extract < 150 words → `not_article`; no feed
+   on the page (then the root) → `no_feed`; else get the feed by URL or create it as `candidate` (title and
+   site URL from the parsed feed, never refreshed), and under that feed's lock (`_feed_locks`, made public as
+   `feed_lock`) find-or-create the document: entry in the feed matching the URL → same `dedupe_key` the feed
+   refresh would compute, content `process(entry)`, falling back to the page extract for a stub; not in the feed
+   → key = normalized URL, content = the extract, title/author/date from `page_meta`. `source=link`,
+   `feed_id` = that feed whatever its status (an existing `active`/`removed` feed is reused as is). An
+   `IntegrityError` (two hosts racing on one new feed) rolls back and retries once; any other exception is
+   logged and recorded as `failed`, so a bad page never loops every tick. Stop is checked between URLs.
+   Tests (fake HTTP via `MockTransport`, real DB): each status path; an entry found in the feed gets the
+   feed's key and content; a page not in its feed gets extract content and the trafilatura date; a second
+   article linking the same URL reuses the result with no second fetch; two links to one blog create one
+   candidate feed; an existing feed is reused, not duplicated; an existing document by URL gives an edge only;
+   articles of candidate feeds and pre-cutoff articles aren't extracted (first order, T-030 scope); a page
+   with no `<link>` but a feed at `/` resolves; a fetch error is `failed` and isn't retried; setting stop
+   leaves the rest `pending` and a second pass finishes them.
+7. **Following a candidate doesn't duplicate** (`services/ingestion.py` `_store`): when the key lookup misses,
+   fall back to `link_document_by_url(feed.id, entry.url)`; a hit is treated as the existing row and its
+   `dedupe_key` is set to the feed's. Tests: follow a candidate whose linked article was created from the
+   extract (URL key) → the refresh updates that row, no duplicate, key now the guid; the site-URL stub case
+   is untouched (fallback only matches `source=link`).
+8. **Scoring exception** (`repos/rating.py` `needing`): with `since`, include `source=link` documents whatever
+   their date (undated too). Tests: a 2019 and an undated linked article are pending; a 2019 feed article
+   still isn't.
+9. **Poller** (`services/ingestion.py` `poll_feeds`): after refreshes and backfills, `LinkService.run(stop)` in
+   its own try (a failure logs and scoring still runs), before scoring so new linked articles score in the same
+   tick. Tests: a tick turns a new article's link into a linked article and scores it; a link pass that raises
+   doesn't stop scoring.
+10. **Docs**: architecture.md (`document_link` and `links_extracted_at` move from "Sketched" to built; an
+    "Link resolution" part in "Ingestion flow"; the cutoff exception in "LLM cutoff"); decision-log rows for the
+    settled points. Verification: run a pass on the worktree's copy of the real DB, compare counts with T-030
+    (~21% `article` of fetched, ~380 linked articles), note them in the Build log.
+
+Resolves: nothing open (Q-13's exception was logged 2026-12-23 at M7 planning). No layer or sync exceptions:
+`LinkService` is a service over repos and the feed client, like `IngestionService`.
+
+### Open points
+1. **Feed discovery: page only, or page then site root?** (a) page only; (b) page, then `/` when the page has
+   no `<link rel="alternate">`; (c) also guess `/feed`, `/rss.xml`. T-030: 14 of 115 `no_feed` hosts advertise
+   a feed at `/`, about 8 real blogs (~+4 pts of hits), but aggregators would start passing, hence the seven
+   extra skip domains. **Recommend (b)** with the extra skip list: real blogs that forget the tag on post pages
+   are common, path guessing adds requests for little.
+2. **`published_at` for a linked article not in its feed.** (a) trafilatura's page date, else undated; (b)
+   always undated. **Recommend (a)**: sorting by "newest" and the library dates need it, and undated linked
+   articles still get scored (step 8).
+3. **Own-site links** (a feed article linking its own blog). The ticket says store them. (a) store, link to an
+   existing document if there is one, else `skipped` with no fetch; (b) resolve them like any link (would fetch
+   every tag/about/archive link and create `source=link` documents in followed feeds for old posts). **Recommend
+   (a)**: T-034's graph wants self-citations between known articles, and old posts of followed blogs are a
+   feed-backfill job, not link suggestions.
+4. **Linked articles in All feeds until T-032.** Today's lists hide only `removed` feeds' articles, so between
+   this merge and T-032's, linked articles also show in All feeds (and the article page shows them without a
+   feed in the sidebar). (a) accept, T-032 is next; (b) pull T-032's "All feeds = followed only" filter into
+   this ticket. **Recommend (a)**: keeps this ticket backend ingestion only; nothing breaks, it's just noisier.
+5. **Backfill runs as the poller's first pass**, not a separate command. The first tick after merge fetches
+   ~1,800 URLs (minutes; that tick's scoring waits for it), then scores ~380 linked articles (T-030's cost
+   estimate). (a) as planned; (b) a `make links` command with a count and confirm, like `make score`, and the
+   poller only does new articles. **Recommend (a)**: the scope is settled and small, and stop/restart is safe.
+6. **`failed` is final.** "Never fetched twice" means a timeout or 5xx is never retried. (a) final (shortcut
+   comment); (b) retry `failed` older than a day. **Recommend (a)** for now: T-030 saw 4% failed.
