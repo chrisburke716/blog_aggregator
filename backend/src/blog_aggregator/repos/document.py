@@ -1,9 +1,10 @@
+from datetime import datetime
 from enum import StrEnum
 
 from sqlalchemy import Select, func, select
-from sqlalchemy.orm import Session, contains_eager
+from sqlalchemy.orm import Session, contains_eager, undefer
 
-from blog_aggregator.models import Document, Feed, FeedStatus, Triage
+from blog_aggregator.models import Document, DocumentSource, Feed, FeedStatus, Triage
 
 
 class DocumentSort(StrEnum):
@@ -54,14 +55,40 @@ class DocumentRepo:
             select(Document).where(Document.feed_id == feed_id, Document.dedupe_key == dedupe_key)
         )
 
-    def get_by_url(self, feed_id: int, url: str) -> Document | None:
+    def find_by_url(
+        self, url: str, *, feed_id: int | None = None, source: DocumentSource | None = None
+    ) -> Document | None:
+        """A document whose URL normalizes to `url` (normalized), in any feed unless `feed_id`."""
+        # shortcut: matches only the stored URL with or without a trailing slash, not other
+        # normalize_url differences (host case, fragment); store a normalized URL column if that
+        # misses real duplicates.
+        query = select(Document).where(Document.url.in_([url, url + "/"]))
+        if feed_id is not None:
+            query = query.where(Document.feed_id == feed_id)
+        if source is not None:
+            query = query.where(Document.source == source)
         # url isn't unique within a feed (site-URL stubs): the first match is enough.
-        return self._session.scalar(
+        return self._session.scalar(query.order_by(Document.id).limit(1))
+
+    def pending_link_extraction(self, since: datetime) -> list[Document]:
+        """Active feeds' articles published on or after `since` whose links aren't extracted yet.
+
+        `source=link` documents of an active feed count too: once a feed is followed, all its
+        articles are first order. Candidate feeds' articles never do, so links don't chain.
+        """
+        query = (
             select(Document)
-            .where(Document.feed_id == feed_id, Document.url == url)
+            .join(Feed, Document.feed_id == Feed.id)
+            .where(
+                Feed.status == FeedStatus.ACTIVE,
+                Document.published_at >= since,
+                Document.content_html.is_not(None),
+                Document.links_extracted_at.is_(None),
+            )
+            .options(undefer(Document.content_html))
             .order_by(Document.id)
-            .limit(1)
         )
+        return list(self._session.scalars(query))
 
     def list_page(
         self,

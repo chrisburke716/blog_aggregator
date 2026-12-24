@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 import pytest
 from sqlalchemy.orm import Session
 
-from blog_aggregator.models import Document, Feed, FeedStatus, Rater, Rating
+from blog_aggregator.models import Document, DocumentSource, Feed, FeedStatus, Rater, Rating
 from blog_aggregator.repos.rating import PromptRepo, RatingRepo
 
 CUTOFF = datetime(2022, 11, 1, tzinfo=UTC)
@@ -138,4 +138,19 @@ def test_latest_by_document_can_be_limited_to_some_documents(
 
     assert {doc: {d: r.score for d, r in rs.items()} for doc, rs in latest.items()} == {
         asked.id: {"relevance:a": 0.6}
+    }
+
+
+def test_needing_with_since_still_includes_linked_articles_of_any_date(
+    session: Session, make_document: Callable[..., Document]
+) -> None:
+    old_link = make_document(
+        source=DocumentSource.LINK, published_at=datetime(2019, 1, 1, tzinfo=UTC)
+    )
+    undated_link = make_document(source=DocumentSource.LINK, published_at=None)
+    make_document(published_at=datetime(2019, 1, 1, tzinfo=UTC))
+
+    assert _ids(RatingRepo(session).needing(CURRENT, since=CUTOFF)) == {
+        old_link.id,
+        undated_link.id,
     }

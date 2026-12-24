@@ -77,8 +77,8 @@ def test_lookups_are_scoped_to_the_feed(
 
     assert repo.get_by_dedupe_key(a.id, "k") is doc
     assert repo.get_by_dedupe_key(b.id, "k") is None
-    assert repo.get_by_url(a.id, "https://x.example.com/p") is doc
-    assert repo.get_by_url(b.id, "https://x.example.com/p") is None
+    assert repo.find_by_url("https://x.example.com/p", feed_id=a.id) is doc
+    assert repo.find_by_url("https://x.example.com/p", feed_id=b.id) is None
 
 
 def test_get_leaves_body_columns_unloaded_until_accessed(
@@ -261,3 +261,45 @@ def test_state_sorts_put_the_latest_move_first_and_unset_last(
     )
 
     assert [d.id for d in got] == [late.id, early.id, unset.id]
+
+
+def test_find_by_url_matches_the_normalized_url_in_any_feed(
+    session: Session, make_document: Callable[..., Document]
+) -> None:
+    doc = make_document(url="https://x.example.com/post/")
+    make_document(url="https://x.example.com/post/2")
+    repo = DocumentRepo(session)
+
+    assert repo.find_by_url("https://x.example.com/post") is doc
+    assert repo.find_by_url("https://x.example.com/other") is None
+
+
+def test_find_by_url_can_require_a_source(
+    session: Session, make_document: Callable[..., Document]
+) -> None:
+    feed_doc = make_document(url="https://x.example.com/p")
+    repo = DocumentRepo(session)
+
+    assert repo.find_by_url("https://x.example.com/p", feed_id=feed_doc.feed_id) is feed_doc
+    assert (
+        repo.find_by_url(
+            "https://x.example.com/p", feed_id=feed_doc.feed_id, source=DocumentSource.LINK
+        )
+        is None
+    )
+
+
+def test_pending_link_extraction_is_active_feed_articles_since_with_content_not_yet_extracted(
+    session: Session, make_feed: Callable[..., Feed], make_document: Callable[..., Document]
+) -> None:
+    since = datetime(2022, 11, 1, tzinfo=UTC)
+    new = datetime(2023, 1, 1, tzinfo=UTC)
+    active, candidate = make_feed(), make_feed(status=FeedStatus.CANDIDATE)
+    wanted = make_document(active, published_at=new, content_html="<p>x</p>")
+    make_document(active, published_at=datetime(2022, 10, 31, tzinfo=UTC), content_html="<p>x</p>")
+    make_document(active, published_at=None, content_html="<p>x</p>")
+    make_document(active, published_at=new, content_html=None)
+    make_document(active, published_at=new, content_html="<p>x</p>", links_extracted_at=new)
+    make_document(candidate, published_at=new, content_html="<p>x</p>")
+
+    assert DocumentRepo(session).pending_link_extraction(since) == [wanted]
