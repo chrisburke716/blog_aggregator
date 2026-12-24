@@ -68,6 +68,7 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | [T-035](tickets/T-035-flaky-article-retry-test.md) | Flaky test: article load error Retry | — | done | — |
 | [T-036](tickets/T-036-load-timeouts-feed-button-tests.md) | Test timeouts under CPU load: feed add/remove tests | — | todo | — |
 | [T-037](tickets/T-037-iframe-text-in-excerpts.md) | Raw `<iframe>` markup in Hamel excerpts | — | todo | — |
+| [T-038](tickets/T-038-feed-fetch-progress.md) | Show background feed fetching after Follow / Add feed | — | todo | — |
 
 M5 and M4 tickets written 2026-12-19 (T-021..T-024); M6 tickets 2026-12-21 (T-027..T-029); M7 tickets 2026-12-23 (T-030..T-034, plus T-035 flaky test); M8+ still to write.
 

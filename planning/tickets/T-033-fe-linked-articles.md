@@ -167,17 +167,20 @@ Run from this worktree (`make dev` + `make dev-fe` print their URLs). The worktr
 main's, with linked articles and ~300 suggested feeds. `/qa` runs on a copy of it (the fixtures have no links).
 
 ### Walkthrough
-1. [ ] Open Suggestions and scroll until a row reads "via <feed> · not followed · <date>". Expected: the feed name is
+1. [x] Open Suggestions and scroll until a row reads "via <feed> · not followed · <date>". Expected: the feed name is
    an underlined link; rows from feeds you follow look as before.
-2. [ ] Open that article. Expected: the byline reads "via <feed> · not followed" and a "Linked from <title>" line
+2. [x] Open that article. Expected: the byline reads "via <feed> · not followed" and a "Linked from <title>" line
    under it names the article that linked here; clicking that title opens the linking article.
-3. [ ] On the linking article, scroll to the bottom. Expected: a "Linked articles" section lists what it links to,
+3. [x] On the linking article, scroll to the bottom. Expected: a "Linked articles" section lists what it links to,
    each with its feed line; clicking one opens it.
-4. [ ] Open Feeds and look below your feeds. Expected: "Suggested feeds" lists 10 feeds with "N saved · cited by M",
+4. [x] Open Feeds and look below your feeds. Expected: "Suggested feeds" lists 10 feeds with "N saved · cited by M",
    and "Show all (N)" expands the list.
-5. [ ] Open a suggested feed. Expected: "Suggested feed: not followed", a Follow feed button, no Remove or Refresh,
+5. [x] Open a suggested feed. Expected: "Suggested feed: not followed", a Follow feed button, no Remove or Refresh,
    and its articles below. Press Follow feed. Expected: "Following…" (can take up to a minute: the backend fetches
    the feed's articles), then Remove feed and Refresh show, and the feed moves from Suggested feeds to your feeds.
+
+Walkthrough ticked 2026-12-24 by the user. Follow's long wait, and the page looking finished after you navigate
+away and back mid-fetch, are carried to [T-038](T-038-feed-fetch-progress.md).
 
 ### /qa checks
 /qa run 2026-12-23 at 4f365e6 (QA stack on a copy of the worktree DB; check 4 on the fresh empty DB first):
@@ -194,7 +197,7 @@ main's, with linked articles and ~300 suggested feeds. `/qa` runs on a copy of i
    background. (QA: via/Linked from links rgb(31,111,107) on rgb(247,245,240) 5.44:1; counts line text.secondary (black 0.6 blended) 5.6:1; byline text 14.98:1)
 10. [x] Keyboard: Tab reaches the suggested feed links, Show all and Follow feed, with a visible focus outline. (QA: Tab reaches a suggested link (focus bg rgba(0,0,0,0.12)), Show all and Follow feed (MUI focus ripple visible in screenshots); 10-focus-*.png)
 11. [x] No console errors or warnings on Suggestions, an article with links, a candidate feed page and after Follow. (QA: no errors/warnings on Suggestions, /articles/1395, /articles/1327, /feeds/154 and after following feed 100 (real fetch, now in followed list); the only console line was the 502 from check 7's deliberate stub)
-12. [ ] Looks: the sidebar's Suggested feeds section, the Linked articles section and the candidate feed header sit
-    well with the rest of the page. (needs you: layout taste; /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-8/screens/12-sidebar.png, 12-linked-articles.png, 12-candidate-header.png)
+12. [x] Looks: the sidebar's Suggested feeds section, the Linked articles section and the candidate feed header sit
+    well with the rest of the page. (user 2026-12-24: looks good. needs you: layout taste; /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-8/screens/12-sidebar.png, 12-linked-articles.png, 12-candidate-header.png)
 
 Explainer: ~/explainers/2026-12-23-T-033-linked-articles-follow.html at 71b8d27
