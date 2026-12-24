@@ -258,3 +258,37 @@ The verification counts in step 10 predate these fixes (own-site and redirect ch
   result: is it a property of the key alone?
 - Workflow: reviewers diff against local `main`, which can be stale in a worktree. `/multi-review` should pass
   `gh pr diff` or `origin/main...HEAD` explicitly.
+
+## Manual QA
+Run from the worktree (`/Users/chris/Projects/blog_aggregator-t-031`): its `data/app.db` is a copy of main's
+DB and already holds one link pass (step 10), so the first tick is short. API http://localhost:8006, frontend
+http://localhost:5179.
+
+### Walkthrough
+1. [ ] `sqlite3 data/app.db "select status, count(*) from document_link group by 1"`: every status has rows,
+   no `pending`. `select count(*) from feed where status='candidate'`: ~290.
+2. [ ] `make dev` and `make dev-fe`. Within a minute the API log shows `links: N URLs queued on M hosts`, then
+   scoring for the linked articles (~550, about $0.04 on the Decisions API). No tracebacks.
+3. [ ] Open Suggestions (http://localhost:5179/). Among the scored rows are articles from blogs you don't follow
+   (sebastianraschka.com, epoch.ai, ampcode.com). The feed sidebar still lists only your 11 feeds.
+4. [ ] Open one of them: the article page shows its text (from the page or its feed), title and date.
+5. [ ] Follow a candidate: `curl -s -X POST localhost:8006/api/feeds -H 'content-type: application/json' -d
+   '{"url": "https://sebastianraschka.com/rss_feed.xml"}'` → `200` (refollowed), and the feed shows in the
+   sidebar. `sqlite3 data/app.db "select url, count(*) from document where feed_id=(select id from feed where
+   feed_url='https://sebastianraschka.com/rss_feed.xml') group by url having count(*) > 1"` prints nothing
+   (its linked articles were adopted, not duplicated).
+
+### /qa checks
+1. [ ] Fresh DB: `alembic upgrade head` creates `document_link` and `document.links_extracted_at`;
+   `downgrade -1` then `upgrade head` round-trips.
+2. [ ] Seeded fixtures (`make seed-fixtures`) plus one `LinkService.run()` with real network: links recorded for
+   post-cutoff articles only, every row settled (no `pending`), no traceback in the output.
+3. [ ] After that pass, `GET /api/feeds` lists only followed feeds (no `candidate`), and `GET /api/documents`
+   total equals feed + link documents of non-removed feeds (linked articles show in All feeds until T-032,
+   settled).
+4. [ ] A second `LinkService.run()` makes no requests (nothing to extract, nothing pending).
+5. [ ] UI: All feeds and a linked article's page render with no console errors or warnings; the linked
+   article's page shows its extracted text.
+6. [ ] Following a candidate with `POST /api/feeds` returns 200 `refollowed` (fixtures can't refresh offline, so
+   the adoption itself is covered by `test_following_a_candidate_updates_its_linked_article_instead_of_duplicating_it`
+   and walkthrough step 5); the candidate leaves the candidate list and joins `GET /api/feeds`.
