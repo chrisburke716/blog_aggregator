@@ -1,4 +1,5 @@
 import logging
+from collections import Counter
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -48,6 +49,18 @@ class CandidateFeed:
     articles: int
     saved: int
     cited_by: int
+
+
+@dataclass(frozen=True)
+class GraphNode:
+    feed: Feed
+    cited: int  # linking articles into it, summed over its incoming edges
+
+
+@dataclass(frozen=True)
+class FeedGraph:
+    nodes: list[GraphNode]
+    edges: list[tuple[int, int, int]]  # (from feed id, to feed id, linking articles)
 
 
 class NoFeedFoundError(Exception):
@@ -114,6 +127,15 @@ class FeedService:
 
     def list_candidates(self) -> list[CandidateFeed]:
         return [CandidateFeed(*row) for row in self._feeds.candidates_with_counts()]
+
+    def graph(self) -> FeedGraph:
+        edges = self._feeds.citation_edges()
+        cited: Counter[int] = Counter()
+        for src, dst, n in edges:
+            cited.setdefault(src, 0)
+            cited[dst] += n
+        nodes = [GraphNode(f, cited[f.id]) for f in self._feeds.list_by_ids(cited.keys())]
+        return FeedGraph(nodes, edges)
 
     def remove(self, feed_id: int) -> None:
         feed = self.get(feed_id)

@@ -93,3 +93,15 @@ Resolves no open `Q-`/`D-`. No architecture exceptions needed (router → servic
    *Settled 2026-12-24: (a), accepted exception, noted in the PR and the frontend skill.*
 
 *Go-ahead 2026-12-24*
+
+## Build log
+**Step 1** Red: the 4 new repo and service tests failed with `AttributeError` (no `citation_edges` / `graph`).
+Built `FeedRepo.citation_edges()` (one grouped query) and `FeedRepo.list_by_ids()`, `FeedService.graph()` →
+`FeedGraph(nodes: GraphNode(feed, cited), edges)`. The plan's eight behaviours are covered by four tests
+(two repo tests for edges and their exclusions, two service tests for nodes and the empty graph). Deviation:
+the repo returns plain `(int, int, int)` tuples with a `cast`: `document.feed_id` is nullable in the model,
+but the inner joins rule out None.
+
+**Step 2** Red: `GET /api/feeds/graph` returned 422 (read as `/feeds/{feed_id}`). Added `FeedGraphNode`
+(fields read from `GraphNode.feed` via `AliasPath`), `FeedGraphEdge`, `FeedGraphResponse` and the route,
+declared before `/feeds/{feed_id}`. The same test covers the route-order check. `make gen-api` run.

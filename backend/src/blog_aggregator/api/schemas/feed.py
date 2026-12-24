@@ -36,6 +36,27 @@ class CandidateFeedResponse(FeedResponse):
     cited_by: int = Field(description="Feeds I follow with an article linking to one of its")
 
 
+class FeedGraphNode(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int = Field(validation_alias=AliasPath("feed", "id"))
+    title: str | None = Field(validation_alias=AliasPath("feed", "title"))
+    site_url: str | None = Field(validation_alias=AliasPath("feed", "site_url"))
+    status: FeedStatus = Field(validation_alias=AliasPath("feed", "status"))
+    cited: int = Field(description="Articles linking to its articles, from other feeds")
+
+
+class FeedGraphEdge(BaseModel):
+    source: int = Field(description="The linking feed's id")
+    target: int = Field(description="The linked feed's id")
+    articles: int = Field(description="Articles of `source` linking to an article of `target`")
+
+
+class FeedGraphResponse(BaseModel):
+    nodes: list[FeedGraphNode]
+    edges: list[FeedGraphEdge]
+
+
 class OpmlImport(BaseModel):
     opml: str = Field(max_length=1_000_000, description="The text of an OPML subscription export")
 
