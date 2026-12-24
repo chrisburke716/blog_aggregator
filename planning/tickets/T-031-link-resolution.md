@@ -296,7 +296,7 @@ http://localhost:5179.
    documents of non-removed feeds, ids 12 and 13 (linked) included)
 4. [x] A second `LinkService.run()` makes no requests (nothing to extract, nothing pending). (QA: `0 URLs
    queued on 0 hosts`, 0 requests)
-5. [ ] UI: All feeds and a linked article's page render with no console errors or warnings; the linked
+5. [x] UI: All feeds and a linked article's page render with no console errors or warnings; the linked
    article's page shows its extracted text. (QA FAIL: renders, no console errors, All feeds lists it, 34.7k
    chars of text (/var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-6/screens/5a-all-feeds.png, 5b-linked-article.png); but the date reads **Aug 31, 2023** for a page
    dated 2023-09-01: `page_meta` stores a date-only value as UTC midnight, which shows as the day before west of
@@ -307,3 +307,14 @@ http://localhost:5179.
    with `https://foundation.tlapl.us/index.xml` → 200, `status: active`, `last_fetch_status: ok` (the refresh
    fetched the real feed); it is in `GET /api/feeds`; 3 feed documents added, linked article 13 kept, no URL
    twice)
+
+/qa run 2026-12-23 at f522e5d (after the check 5 fix: date-only page dates stored at 12:00 UTC):
+- Check 5 now **passes**: the AWS article reads **Sep 1, 2023** with the browser in America/Los_Angeles and in
+  Asia/Tokyo; All feeds lists it, 34.7k chars of text, no console errors.
+- Checks 2 and 4 re-run on a fresh QA DB: same counts (article 4, not_article 2, no_feed 1, skipped 71, no
+  pending; 15 requests, then 0 on the second pass).
+- Checks 1, 3 and 6 carried from the run at 86e24ff: the fix touches only `extract.page_meta`.
+- Side effect to know: a `make seed-fixtures` without the QA env var seeded the worktree's `data/app.db` (3
+  paused fixture feeds, 11 documents, nothing mined); deleted again. The worktree DB's linked articles with a
+  midnight `published_at` (407) were moved to 12:00 to match the fix; main's DB is untouched.
+
