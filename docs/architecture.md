@@ -131,7 +131,8 @@ Conventions (T-008):
 **Candidate feeds:** when a link/web document is ingested (M7/M10), we try to discover its site's feed
 (`<link rel="alternate">`, common paths). If one is found, we create a `feed` row with `status=candidate` (not
 polled) and point the document's `feed_id` at it. `source` stays `link`/`web`. "Follow this feed" then means:
-flip the feed to `active` and run ingestion. Candidate feeds also let us aggregate suggestion quality per site
+flip the feed to `active` and run ingestion. The UI does this through `POST /api/feeds` with the candidate's `feed_url` (T-033: Follow feed on
+the candidate's `/feeds/$feedId` page, which `GET /api/feeds/{id}` opens for any status). Candidate feeds also let us aggregate suggestion quality per site
 before following it (ties into Q-11 feed profiles). When ingestion later sees the same article, it matches the
 existing row by URL within the feed, so we don't get a duplicate.
 

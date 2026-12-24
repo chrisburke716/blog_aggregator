@@ -2,7 +2,7 @@
 id: T-033
 title: "FE: linked articles, suggested feeds, follow"
 milestone: M7
-status: in-progress
+status: done
 blocked_by: []
 ---
 
@@ -15,6 +15,8 @@ See linked articles in Suggestions, see where they came from, and follow the fee
 - Suggested feeds: a section in the Feeds sidebar (candidate feeds sorted by saved articles, with counts).
   Each opens the existing per-feed page (`/feeds/$feedId`), which shows a Follow button instead of Remove.
 - Follow moves the feed into the followed list and refreshes its articles.
+
+Done: all four, verified by tests, `/qa` and the walkthrough.
 
 ## Out of scope
 - Graph view (T-034). Declining a suggested feed (Q-11, deferred).
@@ -201,3 +203,7 @@ away and back mid-fetch, are carried to [T-038](T-038-feed-fetch-progress.md).
     well with the rest of the page. (user 2026-12-24: looks good. needs you: layout taste; /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-8/screens/12-sidebar.png, 12-linked-articles.png, 12-candidate-header.png)
 
 Explainer: ~/explainers/2026-12-23-T-033-linked-articles-follow.html at 71b8d27
+
+## Carried over
+- Follow / Add feed wait for the first fetch inside the request (~40 s), and the page looks finished after you
+  navigate away mid-fetch: [T-038](T-038-feed-fetch-progress.md).
