@@ -96,7 +96,7 @@ def test_an_article_not_in_its_feed_takes_the_page_extract_title_and_date(
 
     doc = session.scalars(select(Document).where(Document.source == DocumentSource.LINK)).one()
     assert doc.title == "Page title"
-    assert doc.published_at == datetime(2021, 5, 6, tzinfo=UTC)
+    assert doc.published_at == datetime(2021, 5, 6, 12, tzinfo=UTC)
     assert doc.content_status is ContentStatus.EXTRACTED
     assert doc.content_text is not None and "word199" in doc.content_text
     assert doc.dedupe_key == POST

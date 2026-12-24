@@ -28,11 +28,14 @@ class PageMeta:
 
 
 def page_meta(page: bytes, url: str) -> PageMeta:
-    """Title, author and publish date (UTC midnight) a page declares, for articles not in a feed."""
+    """Title, author and publish date a page declares, for articles not in a feed."""
     meta = trafilatura.extract_metadata(page.decode("utf-8", errors="replace"), default_url=url)
     try:
+        # trafilatura gives a date only: noon UTC shows the same calendar day within UTC±12.
         published = (
-            datetime.strptime(meta.date, "%Y-%m-%d").replace(tzinfo=UTC) if meta.date else None
+            datetime.strptime(meta.date, "%Y-%m-%d").replace(hour=12, tzinfo=UTC)
+            if meta.date
+            else None
         )
     except ValueError:
         published = None

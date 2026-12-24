@@ -33,7 +33,7 @@ def test_page_meta_reads_title_author_and_date() -> None:
     meta = page_meta(page, URL)
     assert meta.title == "On judges"
     assert meta.author == "Ann B"
-    assert meta.published_at == datetime(2021, 3, 4, tzinfo=UTC)
+    assert meta.published_at == datetime(2021, 3, 4, 12, tzinfo=UTC)
 
 
 def test_page_meta_without_a_date_is_undated() -> None:
