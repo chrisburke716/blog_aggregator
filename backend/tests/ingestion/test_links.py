@@ -33,6 +33,10 @@ def test_page_links_are_absolute_normalized_http_links_without_the_page_itself()
         "https://blog.example.org/blog/",
         "https://me.example.com/posts/2",
         "https://www.me.example.com/about",
+        "http://localhost:8000/api/documents",
+        "http://127.0.0.1/x",
+        "http://192.168.1.1/admin",
+        "http://[::1]/x",
     ],
 )
 def test_skipped(url: str) -> None:

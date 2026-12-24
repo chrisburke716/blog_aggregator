@@ -1,10 +1,11 @@
 from html.parser import HTMLParser
+from ipaddress import ip_address
 from urllib.parse import urljoin, urlsplit
 
 from blog_aggregator.ingestion.dedupe import normalize_url
 
-# From T-030: false positives (a feed and 150+ words, not a blog post), aggregators that pass with
-# site-root discovery, and high-volume hosts that never advertise an article feed. A domain and its
+# False positives (a feed and 150+ words, not a blog post), aggregators that pass with site-root
+# discovery, and high-volume hosts that never advertise an article feed. A domain and its
 # subdomains.
 SKIP_DOMAINS = frozenset(
     {
@@ -34,9 +35,10 @@ def page_links(html: str, base_url: str) -> set[str]:
     return links - {normalize_url(base_url)}
 
 
-def skip(url: str, from_url: str) -> bool:
-    """Not worth fetching: skip-listed domain, non-HTML file, a homepage or blog index, or a link
-    to the linking article's own site."""
+def skip(url: str, from_url: str | None) -> bool:
+    """Not worth fetching: skip-listed domain, non-HTML file, a homepage or blog index, a local or
+    IP-address host (a feed's HTML mustn't make us probe the LAN), or a link to the linking
+    article's own site (`from_url`; None skips that check)."""
     parts = urlsplit(url)
     host = _host(url)
     path = parts.path.lower().rstrip("/")
@@ -46,8 +48,18 @@ def skip(url: str, from_url: str) -> bool:
         # Homepages and blog indexes pass the feed + 150-word test.
         or path == ""
         or path.endswith("/blog")
-        or host == _host(from_url)
+        or host == "localhost"
+        or _is_ip(host)
+        or (from_url is not None and host == _host(from_url))
     )
+
+
+def _is_ip(host: str) -> bool:
+    try:
+        ip_address(host)
+        return True
+    except ValueError:
+        return False
 
 
 def _host(url: str) -> str:

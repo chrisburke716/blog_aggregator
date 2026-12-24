@@ -34,7 +34,7 @@ from blog_aggregator.services.scoring import CUTOFF
 
 log = logging.getLogger(__name__)
 
-# Shorter pages are link lists, product pages and stubs (T-030).
+# Shorter pages are link lists, product pages and stubs.
 MIN_WORDS = 150
 
 
@@ -92,16 +92,20 @@ class LinkService:
         for url in self._links.pending_urls():
             by_host[urlsplit(url).hostname or ""].append(url)
         map_in_sessions(self._session, list(by_host.values()), partial(self._host, stop=stop), stop)
-        log.info(
-            "links: resolved %d URLs on %d hosts", sum(map(len, by_host.values())), len(by_host)
-        )
+        log.info("links: %d URLs queued on %d hosts", sum(map(len, by_host.values())), len(by_host))
 
     def _host(self, session: Session, urls: list[str], stop: threading.Event | None) -> None:
         service = LinkService(session, self._client)
         for url in urls:
             if stop is not None and stop.is_set():
                 return
-            service._settle(url)
+            try:
+                service._settle(url)
+            # A write failing (database locked) leaves the URL pending for the next pass; the
+            # host's other URLs and the other hosts carry on.
+            except Exception:
+                session.rollback()
+                log.exception("link %s: could not record", url)
 
     def _settle(self, url: str) -> None:
         try:
@@ -123,8 +127,12 @@ class LinkService:
             return LinkStatus.FAILED, None
         page = fetched.content or b""
         final = normalize_url(fetched.url or url)
-        if final != url and (known := self._documents.find_by_url(final)):
-            return LinkStatus.ARTICLE, known.id
+        if final != url:
+            if known := self._documents.find_by_url(final):
+                return LinkStatus.ARTICLE, known.id
+            # A shortener landing on a skipped host, or a dead post redirecting to a homepage.
+            if skip(final, None):
+                return LinkStatus.SKIPPED, None
         # Checked before the feed: it costs no requests.
         extracted = extract(page, final)
         if extracted is None or (extracted.word_count or 0) < MIN_WORDS:
@@ -157,10 +165,15 @@ class LinkService:
                 fill(document, entry, content)
                 self._documents.add(document)
                 self._session.flush()
+            # Committed under the lock, with the feed, as a refresh does: a refresh of this feed
+            # right after must see the document to adopt it, not add a duplicate.
+            self._links.set_status(url, LinkStatus.ARTICLE, document.id)
+            self._session.commit()
         return LinkStatus.ARTICLE, document.id
 
     def _feed(self, feed_url: str, data: FeedData) -> Feed:
-        """The feed at `feed_url` whatever its status, else a new candidate (not polled)."""
+        """The feed at `feed_url` whatever its status, else a new candidate (not polled), flushed
+        only: it is committed with its document, so a failure leaves no empty candidate."""
         # shortcut: feed URLs match exactly, as in FeedService.add; a followed feed spelled
         # differently (trailing slash) gets a duplicate candidate.
         feed = self._feeds.get_by_url(feed_url)
@@ -175,7 +188,6 @@ class LinkService:
                     site_url=data.site_url,
                 )
             )
-            self._session.commit()
         except IntegrityError:
             # Another host's link found the same feed first.
             self._session.rollback()

@@ -71,7 +71,11 @@ class DocumentRepo:
         return self._session.scalar(query.order_by(Document.id).limit(1))
 
     def pending_link_extraction(self, since: datetime) -> list[Document]:
-        """Active feeds' articles published on or after `since` whose links aren't extracted yet."""
+        """Active feeds' articles published on or after `since` whose links aren't extracted yet.
+
+        `source=link` documents of an active feed count too: once a feed is followed, all its
+        articles are first order. Candidate feeds' articles never do, so links don't chain.
+        """
         query = (
             select(Document)
             .join(Feed, Document.feed_id == Feed.id)

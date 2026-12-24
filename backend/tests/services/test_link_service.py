@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 import pytest
 from conftest import FakeWeb
 from sqlalchemy import func, select
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from blog_aggregator.models import (
@@ -16,6 +17,7 @@ from blog_aggregator.models import (
     FeedStatus,
     LinkStatus,
 )
+from blog_aggregator.repos.link import DocumentLinkRepo
 from blog_aggregator.services import links as links_module
 from blog_aggregator.services.links import LinkService
 from blog_aggregator.services.parallel import StoppedError
@@ -280,3 +282,86 @@ def test_an_unexpected_error_on_one_page_is_recorded_as_failed_and_the_rest_reso
     got = links(session)
     assert got[bad] == (LinkStatus.FAILED, None)
     assert got[POST][0] is LinkStatus.ARTICLE
+
+
+def test_an_own_site_skip_isnt_reused_for_another_blogs_link_to_the_same_url(
+    session: Session, make_feed: Callable[..., Feed], make_document: Callable[..., Document]
+) -> None:
+    linking(make_document, make_feed(), POST, url="https://other.example.org/posts/0")
+    linking(make_document, make_feed(), POST, url="https://third.example.net/p")
+    web = FakeWeb({POST: article_page(), FEED: atom()})
+
+    LinkService(session, web.client).run()
+
+    rows = sorted((r.from_document_id, r.status) for r in session.scalars(select(DocumentLink)))
+    assert [status for _, status in rows] == [LinkStatus.SKIPPED, LinkStatus.ARTICLE]
+
+
+def test_a_redirect_to_a_skipped_page_is_skipped_and_creates_nothing(
+    session: Session, make_feed: Callable[..., Feed], make_document: Callable[..., Document]
+) -> None:
+    short, gone = "https://bit.example.io/abc", "https://other.example.org/old-post"
+    linking(make_document, make_feed(), short, gone)
+    web = FakeWeb(
+        {
+            short: "https://github.com/a/b",
+            "https://github.com/a/b": article_page(),
+            gone: ROOT,
+            ROOT: article_page(),
+        }
+    )
+
+    LinkService(session, web.client).run()
+
+    assert links(session) == {
+        short: (LinkStatus.SKIPPED, None),
+        gone: (LinkStatus.SKIPPED, None),
+    }
+    assert count(session, Feed) == 1
+
+
+def test_a_failure_after_finding_the_feed_leaves_no_empty_candidate_feed(
+    session: Session,
+    make_feed: Callable[..., Feed],
+    make_document: Callable[..., Document],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    linking(make_document, make_feed(), POST)
+    web = FakeWeb({POST: article_page(), FEED: atom()})
+
+    def broken(*_: object) -> None:
+        raise RuntimeError("fill broke")
+
+    monkeypatch.setattr(links_module, "fill", broken)
+
+    LinkService(session, web.client).run()
+
+    session.expire_all()
+    assert links(session)[POST] == (LinkStatus.FAILED, None)
+    assert session.scalars(select(Feed).where(Feed.status == FeedStatus.CANDIDATE)).all() == []
+
+
+def test_a_write_error_on_one_url_doesnt_stop_the_other_hosts(
+    session: Session,
+    make_feed: Callable[..., Feed],
+    make_document: Callable[..., Document],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    bad = "https://bad.example.net/p"
+    linking(make_document, make_feed(), POST, bad)
+    web = FakeWeb({POST: article_page(), FEED: atom()})
+    real = DocumentLinkRepo.set_status
+
+    def flaky(self: DocumentLinkRepo, url: str, *args: object) -> None:
+        if url == bad:
+            raise OperationalError("UPDATE", {}, Exception("database is locked"))
+        real(self, url, *args)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(DocumentLinkRepo, "set_status", flaky)
+
+    LinkService(session, web.client).run()
+
+    session.expire_all()
+    got = links(session)
+    assert got[POST][0] is LinkStatus.ARTICLE
+    assert got[bad] == (LinkStatus.PENDING, None)

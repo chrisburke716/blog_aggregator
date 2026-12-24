@@ -221,3 +221,40 @@ Resolves: nothing open (Q-13's exception was logged 2026-12-23 at M7 planning). 
   - Cost of scoring them at T-030's prices: ~$0.04 (548 × ~2k tokens on Decisions `gpt-6-luna`).
   - trafilatura logs `ERROR` for non-HTML pages the path rules don't list (`.csv`, `.odp`); they end
     `not_article`, nothing breaks.
+
+## Review
+`/multi-review` of PR #32 (bugs, ponytail, spec; no frontend changes). Every fix has a test that failed first.
+
+Fixed:
+- An own-site `skipped` row was reused when another blog linked the same URL, so that link was never fetched
+  (ponytail, spec). `DocumentLinkRepo.resolved` now ignores `skipped`; `set_status` got a guard comment on
+  why it touches only `pending` rows.
+- The new linked document was flushed under the feed lock but committed after it, so a refresh of that feed
+  right then could miss it (duplicate or busy error) (bugs). It now commits under the lock, with its status.
+- `_feed` committed a new candidate before its document, so a failure left an empty candidate (ponytail, spec,
+  bugs). It now flushes; the feed commits with the document or rolls back with it.
+- `skip()` wasn't applied after redirects: a shortener to github.com, or a dead post redirecting to a homepage,
+  became a linked article (bugs). A redirected URL is now checked against the skip rules (`skip(final, None)`).
+- A write error on one URL aborted the whole resolve pass (bugs). `_host` catches it per URL; the URL stays
+  `pending`.
+- Links to `localhost` or IP-literal hosts were fetched (bugs, ponytail). `skip()` drops them.
+- Ticket references in comments ("From T-030") removed; the "resolved" log line now says "queued" (bugs).
+
+Dropped:
+- "`source=link` documents in active feeds have their links mined: second order" (ponytail). The ticket says a
+  followed candidate's articles become eligible, and only active feeds are mined, so links can't chain through
+  candidates. Guard docstring added on `pending_link_extraction`.
+- "`ON DELETE SET NULL` leaves `article` rows without a target that get reused" (spec): nothing hard-deletes
+  documents.
+- "T-035 frontend files bundled in" (spec): diffed against a stale local `main`; the PR has no frontend files.
+
+The verification counts in step 10 predate these fixes (own-site and redirect changes move a few links between
+`skipped` and the rest); not rerun.
+
+### Lessons
+- The commit-outside-the-lock bug came from copying the refresh's lock but not its rule (commit inside it).
+  When reusing a lock, reuse the whole protocol, and say so in the comment next to it.
+- Context-dependent statuses (own-site `skipped`) don't belong in a per-URL cache. Worth asking of every cached
+  result: is it a property of the key alone?
+- Workflow: reviewers diff against local `main`, which can be stale in a worktree. `/multi-review` should pass
+  `gh pr diff` or `origin/main...HEAD` explicitly.
