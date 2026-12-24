@@ -105,3 +105,17 @@ but the inner joins rule out None.
 **Step 2** Red: `GET /api/feeds/graph` returned 422 (read as `/feeds/{feed_id}`). Added `FeedGraphNode`
 (fields read from `GraphNode.feed` via `AliasPath`), `FeedGraphEdge`, `FeedGraphResponse` and the route,
 declared before `/feeds/{feed_id}`. The same test covers the route-order check. `make gen-api` run.
+
+**Step 3** Red: the 7 new `routes/graph.test.tsx` tests failed (no Graph link, no `/graph` route). Built
+`useFeedGraph` + `feedKeys.graph`, `routes/graph.tsx` (four states), `features/feeds/FeedGraph.tsx` and the app-bar
+link. Deviations: (1) the library's hover tooltip renders a string label as DOMPurify-sanitized HTML, so titles
+are HTML-escaped to stay text (one more test: a title with markup shows as text); (2) the graph data is copied
+in a `useMemo`, because the library mutates it and restarts the layout whenever the object changes (a resize
+would otherwise reset the layout); (3) candidates use the theme's secondary colour; (4) jsdom has no
+`ResizeObserver`, so `test/setup.ts` stubs it.
+
+**Step 4** `make check` green (343 backend, 195 frontend). Real DB (main's snapshot): `graph()` gives 310 nodes and
+360 edges in 141 ms. Bundle: main chunk 953 kB → 1,159 kB (+205 kB, +70 kB gzip). Vite's 500 kB warning
+was already firing before this change, so no lazy loading: a local single-user app; worth a code-split ticket
+if load time ever matters. The visual check (layout, colours, ~300 nodes settling) is left to `/qa` and the
+walkthrough against the real DB.
