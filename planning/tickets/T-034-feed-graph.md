@@ -74,15 +74,22 @@ Resolves no open `Q-`/`D-`. No architecture exceptions needed (router → servic
 1. **Which feeds appear.** (a) only feeds on at least one edge; (b) every followed feed plus every candidate,
    isolated ones floating free. **Recommend (a):** a candidate always has an incoming edge anyway, so (b) only
    adds followed feeds that link nowhere yet, as dots that say nothing.
+   *Settled 2026-12-24: (a), only feeds on at least one edge.*
 2. **What "times cited" counts** (node size). (a) linking articles (sum of incoming edge weights); (b) distinct
    followed feeds citing it (the sidebar's `cited_by`). **Recommend (a):** matches the ticket's "how often" and
    the edge weights; with only 11 followed feeds, (b) leaves almost every candidate at 1 and the sizes flat.
+   *Settled 2026-12-24: (a), linking articles.*
 3. **Where the page lives.** (a) a "Graph" link in the app bar at `/graph`; (b) a link from the Feeds sidebar.
    **Recommend (a):** it is its own full-width page, not a list beside the sidebar.
+   *Settled 2026-12-24: (a), app bar at `/graph`.*
 4. **Labels.** (a) title on hover only; (b) also draw titles on the canvas for followed feeds (11 labels).
    **Recommend (b):** without them you can't tell which hub is which without hovering each one; candidates stay
    hover-only so 300 labels don't pile up.
+   *Settled 2026-12-24: (b), followed feeds labelled on the canvas, candidates on hover.*
 5. **Keyboard access.** The canvas is mouse-only, which breaks the frontend rule that everything works with the
    keyboard. (a) accept it for this page and say so in the PR; (b) add a "Most cited" list of feed links under
    the graph as the keyboard path. **Recommend (a):** every feed on the graph is already reachable from the
    sidebar and Suggested feeds, so (b) is a second view of the same data; log it as a known exception.
+   *Settled 2026-12-24: (a), accepted exception, noted in the PR and the frontend skill.*
+
+*Go-ahead 2026-12-24*
