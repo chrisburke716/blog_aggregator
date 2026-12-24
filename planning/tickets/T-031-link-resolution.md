@@ -2,7 +2,7 @@
 id: T-031
 title: "Link resolution: linked articles and candidate feeds (backend ingestion)"
 milestone: M7
-status: in-progress
+status: done
 blocked_by: []
 ---
 
@@ -321,3 +321,14 @@ http://localhost:5179.
   midnight `published_at` (407) were moved to 12:00 to match the fix; main's DB is untouched.
 
 Explainer: ~/explainers/2026-12-23-T-031-link-resolution.html at 7016f7b
+
+## Merge notes
+- **After merging, run `make migrate` in the main checkout** (adds `document_link` and
+  `document.links_extracted_at`), then start the app as usual. The first poller tick is the backfill: about
+  7-8 minutes of fetching (~1,400 URLs), then scoring of ~550 linked articles (~$0.04). Nothing else to trigger.
+- Carried to T-032: linked articles show in All feeds until its "followed feeds only" filter lands (settled);
+  `document_link.target_document_id` is indexed for `linked_from`.
+- Known limits left as `shortcut:` comments: `failed` is never retried; feed URLs match exactly, so a followed
+  feed spelled differently (trailing slash) can get a duplicate candidate; `find_by_url` matches only the stored
+  URL with or without a trailing slash.
+

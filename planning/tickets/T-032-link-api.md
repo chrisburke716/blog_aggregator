@@ -3,7 +3,7 @@ id: T-032
 title: "API: links on articles, candidate feeds, suggestions from links"
 milestone: M7
 status: todo
-blocked_by: [T-031]
+blocked_by: []
 ---
 
 ## Goal
@@ -22,3 +22,12 @@ Expose linked articles and candidate feeds to the frontend.
 
 ## Out of scope
 - Graph endpoint (T-034). Declining a candidate feed (Q-11, deferred).
+
+## Carried over
+From T-031 (merged 2026-12-23):
+- Linked articles (`source=link`, in `candidate` feeds) currently show in All feeds and its total: this
+  ticket's "All feeds shows followed feeds only" removes them (settled in T-031's open point 4).
+- `document_link` rows: `status=article` with `target_document_id` are the edges for `links` (by
+  `from_document_id`) and `linked_from` (by `target_document_id`, indexed). Other statuses are never shown.
+- A candidate feed has `title` and `site_url` from its feed, but `last_fetched_at` null (never polled).
+

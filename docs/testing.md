@@ -67,7 +67,9 @@ across folders.
   **overrides)`. They add and flush a valid row with unique defaults; pass only what the test cares about. No
   factory library. Tests can't import from `conftest.py`, so annotate them as `Callable[..., Feed]`.
 - **Fake HTTP:** feeds and pages are served through `httpx.MockTransport` handlers. `blogger_archive(total,
-  fail_at=, seen=)` in `conftest.py` is a paginating Blogger feed, for backfill tests.
+  fail_at=, seen=)` in `conftest.py` is a paginating Blogger feed, for backfill tests. `FakeWeb(pages)` serves
+  a dict of URL → body (a `str` value redirects there, anything else 404s) and records `requested`, for tests
+  that assert what was or wasn't fetched (link resolution, feed discovery).
 - **Threads** (pool, poller, per-feed locks): force the interleaving with `threading.Barrier` / `Event` in the
   fake HTTP handler (a barrier that breaks when work runs sequentially), never with sleeps; join with a timeout.
   Each thread opens its own session from the `session_factory` fixture. Code that writes in pool workers
