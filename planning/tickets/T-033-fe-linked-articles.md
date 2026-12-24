@@ -94,3 +94,12 @@ suggested feeds) stays deferred.
 No architecture exceptions needed.
 
 *Go-ahead 2026-12-23*
+
+## Build log
+**Step 1** Feed keys nest under `['feeds']` (`followed`, `candidates`, `detail(id)`); `useCandidateFeeds`, `useFeed`
+(null on 404). MSW gets a candidate feed fixture, `GET /api/feeds/candidates` and `GET /api/feeds/:id` (registered
+before `:id` would swallow "candidates"). No tests of its own: steps 4 and 5 test it through the sidebar and feed page.
+
+**Step 2** Red: "a suggestion from a feed I don't follow…" failed with no `via` text. New `SourceLine` renders the
+byline for article rows and the article page, so the article page byline gets "via … · not followed" too (deviation:
+the plan named rows only; one component keeps them the same).

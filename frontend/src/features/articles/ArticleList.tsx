@@ -6,8 +6,9 @@ import Typography from '@mui/material/Typography';
 import type { Schemas } from '../../api/client';
 import type { DocumentAction } from '../../api/documents';
 import { NavLink } from '../../components/NavLink';
-import { formatDate, formatScore } from '../../format';
+import { formatScore } from '../../format';
 import { type ArticleButton, ArticleActions } from './ArticleActions';
+import { SourceLine } from './SourceLine';
 
 // `loading`: the next page is on its way and these items are the previous page's.
 type Props = {
@@ -40,9 +41,7 @@ export function ArticleList({ items, loading = false, actions, actionsDisabled =
               </NavLink>
             </Typography>
             <Stack direction="row" sx={{ alignItems: 'center', flexWrap: 'wrap', columnGap: 1, rowGap: 0.5 }}>
-              <Typography variant="body2" color="text.secondary">
-                {[doc.feed_title, formatDate(doc.published_at)].filter(Boolean).join(' · ')}
-              </Typography>
+              <SourceLine doc={doc} />
               {doc.top_topic && (
                 <Chip
                   size="small"

@@ -12,7 +12,8 @@ import { useDocument, useDocumentAction, useMarkOpened } from '../api/documents'
 import { NavLink } from '../components/NavLink';
 import { ArticleActions } from '../features/articles/ArticleActions';
 import { ArticleContent } from '../features/articles/ArticleContent';
-import { formatDate, formatScore } from '../format';
+import { SourceLine } from '../features/articles/SourceLine';
+import { formatScore } from '../format';
 import { rootRoute } from './__root';
 
 export const articleRoute = createRoute({
@@ -88,9 +89,7 @@ function ArticleView({ id }: { id: number }) {
     <Stack spacing={3} component="article">
       <Stack spacing={1}>
         <Typography variant="h1">{doc.title ?? 'Untitled'}</Typography>
-        <Typography color="text.secondary">
-          {[doc.feed_title, doc.author, formatDate(doc.published_at)].filter(Boolean).join(' · ')}
-        </Typography>
+        <SourceLine doc={doc} author={doc.author} variant="body1" />
         {doc.scores.length > 0 && (
           <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 1 }}>
             {doc.scores.map((s) => (

@@ -77,6 +77,22 @@ export const untitledFeed: Schemas['FeedResponse'] = {
 
 export const feeds = [metadataFeed, untitledFeed];
 
+export const candidateFeed: Schemas['CandidateFeedResponse'] = {
+  id: 3,
+  feed_url: 'https://linked.example/feed.xml',
+  site_url: 'https://linked.example',
+  title: 'Linked Blog',
+  status: 'candidate',
+  last_fetched_at: null,
+  last_fetch_status: null,
+  last_fetch_error: null,
+  articles: 5,
+  saved: 2,
+  cited_by: 3,
+};
+
+export const candidates = [candidateFeed];
+
 // Default happy-path handlers. Tests override with server.use(...) for error and empty cases.
 export const handlers = [
   http.get('/api/documents', () =>
@@ -88,6 +104,16 @@ export const handlers = [
   ),
   http.post('/api/feeds/refresh', () => HttpResponse.json([] satisfies Schemas['RefreshResponse'][])),
   http.get('/api/feeds', () => HttpResponse.json(feeds satisfies Schemas['FeedResponse'][])),
+  // Before /api/feeds/:id, which would match "candidates" too.
+  http.get('/api/feeds/candidates', () =>
+    HttpResponse.json(candidates satisfies Schemas['CandidateFeedResponse'][]),
+  ),
+  http.get('/api/feeds/:id', ({ params }) => {
+    const feed = [...feeds, ...candidates].find((f) => String(f.id) === params.id);
+    return feed
+      ? HttpResponse.json(feed satisfies Schemas['FeedResponse'])
+      : HttpResponse.json({ detail: 'Feed not found' }, { status: 404 });
+  }),
   http.post('/api/feeds', () => HttpResponse.json(metadataFeed, { status: 201 })),
   http.post('/api/feeds/import', () =>
     HttpResponse.json([
