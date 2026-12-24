@@ -196,3 +196,5 @@ main's, with linked articles and ~300 suggested feeds. `/qa` runs on a copy of i
 11. [x] No console errors or warnings on Suggestions, an article with links, a candidate feed page and after Follow. (QA: no errors/warnings on Suggestions, /articles/1395, /articles/1327, /feeds/154 and after following feed 100 (real fetch, now in followed list); the only console line was the 502 from check 7's deliberate stub)
 12. [ ] Looks: the sidebar's Suggested feeds section, the Linked articles section and the candidate feed header sit
     well with the rest of the page. (needs you: layout taste; /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-8/screens/12-sidebar.png, 12-linked-articles.png, 12-candidate-header.png)
+
+Explainer: ~/explainers/2026-12-23-T-033-linked-articles-follow.html at 71b8d27
