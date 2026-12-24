@@ -45,6 +45,7 @@ backend/
     clients/                    # feed.py: FeedClient over httpx2
     ingestion/
       discovery.py              # feed links from a page's <link rel="alternate"> (adding feeds)
+      links.py                  # a page's <a href> links and the skip rules (link resolution)
       opml.py                   # feed URLs from an OPML export (stdlib ElementTree; importing feeds)
       adapters/                 # generic.py (feedparser); blogger.py (detection, page URLs); sitemap.py later
       types.py                  # EntryData, FeedData: what adapters return
@@ -167,7 +168,7 @@ favorite flag: that's a user rating. States and views: [planning/views-and-state
 
 - **LLM cutoff** (M4, M5, Q-13): automatic summaries and scoring only for documents with `published_at` on or
   after 2022-11-01. Older and undated documents (`published_at` NULL) are processed on demand only. Ingestion
-  has no cutoff.
+  has no cutoff. Exception: linked articles (`source=link`) are scored whatever their date (M7).
 
 **Topic relevance scoring:** `ScoringService` sends one OpenAI Decisions API call per article
 (`clients/decisions.py`, model `gpt-6-luna`), one predicate question per topic, over the title plus the first
@@ -178,6 +179,21 @@ backfill: other topics, `--outdated` prompt versions, and `--pre-cutoff` article
 estimate and asks before running. The decision client is not a general chat client: T-024's summaries get their
 own.
 
+### Built in M7 (T-031)
+
+**document_link**: one row per (linking document, distinct URL); both the link graph and the resolver's queue.
+| column | type | notes |
+|---|---|---|
+| id | int pk | |
+| from_document_id | fk → document, `ON DELETE CASCADE` | unique together with `url` |
+| url | text, indexed | normalized (`normalize_url`) |
+| status | text | `pending` (not resolved yet) \| `article` \| `no_feed` \| `not_article` \| `skipped` \| `failed` |
+| target_document_id | fk → document, nullable, `ON DELETE SET NULL`, indexed | set when `article` |
+| created_at, updated_at | datetime | |
+
+**document.links_extracted_at** (datetime): set when the article's links were read; null = not yet. Feed
+citations (T-034) are a query over `document_link`: linking document's feed → target document's feed.
+
 ### Sketched, not built (to check that v0 fits)
 
 - **document_analysis** (M4): `document_id, kind (summary | why_care | topics), payload JSON, model,
@@ -187,9 +203,6 @@ own.
   distinct, so `(feed_id, dedupe_key)` doesn't dedupe them. Add a partial unique index in a migration:
   `Index("uq_document_dedupe_key_no_feed", "dedupe_key", unique=True, sqlite_where=Document.feed_id.is_(None))`,
   and widen `DocumentRepo.get_by_dedupe_key` / `get_by_url` to accept `feed_id=None` (`.is_(None)`).
-- **document_link** (M7, T-031): `from_document_id, url (normalized), status (article | no_feed | not_article |
-  skipped | failed), target_document_id`. Links come only from followed-feed articles (first order). Feed
-  citations (T-034) are a query over it: linking document's feed → target document's feed.
 - **Suggestions:** probably **a query, not a table**. A suggestion = a document (from a feed, link or web) that
   is untriaged and not done, ranked by its ratings. Followed-feed articles are included. Add a table only if suggestions need their own
   lifecycle.
@@ -229,10 +242,11 @@ poller tick (if stale) / POST /feeds/{id}/refresh / POST /feeds/refresh (all act
   Once `done`, it fetches nothing. The poller also continues every unfinished `active` Blogger feed's backfill
   each tick (after its refreshes), so a new Blogger feed loads its archive within 5 min and a failed page is
   retried on the next tick.
-- **Scheduling (T-019):** `poll_feeds`, a daemon thread started by the app (`BLOG_AGG_POLL_FEEDS`, off in tests
+- **Scheduling (T-019):** `poll_feeds` (`services/polling.py`), a daemon thread started by the app (`BLOG_AGG_POLL_FEEDS`, off in tests
   and on the QA stack), ticks every 5 min (`TICK`), first at startup: it refreshes `active` feeds not fetched
   within `BLOG_AGG_POLL_INTERVAL_MINUTES` (default 60), then continues backfills. A plain thread, not APScheduler:
-  one fixed job needs no scheduler. Ticking more often than the interval keeps a feed at most interval + 5 min
+  one fixed job needs no scheduler. Each tick then resolves links (T-031) and scores (T-021), each in its own
+  try, so one failing doesn't stop the next. Ticking more often than the interval keeps a feed at most interval + 5 min
   old and catches up soon after the laptop wakes. While the laptop is off nothing runs, so a feed with a short
   window (hamel: 20 items) can miss posts if we stay offline long enough. Acceptable. Shutdown sets a stop event:
   feeds and backfill pages not yet started are skipped, so exit waits at most for the fetches in flight.
@@ -263,6 +277,24 @@ poller tick (if stale) / POST /feeds/{id}/refresh / POST /feeds/refresh (all act
   bombs and external entities, so no `defusedxml`. Two outlines resolving to one feed (a homepage and its feed
   URL) race on the unique `feed_url`; the loser's `add` rolls back and runs again, finding the feed
   (`already_following`).
+- **Link resolution (T-031):** `LinkService.run`, each poller tick after refreshes and backfills, before
+  scoring (`services/polling.py`). First order only: links come from articles of `active` feeds published on or
+  after 2022-11-01 with `links_extracted_at` null, so the first run is the backfill and later ticks see only new
+  articles. *Extract* (no network, one commit): each article's `<a href>`s (`ingestion/links.py`), one row per
+  distinct normalized URL, settled on the spot when it can be: a URL already a document (matched with or without
+  a trailing slash) → `article`; skip list (domain or subdomain), non-HTML extension, empty path, `/`, a path
+  ending in `/blog`, or the linking article's own host (`www.` ignored) → `skipped`; a URL resolved before →
+  that result (never fetched twice); else `pending`. *Resolve*: pending URLs grouped by host, one host per
+  worker on `map_in_sessions`, so at most one request per host at a time; each URL commits on its own, and a
+  stopped pass leaves the rest `pending` for the next. Per URL: fetch (error → `failed`, final); final URL
+  already a document → `article`; trafilatura extract under 150 words → `not_article`; no feed via the page's
+  `<link rel="alternate">`, then the site root's (`services/discovery.py`) → `no_feed`; else the feed by URL or
+  a new `candidate` feed (title and site URL from the feed; never polled), and under that feed's lock a
+  `source=link` document: the feed's entry for that URL (the feed's dedupe key and content) or, when the URL
+  isn't in the feed, the extract with trafilatura's title, author and date (else undated), keyed by the URL. An
+  existing feed is reused whatever its status. Any unexpected error on a page is `failed`, so it isn't retried.
+  Following a candidate: a refresh whose entry misses on dedupe key adopts the feed's `source=link` document
+  with that URL (its key becomes the feed's), so nothing duplicates.
 - **HTTP:** one `FeedClient` over `httpx2` per app (also Starlette's TestClient dependency, so one HTTP
   library), with conditional GET (ETag / Last-Modified).
 

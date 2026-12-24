@@ -205,3 +205,19 @@ Resolves: nothing open (Q-13's exception was logged 2026-12-23 at M7 planning). 
   patch. Deviation: `poll_feeds` and `TICK` moved from `services/ingestion.py` to a new `services/polling.py`
   (`links.py` imports ingestion's `feed_locks`/`fill`, so ingestion importing `LinkService` would cycle; the
   poller coordinates three services anyway). `main.py` and `test_polling.py` import from there.
+- **Step 10** Docs: architecture.md (`document_link` and `links_extracted_at` under "Built in M7", "Link
+  resolution" in "Ingestion flow", the scoring exception in "LLM cutoff", `poll_feeds` in
+  `services/polling.py`). Verification: one `LinkService.run()` on the worktree's copy of main's DB (11 feeds,
+  1,326 documents), 449 s:
+  - 525 articles read; links: `skipped` 5,284 (4,603 URLs), `article` 1,923 (1,089 URLs), `no_feed` 680
+    (576), `not_article` 253 (224), `failed` 99 (94). 1,320 of the `article` edges point at followed-feed
+    articles (cross-blog citations for T-034).
+  - ~1,440 URLs fetched (T-030 expected ~1,800); **548 linked articles** in 291 candidate feeds (T-030: ~380),
+    a hit rate of ~38% of fetched against T-030's 21% ±6. Likely causes: the site-root fallback (T-030 estimated
+    +4 pts), and T-030's sample counting URLs that `skip`'s own-site rule and the already-a-document check now
+    settle without fetching. 101 are pre-cutoff, 15 undated. A sample of 25 looked like T-030's ~75% real posts
+    (non-posts: a product page, a tag page, a homepage under `~user/`). Top candidates: sebastianraschka.com 44,
+    epoch.ai 39, ampcode.com 29.
+  - Cost of scoring them at T-030's prices: ~$0.04 (548 × ~2k tokens on Decisions `gpt-6-luna`).
+  - trafilatura logs `ERROR` for non-HTML pages the path rules don't list (`.csv`, `.odp`); they end
+    `not_article`, nothing breaks.

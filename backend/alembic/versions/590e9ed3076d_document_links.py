@@ -6,18 +6,18 @@ Create Date: 2026-12-23 20:41:24.741810
 
 """
 
-from typing import Sequence, Union
+from collections.abc import Sequence
 
-from alembic import op
 import sqlalchemy as sa
-import blog_aggregator.models.base  # noqa: F401  (UTCDateTime renders with this prefix)
 
+import blog_aggregator.models.base
+from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "590e9ed3076d"
-down_revision: Union[str, Sequence[str], None] = "ad21eb47c7fb"
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+down_revision: str | Sequence[str] | None = "ad21eb47c7fb"
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
