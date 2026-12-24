@@ -175,3 +175,29 @@ test('acting on the only row of the last page moves back to the new last page', 
   expect(await screen.findAllByRole('listitem')).toHaveLength(25);
   expect(posted).toEqual(['125/dismiss']);
 });
+
+test('a suggestion from a feed I don’t follow says so and links to the feed', async () => {
+  const [followed] = summaries;
+  server.use(
+    http.get('/api/documents', () =>
+      page([
+        { ...followed!, feed_status: 'active' },
+        {
+          ...followed!,
+          id: 7,
+          feed_id: 9,
+          feed_title: 'Linked Blog',
+          feed_status: 'candidate',
+          title: 'Linked post',
+        },
+      ]),
+    ),
+  );
+  renderRoute('/');
+  const [plain, linked] = await screen.findAllByRole('listitem');
+  expect(within(linked!).getByText(/^via/)).toHaveTextContent(/^via Linked Blog · not followed · /);
+  expect(within(linked!).getByRole('link', { name: 'Linked Blog' })).toHaveAttribute('href', '/feeds/9');
+  expect(within(plain!).getByText(/^Metadata · /)).toBeInTheDocument();
+  expect(within(plain!).queryByText(/not followed/)).not.toBeInTheDocument();
+  expect(within(plain!).queryByRole('link', { name: 'Metadata' })).not.toBeInTheDocument();
+});

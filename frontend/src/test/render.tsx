@@ -10,7 +10,7 @@ import { theme } from '../theme';
 /** Render with the app's providers and a fresh QueryClient (no retries, so error states show at once). */
 export function renderWithProviders(ui: ReactElement) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  const result = render(
     <QueryClientProvider client={queryClient}>
       <ThemeProvider theme={theme}>
         <CssBaseline />
@@ -18,6 +18,7 @@ export function renderWithProviders(ui: ReactElement) {
       </ThemeProvider>
     </QueryClientProvider>,
   );
+  return { queryClient, ...result };
 }
 
 /** Render the whole app at `path` with an in-memory router, for pages that use router hooks. */

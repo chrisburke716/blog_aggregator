@@ -2,25 +2,16 @@ import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import List from '@mui/material/List';
-import ListItemButton from '@mui/material/ListItemButton';
 import ListItemText from '@mui/material/ListItemText';
 import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { createLink } from '@tanstack/react-router';
-import type { ListSort } from '../../api/documents';
 import { useFeeds } from '../../api/feeds';
 import { feedName } from '../../format';
 import { AddFeedButton } from './AddFeedButton';
+import { activeOptions, keepSort, NavItem } from './feedNav';
 import { ImportOpmlButton } from './ImportOpmlButton';
-
-// The List components are divs, not ul: the items are links, and a ul may only hold li.
-const NavItem = createLink(ListItemButton);
-// Exact, and ignoring ?page=, so only the page you're on is marked current.
-const activeOptions = { exact: true, includeSearch: false };
-
-// Top is a reading mode, so it follows you across feeds; the page number doesn't.
-const keepSort = (prev: { sort?: ListSort }) => ({ sort: prev.sort });
+import { SuggestedFeeds } from './SuggestedFeeds';
 
 export function FeedSidebar() {
   return (
@@ -33,6 +24,7 @@ export function FeedSidebar() {
         </NavItem>
       </List>
       <FeedLinks />
+      <SuggestedFeeds />
     </Box>
   );
 }

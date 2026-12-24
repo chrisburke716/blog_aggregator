@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { feedKeys } from './feeds';
 import { client, ensureOk, type Schemas } from './client';
 import type { paths } from './schema';
 
@@ -62,7 +63,12 @@ export function useDocumentAction() {
       return result.data;
     },
     // Invalidate rather than patch the cache: the response has no `top_topic`, so a patched row would lose its chip.
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: documentKeys.all }),
+    // Candidates too: Suggested feeds counts and sorts by saved articles.
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: documentKeys.all }),
+        queryClient.invalidateQueries({ queryKey: feedKeys.candidates }),
+      ]),
   });
 }
 

@@ -4,13 +4,35 @@ import { documentKeys } from './documents';
 
 export const feedKeys = {
   all: ['feeds'] as const,
+  followed: ['feeds', 'followed'] as const,
+  candidates: ['feeds', 'candidates'] as const,
+  detail: (id: number) => ['feeds', 'detail', id] as const,
 };
 
 /** The feeds I follow (not removed, not candidates). */
 export function useFeeds() {
   return useQuery({
-    queryKey: feedKeys.all,
+    queryKey: feedKeys.followed,
     queryFn: async () => ensureOk(await client.GET('/api/feeds')),
+  });
+}
+
+/** Feeds of linked articles that I don't follow, already sorted by the API. */
+export function useCandidateFeeds() {
+  return useQuery({
+    queryKey: feedKeys.candidates,
+    queryFn: async () => ensureOk(await client.GET('/api/feeds/candidates')),
+  });
+}
+
+/** Any feed by id, followed or not. `data` is null on 404. */
+export function useFeed(id: number) {
+  return useQuery({
+    queryKey: feedKeys.detail(id),
+    queryFn: async () => {
+      const result = await client.GET('/api/feeds/{feed_id}', { params: { path: { feed_id: id } } });
+      return result.response.status === 404 ? null : ensureOk(result);
+    },
   });
 }
 
@@ -22,13 +44,13 @@ export function useAddFeed() {
       if (!result.data) throw new Error(addFeedError(result.error, result.response.status));
       // 200 also covers re-adding a removed feed, so "already following" is judged by the list from before the
       // add (not yet invalidated here); without that list, trust the status.
-      const followed = queryClient.getQueryData<Schemas['FeedResponse'][]>(feedKeys.all);
+      const followed = queryClient.getQueryData<Schemas['FeedResponse'][]>(feedKeys.followed);
       const id = result.data.id;
       const created =
         result.response.status === 201 || (followed ? !followed.some((f) => f.id === id) : false);
       return { feed: result.data, created };
     },
-    // Awaited: the caller opens the new feed's page, which looks the feed up in this list.
+    // Awaited: the caller opens the feed's page, which must not flash its old state.
     onSuccess: () => invalidateFeedsAndDocuments(queryClient),
   });
 }
@@ -51,7 +73,7 @@ export function useRemoveFeed() {
   return useMutation({
     mutationFn: async (feedId: number) =>
       ensureOk(await client.DELETE('/api/feeds/{feed_id}', { params: { path: { feed_id: feedId } } })),
-    // Not awaited: the caller leaves the removed feed's page, which would show "not followed" once the list is fresh.
+    // Not awaited: the caller leaves the removed feed's page, which would show "not followed" once it refetches.
     onSuccess: () => void invalidateFeedsAndDocuments(queryClient),
   });
 }
@@ -68,7 +90,8 @@ export function useRefreshFeeds() {
 
 function invalidateFeedsAndDocuments(queryClient: ReturnType<typeof useQueryClient>) {
   return Promise.all([
-    queryClient.invalidateQueries({ queryKey: feedKeys.all }),
+    // 'all': a cached, inactive feed page (a removed feed just re-added) must be fresh before it is opened.
+    queryClient.invalidateQueries({ queryKey: feedKeys.all, refetchType: 'all' }),
     queryClient.invalidateQueries({ queryKey: documentKeys.all }),
   ]);
 }
