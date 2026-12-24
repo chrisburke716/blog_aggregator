@@ -265,18 +265,20 @@ DB and already holds one link pass (step 10), so the first tick is short. API ht
 http://localhost:5179.
 
 ### Walkthrough
-1. [ ] `sqlite3 data/app.db "select status, count(*) from document_link group by 1"`: every status has rows,
+1. [x] `sqlite3 data/app.db "select status, count(*) from document_link group by 1"`: every status has rows,
    no `pending`. `select count(*) from feed where status='candidate'`: ~290.
-2. [ ] `make dev` and `make dev-fe`. Within a minute the API log shows `links: N URLs queued on M hosts`, then
+2. [x] `make dev` and `make dev-fe`. Within a minute the API log shows `links: N URLs queued on M hosts`, then
    scoring for the linked articles (~550, about $0.04 on the Decisions API). No tracebacks.
-3. [ ] Open Suggestions (http://localhost:5179/). Among the scored rows are articles from blogs you don't follow
+3. [x] Open Suggestions (http://localhost:5179/). Among the scored rows are articles from blogs you don't follow
    (sebastianraschka.com, epoch.ai, ampcode.com). The feed sidebar still lists only your 11 feeds.
-4. [ ] Open one of them: the article page shows its text (from the page or its feed), title and date.
-5. [ ] Follow a candidate: `curl -s -X POST localhost:8006/api/feeds -H 'content-type: application/json' -d
+4. [x] Open one of them: the article page shows its text (from the page or its feed), title and date.
+5. [x] Follow a candidate: `curl -s -X POST localhost:8006/api/feeds -H 'content-type: application/json' -d
    '{"url": "https://sebastianraschka.com/rss_feed.xml"}'` → `200` (refollowed), and the feed shows in the
    sidebar. `sqlite3 data/app.db "select url, count(*) from document where feed_id=(select id from feed where
    feed_url='https://sebastianraschka.com/rss_feed.xml') group by url having count(*) > 1"` prints nothing
    (its linked articles were adopted, not duplicated).
+
+*Walkthrough ticked 2026-12-23 (user: all good).*
 
 ### /qa checks
 /qa run 2026-12-23 at f85a0b7:
