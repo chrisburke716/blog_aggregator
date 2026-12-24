@@ -2,7 +2,7 @@
 id: T-033
 title: "FE: linked articles, suggested feeds, follow"
 milestone: M7
-status: todo
+status: in-progress
 blocked_by: []
 ---
 
@@ -30,3 +30,61 @@ From T-032 (2026-12-23):
   lists its articles.
 - Follow is `POST /api/feeds` with the candidate's `feed_url` (200, `status: active`); invalidate feeds, candidates
   and document lists after it. All feeds already passes `followed: true`.
+
+## Plan
+Frontend only: no backend, schema or migration changes. Resolves the "follow feed" half of Q-02. Q-11 (declining
+suggested feeds) stays deferred.
+
+1. **Feed hooks** (`api/feeds.ts`, `test/handlers.ts`). Feed query keys nest under `['feeds']`: `followed`,
+   `candidates`, `detail(id)`. Invalidating `feedKeys.all` then also refreshes candidates and the open feed's page.
+   New `useCandidateFeeds()` (`GET /api/feeds/candidates`) and `useFeed(id)` (`GET /api/feeds/{id}`, `null` on 404,
+   like `useDocument`). `useAddFeed` reads the followed list from its new key. Follow uses `useAddFeed` with the
+   candidate's `feed_url`; no new mutation. Tested through steps 4 and 5. Not user-visible by itself.
+2. **"Not followed" on article rows** (`features/articles/ArticleList.tsx`, `format.ts`). A row whose
+   `feed_status` is `candidate` reads "via <feed> · not followed · <date>". The feed name links to the feed's page.
+   Tests: a candidate row shows "via X · not followed" and links to `/feeds/<id>`; a followed row looks the same as
+   before. User-visible: Suggestions, Library, a candidate feed's page.
+3. **Article page links** (`routes/article.tsx`, new `features/articles/LinkedArticles.tsx`). A "Linked articles"
+   section at the bottom lists `links` in API order. Each item has the title (links to its article page) and a
+   "feed · not followed · date" line. The section is hidden when `links` is empty. A "Linked from" line under the
+   byline lists `linked_from` titles as links to their article pages, and is hidden when empty.
+   Tests: links show in order and open their article pages; candidate links say "not followed"; no section and no
+   line when both lists are empty; "Linked from" lists every linking article. User-visible.
+4. **Suggested feeds in the sidebar** (`features/feeds/FeedSidebar.tsx`, possibly split out as
+   `SuggestedFeeds.tsx` to stay under 150 lines). A "Suggested feeds" heading under the followed list. Candidates
+   are listed in API order with a count line, and each links to `/feeds/$feedId`. Loading (skeleton), error (Alert
+   + Retry), empty ("No suggested feeds yet"), data. Tests: all four states, order and counts, a link opens the
+   feed page, and the open point 2 cap/expand behavior. User-visible.
+5. **Candidate feed page + Follow** (`routes/feed.tsx`, new `features/feeds/FollowFeedButton.tsx`). The page looks
+   the feed up with `useFeed(id)` instead of the followed list. Active or paused: as today (Remove). Candidate:
+   subtitle "Suggested feed: not followed", a Follow button instead of Remove, and its articles below. Removed,
+   unknown or malformed id: today's "You don't follow this feed". Follow posts `feed_url`. While pending it says
+   "Following…", errors show inline, and on success the page shows Remove and the feed moves to the followed list.
+   Tests: candidate page shows Follow and not Remove; followed page shows Remove and not Follow; Follow posts the
+   feed URL, then the page shows Remove and the sidebar lists the feed under followed, not suggested; Follow
+   failure shows the error and keeps Follow; removed feed and 404 show "You don't follow this feed". Existing
+   feed page tests move to the `GET /api/feeds/{id}` handler. User-visible.
+6. **Verify.** `make check`; browser check on the worktree's copy of the real DB (fixtures have no links):
+   Suggestions rows, article page sections, sidebar list, follow a candidate.
+
+### Open points
+1. **Suggestion row label.** (a) "via <feed> · not followed · date" on candidate rows, with the feed name
+   linking to its page, where Follow lives. (b) The same text, no link. Both: the label shows wherever a candidate
+   row appears (Suggestions, Library, the candidate's own page, linked-article lists), since rows are shared.
+   **Recommend (a):** from a suggestion you like, one click reaches Follow. Followed rows stay unlinked, so
+   nothing changes for them.
+2. **Suggested feeds list size and counts** (~300 candidates, most with 0 saved). (a) The first 10, then a
+   "Show all (N)" toggle that expands in place. (b) All of them, so the sidebar scrolls long. (c) Only
+   candidates with at least 1 saved article. Count line: "2 saved · cited by 3 · 5 articles", or shorter
+   "2 saved · 5 articles". **Recommend (a)** with "2 saved · cited by 3". These are the two sort keys, and the
+   article count shows on the feed page anyway.
+3. **Linked from / Linked articles look.** Linked articles: a plain list at the bottom (title + feed line), no
+   save/dismiss buttons, all entries, hidden when empty. Linked from: one line under the byline, "Linked from
+   <title>, <title>", every entry (usually 1-2), hidden when empty. **Recommend as written:** actions live on
+   each article's own page, and the lists stay small.
+4. **After Follow.** No confirm dialog (Remove undoes it), and you stay on the page, which switches to Remove.
+   There is no Snackbar (frontend skill: when the row stays, the toggled button is the feedback). Removed feeds
+   keep today's "You don't follow this feed" page with no Follow button, since re-following removed feeds is
+   outside this ticket. **Recommend as written.**
+
+No architecture exceptions needed.

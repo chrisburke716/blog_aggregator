@@ -63,7 +63,7 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | [T-030](tickets/T-030-link-volume-spike.md) | Spike: link volume and LLM cost of linked articles | M7 | done | — |
 | [T-031](tickets/T-031-link-resolution.md) | Link resolution: linked articles and candidate feeds | M7 | done | — |
 | [T-032](tickets/T-032-link-api.md) | API: links on articles, candidate feeds, suggestions from links | M7 | done | — |
-| [T-033](tickets/T-033-fe-linked-articles.md) | FE: linked articles, suggested feeds, follow | M7 | todo | — |
+| [T-033](tickets/T-033-fe-linked-articles.md) | FE: linked articles, suggested feeds, follow | M7 | in-progress | — |
 | [T-034](tickets/T-034-feed-graph.md) | Feed citation graph | M7 | todo | — |
 | [T-035](tickets/T-035-flaky-article-retry-test.md) | Flaky test: article load error Retry | — | done | — |
 | [T-036](tickets/T-036-load-timeouts-feed-button-tests.md) | Test timeouts under CPU load: feed add/remove tests | — | todo | — |
