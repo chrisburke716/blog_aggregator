@@ -3,7 +3,7 @@ id: T-034
 title: "Feed citation graph"
 milestone: M7
 status: todo
-blocked_by: [T-032]
+blocked_by: []
 ---
 
 ## Goal

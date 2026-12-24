@@ -2,7 +2,7 @@
 id: T-032
 title: "API: links on articles, candidate feeds, suggestions from links"
 milestone: M7
-status: in-progress
+status: done
 blocked_by: []
 ---
 
@@ -154,6 +154,9 @@ Fixed:
 Dropped:
 - `cited_by` spells followed as `in_([ACTIVE, PAUSED])` instead of sharing `NOT_FOLLOWED` (spec, nit). A repo
   can't import the service constant, and a new status would safely not count as followed.
+
+Carried to T-033: the API it builds on (below, and in its `## Carried over`). New ticket T-037: raw
+`<iframe>` markup in 13 Hamel excerpts, seen during `/qa` (pre-existing, not from this PR).
 
 ### Lessons
 - The plan promised "link order" without checking how T-031 stored rows; a test with links out of alphabetical
