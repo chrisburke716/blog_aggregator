@@ -73,18 +73,24 @@ suggested feeds) stays deferred.
    row appears (Suggestions, Library, the candidate's own page, linked-article lists), since rows are shared.
    **Recommend (a):** from a suggestion you like, one click reaches Follow. Followed rows stay unlinked, so
    nothing changes for them.
+   *Settled 2026-12-23: as recommended.*
 2. **Suggested feeds list size and counts** (~300 candidates, most with 0 saved). (a) The first 10, then a
    "Show all (N)" toggle that expands in place. (b) All of them, so the sidebar scrolls long. (c) Only
    candidates with at least 1 saved article. Count line: "2 saved · cited by 3 · 5 articles", or shorter
    "2 saved · 5 articles". **Recommend (a)** with "2 saved · cited by 3". These are the two sort keys, and the
    article count shows on the feed page anyway.
+   *Settled 2026-12-23: as recommended.*
 3. **Linked from / Linked articles look.** Linked articles: a plain list at the bottom (title + feed line), no
    save/dismiss buttons, all entries, hidden when empty. Linked from: one line under the byline, "Linked from
    <title>, <title>", every entry (usually 1-2), hidden when empty. **Recommend as written:** actions live on
    each article's own page, and the lists stay small.
+   *Settled 2026-12-23: as recommended.*
 4. **After Follow.** No confirm dialog (Remove undoes it), and you stay on the page, which switches to Remove.
    There is no Snackbar (frontend skill: when the row stays, the toggled button is the feedback). Removed feeds
    keep today's "You don't follow this feed" page with no Follow button, since re-following removed feeds is
    outside this ticket. **Recommend as written.**
+   *Settled 2026-12-23: as recommended.*
 
 No architecture exceptions needed.
+
+*Go-ahead 2026-12-23*
