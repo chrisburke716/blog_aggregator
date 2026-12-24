@@ -159,3 +159,39 @@ Dropped:
 - The plan promised "link order" without checking how T-031 stored rows; a test with links out of alphabetical
   order would have caught it in step 3. When a plan relies on an existing table's ordering, check the writer.
 - Correlated subqueries in `order_by`: order by the labels. Worth a line in architecture.md if it recurs.
+
+## Manual QA
+Run from this worktree: its `data/app.db` is a copy of main's with T-031's link pass (1,884 visible
+articles, 541 of them linked, 299 candidate feeds). API http://localhost:8007, frontend http://localhost:5180
+(`make dev`, `make dev-fe`). Everything but walkthrough step 1 is API: use `curl` or http://localhost:8007/docs.
+
+### Walkthrough
+1. [ ] Open All feeds (http://localhost:5180/feeds): the count drops from ~1,884 to ~1,343 and every row is from a
+   feed in the sidebar. Suggestions (http://localhost:5180/) still lists linked articles from blogs you don't
+   follow.
+2. [ ] `curl -s localhost:8007/api/documents/1 | jq '.links | length, .[0:3][] | {title, feed_title, feed_status}'`
+   ("Best of metadata in 2026"): ~45 links, in the order the post links them, each with its blog's title and
+   `candidate` (or `active` for your own feeds).
+3. [ ] Take one of those ids: `curl -s localhost:8007/api/documents/<id> | jq '.linked_from[] | .title'` lists
+   "Best of metadata in 2026" (and any other post citing it).
+4. [ ] `curl -s localhost:8007/api/feeds/candidates | jq '.[0:5][] | {title, articles, saved, cited_by}'`: the
+   suggested feeds, most saved first, then the most cited (OpenAI Developers, Epoch AI, METR near the top
+   unless you've saved some).
+5. [ ] Follow one: `curl -s -X POST localhost:8007/api/feeds -H 'content-type: application/json' -d
+   '{"url": "<its feed_url>"}'` → 200 `active`; it shows in the sidebar, is gone from `/api/feeds/candidates`,
+   and its articles now show in All feeds.
+
+### /qa checks
+1. [ ] `GET /api/documents?followed=true` and `?followed=false`: totals add up to the unfiltered total; no
+   `candidate` in the first, only `candidate` in the second (`feed_status`).
+2. [ ] `GET /api/documents?feed_id=<a candidate>` lists its linked articles; `?feed_id=<removed feed>` is empty.
+3. [ ] Detail of an article with no links: `links` and `linked_from` are `[]`. Detail of a linked article whose
+   only citing article belongs to a removed feed: `linked_from` is `[]`.
+4. [ ] `GET /api/feeds/<candidate id>` → 200 with `status: candidate`; `GET /api/feeds/999999` → 404
+   `{"detail": "Feed not found"}`; `GET /api/feeds/abc` → 422; `GET /api/feeds/candidates` → 200 list (not caught
+   by the id route).
+5. [ ] `GET /api/feeds/candidates` on the real DB answers in well under a second; counts match a hand `sqlite3`
+   count for one feed; order is saved, then cited_by, then articles descending.
+6. [ ] `GET /api/documents?followed=maybe` → 422.
+7. [ ] UI: All feeds, a feed page, Suggestions and an article page render with no console errors; All feeds'
+   paging still works (page 2 shows different rows).
