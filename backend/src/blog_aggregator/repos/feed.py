@@ -68,9 +68,12 @@ class FeedRepo:
             )
             .scalar_subquery()
         )
+        counts = articles.label("articles"), saved.label("saved"), cited_by.label("cited")
+        n_articles, n_saved, n_cited = counts
+        # ordering by the labels, not the subqueries, keeps SQLite from counting each twice
         query = (
-            select(Feed, articles.label("articles"), saved.label("saved"), cited_by.label("cited"))
+            select(Feed, *counts)
             .where(Feed.status == FeedStatus.CANDIDATE)
-            .order_by(saved.desc(), cited_by.desc(), articles.desc(), Feed.id)
+            .order_by(n_saved.desc(), n_cited.desc(), n_articles.desc(), Feed.id)
         )
         return list(self._session.execute(query))

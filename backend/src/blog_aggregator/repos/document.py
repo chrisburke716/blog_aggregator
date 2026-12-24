@@ -31,7 +31,7 @@ def _filtered[*Ts](
         query = query.where(Document.feed_id == feed_id)
     if followed is not None:
         query = query.where(
-            Feed.status.is_distinct_from(FeedStatus.CANDIDATE)
+            Feed.status.is_distinct_from(FeedStatus.CANDIDATE)  # a feedless document counts
             if followed
             else Feed.status == FeedStatus.CANDIDATE
         )

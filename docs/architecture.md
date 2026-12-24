@@ -324,7 +324,7 @@ which *database row* came from which prompt, though. So:
   when unscored), loaded for the whole page in one rating query; the detail has the full `scores` instead. Documents of `removed` feeds are hidden from the list and the `feed_id` filter but still open by id.
   `followed=true` keeps only followed feeds' articles (All feeds, `/feeds`), `false` only `candidate` feeds' (linked
   articles); unset, Suggestions, Library and a candidate's `feed_id` page include linked articles (T-032). Every
-  summary carries `feed_status`. The detail adds `links` (resolved articles it links to, in link order) and
+  summary carries `feed_status`. The detail adds `links` (resolved articles it links to, in page order; links extracted before T-032 in URL order) and
   `linked_from` (articles linking to it, newest first) as summaries, from `document_link` rows with
   `status=article`, the same removed-feed rule applied.
   Exception: `GET /api/feeds` is a plain unpaginated list (one user follows tens of feeds), the feeds I follow:

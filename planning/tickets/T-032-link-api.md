@@ -137,3 +137,25 @@ time, since T-031 already matches the linked article by URL on refresh.
 
 **Step 7** architecture.md "API conventions": the `followed` filter, `feed_status`, `links`/`linked_from`,
 `GET /api/feeds/{id}`, `GET /api/feeds/candidates`, follow by `POST /api/feeds`. `make check` green.
+
+## Review
+`/multi-review` of PR #33 (bugs, ponytail, spec, frontend). Frontend: no findings. Spec: every Scope item done.
+
+Fixed:
+- **`links` came back in URL order, not page order** (bugs, high, verified). `page_links` returned a set and
+  `extract_pending` inserted `sorted(urls)`, so `min(id)` meant alphabetical. `page_links` now returns a list in page
+  order (deduped) and the loop keeps it. Red: `test_page_links_are_absolute_normalized_http_links_in_page_order_...`
+  (got a set) and `test_links_are_recorded_in_page_order` (a.example.org first). Rows from T-031's pass stay in URL
+  order: `shortcut:` comment in `services/links.py`, noted in architecture.md.
+- **Candidates query counted twice** (bugs, ponytail). ORDER BY repeated the three correlated subqueries; it now
+  orders by their labels (compiled SQL: 3 counts, was 6).
+- **Guard comment on `followed`** (spec): `is_distinct_from` keeps feedless documents in on purpose.
+
+Dropped:
+- `cited_by` spells followed as `in_([ACTIVE, PAUSED])` instead of sharing `NOT_FOLLOWED` (spec, nit). A repo
+  can't import the service constant, and a new status would safely not count as followed.
+
+### Lessons
+- The plan promised "link order" without checking how T-031 stored rows; a test with links out of alphabetical
+  order would have caught it in step 3. When a plan relies on an existing table's ordering, check the writer.
+- Correlated subqueries in `order_by`: order by the labels. Worth a line in architecture.md if it recurs.

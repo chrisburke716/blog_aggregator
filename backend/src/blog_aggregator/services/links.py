@@ -64,7 +64,9 @@ class LinkService:
         for doc in documents:
             urls = page_links(doc.content_html or "", doc.url)
             settled = self._links.resolved(urls)
-            for url in sorted(urls):
+            # shortcut: rows extracted before T-032 are in URL order, not page order; re-extract
+            # if the detail's link order ever matters for old articles.
+            for url in urls:
                 target = self._documents.find_by_url(url)
                 if target is not None and target.id != doc.id:
                     status, target_id = LinkStatus.ARTICLE, target.id
