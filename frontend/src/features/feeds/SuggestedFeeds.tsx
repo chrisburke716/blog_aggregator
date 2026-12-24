@@ -2,18 +2,16 @@ import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import List from '@mui/material/List';
-import ListItemButton from '@mui/material/ListItemButton';
 import ListItemText from '@mui/material/ListItemText';
 import ListSubheader from '@mui/material/ListSubheader';
 import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { createLink } from '@tanstack/react-router';
 import { useId, useState } from 'react';
 import { useCandidateFeeds } from '../../api/feeds';
 import { feedName } from '../../format';
+import { activeOptions, keepSort, NavItem } from './feedNav';
 
-const NavItem = createLink(ListItemButton);
 const SHOWN = 10;
 
 /** Feeds I don't follow that my feeds link to, most saved first. */
@@ -69,7 +67,8 @@ function CandidateLinks() {
             key={feed.id}
             to="/feeds/$feedId"
             params={{ feedId: String(feed.id) }}
-            activeOptions={{ exact: true, includeSearch: false }}
+            search={keepSort}
+            activeOptions={activeOptions}
             activeProps={{ selected: true }}
           >
             <ListItemText

@@ -135,3 +135,9 @@ test('with no suggested feeds, the sidebar says so', async () => {
   renderRoute('/feeds');
   expect(await within(await sidebar()).findByText(/No suggested feeds yet/)).toBeInTheDocument();
 });
+
+test('suggested feed links keep the Top sort, like followed ones', async () => {
+  renderRoute('/feeds?sort=priority');
+  const [link] = await within(await suggested()).findAllByRole('link');
+  expect(link).toHaveAttribute('href', '/feeds/9?sort=priority');
+});

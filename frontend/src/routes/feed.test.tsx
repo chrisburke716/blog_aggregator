@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import type { Schemas } from '../api/client';
+import { feedKeys } from '../api/feeds';
 import { candidateFeed, feeds, metadataFeed, summaries } from '../test/handlers';
 import { hold } from '../test/hold';
 import { renderRoute } from '../test/render';
@@ -207,4 +208,51 @@ test('a failed Follow shows the error and keeps Follow', async () => {
   expect(await screen.findByText('Fetching the URL failed')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Follow feed' })).toBeEnabled();
   expect(screen.queryByRole('button', { name: 'Remove feed' })).not.toBeInTheDocument();
+});
+
+test('a suggested feed’s page has no Refresh, and its empty list says to follow it', async () => {
+  server.use(
+    http.get('/api/documents', () =>
+      HttpResponse.json({ items: [], total: 0 } satisfies Schemas['DocumentPage']),
+    ),
+  );
+  renderRoute('/feeds/9');
+  expect(
+    await screen.findByText('No articles from this feed yet. Follow it to fetch them.'),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Refresh' })).not.toBeInTheDocument();
+});
+
+test('a failed refetch keeps the loaded feed page', async () => {
+  let refreshed = false;
+  server.use(
+    http.get('/api/feeds/1', () =>
+      refreshed ? new HttpResponse(null, { status: 500 }) : HttpResponse.json(metadataFeed),
+    ),
+    http.post('/api/feeds/refresh', () => {
+      refreshed = true;
+      return HttpResponse.json([]);
+    }),
+  );
+  const { queryClient } = renderRoute('/feeds/1');
+  await userEvent.click(await screen.findByRole('button', { name: 'Refresh' }));
+  await waitFor(() => expect(queryClient.getQueryState(feedKeys.detail(1))?.status).toBe('error'));
+  expect(screen.queryByText(/Couldn't load the feed/)).not.toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 1, name: 'Metadata' })).toBeInTheDocument();
+});
+
+test('saving an article updates the suggested feeds’ saved counts', async () => {
+  let saved = 2;
+  server.use(
+    http.get('/api/feeds/candidates', () => HttpResponse.json([{ ...candidateFeed, saved }])),
+    http.post('/api/documents/:id/:action', () => {
+      saved = 3;
+      return HttpResponse.json({ ...summaries[0]!, triage: 'saved' });
+    }),
+  );
+  renderRoute('/feeds/9');
+  const suggested = await screen.findByRole('region', { name: 'Suggested feeds' });
+  expect(await within(suggested).findByText('2 saved · cited by 3')).toBeInTheDocument();
+  await userEvent.click((await screen.findAllByRole('button', { name: 'Save' }))[0]!);
+  expect(await within(suggested).findByText('3 saved · cited by 3')).toBeInTheDocument();
 });

@@ -38,7 +38,8 @@ function FeedLookup({ id }: { id: number }) {
         <Skeleton variant="rounded" height={72} />
       </Stack>
     );
-  if (error)
+  // Only without data: a failed background refetch keeps the page.
+  if (error && feed === undefined)
     return (
       <Alert
         severity="error"
@@ -89,7 +90,7 @@ function FeedView({ feed }: { feed: Schemas['FeedResponse'] }) {
         <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
           <SortToggle value={sort} onChange={(s) => navigate({ search: { sort: s } })} />
           {candidate ? <FollowFeedButton feed={feed} /> : <RemoveFeedButton feed={feed} />}
-          <RefreshButton onRefreshed={() => goToPage(1)} />
+          {!candidate && <RefreshButton onRefreshed={() => goToPage(1)} />}
         </Stack>
       </Stack>
       {feed.last_fetch_status === 'error' && (
@@ -99,7 +100,11 @@ function FeedView({ feed }: { feed: Schemas['FeedResponse'] }) {
         filters={{ feed_id: feed.id, sort }}
         page={page}
         onPageChange={goToPage}
-        emptyText="No articles yet. Press Refresh to fetch your feeds."
+        emptyText={
+          candidate
+            ? 'No articles from this feed yet. Follow it to fetch them.'
+            : 'No articles yet. Press Refresh to fetch your feeds.'
+        }
       />
     </Stack>
   );

@@ -73,7 +73,7 @@ export function useRemoveFeed() {
   return useMutation({
     mutationFn: async (feedId: number) =>
       ensureOk(await client.DELETE('/api/feeds/{feed_id}', { params: { path: { feed_id: feedId } } })),
-    // Not awaited: the caller leaves the removed feed's page, which would show "not followed" once the list is fresh.
+    // Not awaited: the caller leaves the removed feed's page, which would show "not followed" once it refetches.
     onSuccess: () => void invalidateFeedsAndDocuments(queryClient),
   });
 }

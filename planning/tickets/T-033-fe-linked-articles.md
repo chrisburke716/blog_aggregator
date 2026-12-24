@@ -126,3 +126,38 @@ articles; the sidebar lists 299 suggested feeds behind "Show all"; following MET
 and moved it to the followed list, with no console errors. Found: Follow takes as long as Add feed, because the
 backend refreshes the feed inside the POST, fetching each stub article's page (~40 s for OpenAI Developers' 107
 articles). The button says "Following…" the whole time. Not changed here. Noted for review/QA.
+
+## Review
+`/multi-review` on PR #34 used four reviewers: bugs, ponytail, spec and frontend.
+
+Fixed:
+- A candidate feed's page showed Refresh, and the empty text said "Press Refresh". Refresh only fetches followed
+  feeds (bugs, spec, frontend). Candidates now have no Refresh, and the empty text is "No articles from this feed
+  yet. Follow it to fetch them."
+- Saving an article didn't update the Suggested feeds' "N saved" counts or their order (frontend).
+  `useDocumentAction` also invalidates `feedKeys.candidates`.
+- A failed background refetch replaced a loaded feed page with the error Alert. This predates T-033, but
+  `refetchType: 'all'` makes it happen more often (frontend). The page now shows the Alert only when it has no data.
+- Suggested feed links dropped the Top sort that followed links keep (bugs). The sidebar's `NavItem`,
+  `activeOptions` and `keepSort` moved to `features/feeds/feedNav.ts`, and both lists use them.
+- The inline links in "Linked from" and "via <feed>" were marked by color only (frontend, WCAG 1.4.1). They now use
+  `underline="always"`.
+- `useRemoveFeed`'s comment still named the followed list (bugs).
+
+Each fix has a test, and all 4 behavior tests were red before the fix. `renderWithProviders` now returns its
+`queryClient`, so the refetch test can wait on the query state.
+
+Dropped:
+- A suggested feed past the first 10 isn't highlighted until you click Show all (bugs, nit). Rare, and the page
+  heading names the feed.
+- Huge numeric ids show "Couldn't load the feed" instead of "not followed" (bugs, nit, low). Only reachable by
+  typing such a URL.
+- An untitled candidate reads "an untitled feed" in bylines but its URL in the sidebar (ponytail, nit).
+  `DocumentSummary` has no `feed_url`, and a backend field isn't worth it for this.
+- "via X · not followed" on a candidate's own page (bugs). Settled by open point 1.
+
+### Lessons
+- Reusing a page for a new kind of entity (a candidate on the feed page) needs a pass over every control on it,
+  not only the one the ticket names. Remove was swapped for Follow, but Refresh and the empty text weren't checked.
+- The browser check found the slow Follow; tests with instant MSW responses can't show that. Keep running a
+  real-data browser check in the build for user-facing flows that hit the network.

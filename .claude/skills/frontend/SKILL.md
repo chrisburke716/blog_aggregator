@@ -84,6 +84,8 @@ Tests sit next to the code: `ArticleList.tsx` + `ArticleList.test.tsx`.
   MUI Snackbar quirks: ignore `reason === 'clickaway'` (any page click closes it otherwise); key it per notice
   (the hide timer restarts only when `open` changes); lock Undo while a mutation runs and let it fire once.
 - A list whose rows disappear on action can empty its last page: a page past the end redirects to the last page.
+- A page whose query refetches after mutations (a feed page) checks `error && data === undefined`, not `error`:
+  a failed background refetch keeps the loaded page instead of swapping it for the error Alert.
 - Retry has two paths. A query that has never had data goes back to `isPending` (with `error` cleared) when
   it refetches, so the loading state shows again. A query that had data and then failed stays in `error`
   while it refetches, so the error view needs its own busy state (`disabled={isFetching}`). Test both.
@@ -162,6 +164,7 @@ states). Specifics:
 - Asserting a loading/pending state: the handler awaits `hold()`'s `wait` (`src/test/hold.ts`), the test calls
   `release()` after the assertion. Never `delay()` for this: under load the state can come and go between polls.
 - Render with `renderWithProviders` from `src/test/render.tsx`: a fresh `QueryClient` with `retry: false`.
+  Both helpers return that `queryClient`, so a test can wait on `getQueryState(key)` when nothing on screen changes.
 - Test pages through the real route tree with `renderRoute(path)` from `src/test/render.tsx` (see
   `routes/allFeeds.test.tsx`); components without router hooks render directly with `renderWithProviders`.
 - A list whose rows change on action: `fakeDocumentsApi()` from `src/test/fakeDocumentsApi.ts` applies moves and

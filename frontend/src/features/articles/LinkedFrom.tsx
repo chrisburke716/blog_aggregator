@@ -12,7 +12,7 @@ export function LinkedFrom({ docs }: { docs: Schemas['DocumentSummary'][] }) {
       {docs.map((doc, i) => (
         <Fragment key={doc.id}>
           {i > 0 && ', '}
-          <NavLink to="/articles/$documentId" params={{ documentId: String(doc.id) }} underline="hover">
+          <NavLink to="/articles/$documentId" params={{ documentId: String(doc.id) }} underline="always">
             {doc.title ?? 'Untitled'}
           </NavLink>
         </Fragment>

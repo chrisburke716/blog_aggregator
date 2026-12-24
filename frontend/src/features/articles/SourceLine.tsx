@@ -16,7 +16,7 @@ export function SourceLine({ doc, author, variant = 'body2' }: Props) {
     return (
       <Typography variant={variant} color="text.secondary">
         via{' '}
-        <NavLink to="/feeds/$feedId" params={{ feedId: String(doc.feed_id) }} underline="hover">
+        <NavLink to="/feeds/$feedId" params={{ feedId: String(doc.feed_id) }} underline="always">
           {doc.feed_title ?? 'an untitled feed'}
         </NavLink>
         {` · ${['not followed', ...rest].join(' · ')}`}
