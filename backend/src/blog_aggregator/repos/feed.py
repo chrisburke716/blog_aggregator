@@ -104,6 +104,7 @@ class FeedRepo:
                 target_feed.status != FeedStatus.REMOVED,
             )
             .group_by(source.feed_id, target.feed_id)
+            .order_by(source.feed_id, target.feed_id)
         )
         # feed ids can't be None here: the inner joins need both feeds
         return cast(

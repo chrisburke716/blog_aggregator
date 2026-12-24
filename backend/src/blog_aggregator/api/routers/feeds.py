@@ -51,6 +51,7 @@ def list_candidate_feeds(service: FeedServiceDep) -> list[CandidateFeedResponse]
     ]
 
 
+# before /feeds/{feed_id}, or "graph" is read as an id
 @router.get("/feeds/graph", response_model=FeedGraphResponse)
 def feed_graph(service: FeedServiceDep) -> FeedGraphResponse:
     """Which feeds link to which: feeds on an edge; self-links and removed feeds left out."""

@@ -51,11 +51,19 @@ test('followed and candidate feeds get different colours', async () => {
   expect(followed.dataset.color).not.toBe(candidate.dataset.color);
 });
 
+// The stub prints the label string the tooltip would get; the tooltip renders it as HTML, so escaped = shown as text.
 test('a feed title with markup is shown as text', async () => {
   const [followed, candidate] = feedGraph.nodes;
   server.use(graph({ ...feedGraph, nodes: [followed!, { ...candidate!, title: '<b>C++</b> & co' }] }));
   renderRoute('/graph');
   expect(await screen.findByRole('button', { name: '&lt;b&gt;C++&lt;/b&gt; &amp; co' })).toBeInTheDocument();
+});
+
+test('a feed with an empty title is named by its site', async () => {
+  const [followed, candidate] = feedGraph.nodes;
+  server.use(graph({ ...feedGraph, nodes: [followed!, { ...candidate!, title: '' }] }));
+  renderRoute('/graph');
+  expect(await screen.findByRole('button', { name: 'https://linked.example' })).toBeInTheDocument();
 });
 
 test('clicking a feed opens its page', async () => {

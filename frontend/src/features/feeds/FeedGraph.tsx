@@ -3,7 +3,7 @@ import Stack from '@mui/material/Stack';
 import { useTheme } from '@mui/material/styles';
 import Typography from '@mui/material/Typography';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import ForceGraph2D, { type NodeObject } from 'react-force-graph-2d';
+import ForceGraph2D, { type ForceGraphMethods, type NodeObject } from 'react-force-graph-2d';
 import type { Schemas } from '../../api/client';
 
 type Node = Schemas['FeedGraphNode'];
@@ -12,7 +12,7 @@ type Props = { graph: Schemas['FeedGraphResponse']; onOpenFeed: (id: number) => 
 
 const NODE_SIZE = 4; // radius of a never-cited node; area grows with times cited
 
-const name = (node: Node) => node.title ?? node.site_url ?? `Feed ${node.id}`;
+const name = (node: Node) => node.title || node.site_url || `Feed ${node.id}`;
 // The library's hover tooltip renders a string as (DOMPurify-sanitized) HTML, so titles are escaped to stay text.
 const escapeHtml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -20,6 +20,8 @@ const escapeHtml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '
 export function FeedGraph({ graph, onOpenFeed }: Props) {
   const theme = useTheme();
   const box = useRef<HTMLDivElement>(null);
+  const graphRef = useRef<ForceGraphMethods<NodeObject<Node>, Edge> | undefined>(undefined);
+  const fitted = useRef(false);
   const [size, setSize] = useState({ width: 0, height: 0 });
   // Copied and memoized: the library mutates its data (positions, links to node objects) and restarts the
   // layout whenever the object changes, so a resize must not hand it a new one.
@@ -63,9 +65,12 @@ export function FeedGraph({ graph, onOpenFeed }: Props) {
       </Stack>
       <Box
         ref={box}
-        sx={{ height: '70vh', bgcolor: 'background.paper', borderRadius: 1, overflow: 'hidden' }}
+        role="img"
+        aria-label="Feed citation graph (mouse only; the same feeds are in the Feeds sidebar)"
+        sx={{ height: '70vh', bgcolor: 'background.paper', borderRadius: 1 }}
       >
         <ForceGraph2D<Node, Edge>
+          ref={graphRef}
           graphData={data}
           width={size.width}
           height={size.height}
@@ -77,10 +82,16 @@ export function FeedGraph({ graph, onOpenFeed }: Props) {
           nodeCanvasObjectMode={(node: Node) => (node.status === 'candidate' ? undefined : 'after')}
           nodeCanvasObject={drawLabel}
           linkWidth={(link) => Math.sqrt(link.articles)}
-          linkColor={() => theme.palette.grey[400]}
+          linkColor={() => theme.palette.grey[500]}
           linkDirectionalArrowLength={4}
           linkDirectionalArrowRelPos={1}
           onNodeClick={(node) => onOpenFeed(node.id)}
+          // Only the first settle: later ones follow a drag, and refitting would undo the user's zoom.
+          onEngineStop={() => {
+            if (fitted.current) return;
+            fitted.current = true;
+            graphRef.current?.zoomToFit(400, 20);
+          }}
         />
       </Box>
     </Stack>

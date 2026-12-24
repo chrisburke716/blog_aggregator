@@ -119,3 +119,28 @@ would otherwise reset the layout); (3) candidates use the theme's secondary colo
 was already firing before this change, so no lazy loading: a local single-user app; worth a code-split ticket
 if load time ever matters. The visual check (layout, colours, ~300 nodes settling) is left to `/qa` and the
 walkthrough against the real DB.
+
+## Review
+`/multi-review` on PR #35 (bugs, ponytail, spec, frontend). Ponytail: no findings. Verdict: ready after fixes.
+
+Fixed:
+- Frontend skill now records the `/graph` keyboard exception (open point 5 said it would) [spec].
+- Canvas box gets `role="img"` and an `aria-label` pointing to the sidebar [frontend].
+- `zoomToFit` once, when the layout first settles, so all ~310 nodes start in view; later settles (after a
+  drag) don't refit [frontend].
+- Dropped `overflow: hidden`, which clipped the hover tooltip at the edges [frontend].
+- Feed name falls back with `||`, so an empty-string title shows the site URL; test added (red with `??`) [bugs].
+- Links `grey[400]` → `grey[500]` for contrast [frontend].
+- `citation_edges` orders by (from, to) so the API's edge order is stable [bugs].
+- Guard comments: route order before `/feeds/{feed_id}` [spec]; why the markup test expects an escaped name
+  [frontend].
+
+Dropped:
+- Lazy-load the graph route [bugs]: already decided in the build log (Vite's size warning predates this
+  change; local single-user app).
+
+## Lessons
+- Read a canvas or graph library's tooltip and label path before planning: `react-force-graph-2d` renders label
+  strings as HTML, which turned "hover label" into an escaping decision the plan didn't see.
+- Zoom-to-fit, tooltip clipping and link contrast are things only a browser shows; for any canvas view,
+  plan a visual check step with the real DB before review, not after.
