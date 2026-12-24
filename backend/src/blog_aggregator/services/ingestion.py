@@ -223,6 +223,14 @@ class IngestionService:
         for entry in entries:
             key = dedupe_key(feed.id, feed.site_url, entry)
             existing = added.get(key) or self._documents.get_by_dedupe_key(feed.id, key)
+            if existing is None:
+                # A linked article stored before this feed was followed is keyed by its URL, not
+                # the guid: adopt it rather than add a duplicate.
+                existing = self._documents.find_by_url(
+                    normalize_url(entry.url), feed_id=feed.id, source=DocumentSource.LINK
+                )
+                if existing is not None:
+                    existing.dedupe_key = key
             # Rewrite on a changed `updated` date (RSS entries without one stay as first seen), or
             # when a stored stub would now get content.
             edited = (

@@ -193,3 +193,8 @@ Resolves: nothing open (Q-13's exception was logged 2026-12-23 at M7 planning). 
   Deviations: the 150-word check runs before feed discovery (it costs no requests), so a short page without a
   feed is `not_article`, not `no_feed`; a stop raises `StoppedError` like the other poller jobs.
   `tests/services/test_discovery.py` renamed `test_feed_discovery.py` (pytest basename clash).
+- **Step 7** `IngestionService._store`: a key miss falls back to `find_by_url(feed_id, source=link)` and the hit
+  takes the feed's key. Red: `test_following_a_candidate_updates_its_linked_article_instead_of_duplicating_it`
+  got `(new, updated) == (1, 0)`. A linked article made from the extract has no `source_updated_at`, so a dated
+  entry rewrites it with the feed's content; triage and `source=link` stay. Also tested: the fallback never
+  merges two feed entries sharing a URL.

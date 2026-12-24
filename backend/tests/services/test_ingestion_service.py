@@ -623,3 +623,56 @@ def test_edited_site_url_entry_keeps_the_article_url_it_resolved(
     no_home = {RAG_URL: JUDGES_PAGE, FEED_URL: atom("2026-03-01T00:00:00Z")}
     service(session, route(no_home)).refresh(feed)
     assert (doc.url, doc.content_status) == (RAG_URL, ContentStatus.EXTRACTED)
+
+
+def test_following_a_candidate_updates_its_linked_article_instead_of_duplicating_it(
+    session: Session, make_feed: Callable[..., Feed], make_document: Callable[..., Document]
+) -> None:
+    feed = make_feed(
+        feed_url="https://cand.example.com/feed.xml",
+        site_url="https://cand.example.com/",
+        status=FeedStatus.CANDIDATE,
+    )
+    linked = make_document(
+        feed,
+        source=DocumentSource.LINK,
+        url="https://cand.example.com/posts/1",
+        dedupe_key="https://cand.example.com/posts/1",
+        triage=Triage.SAVED,
+        triaged_at=datetime(2026, 1, 1, tzinfo=UTC),
+    )
+    atom = (
+        b"<?xml version='1.0'?><feed xmlns='http://www.w3.org/2005/Atom'><title>C</title>"
+        b"<link rel='alternate' href='https://cand.example.com/'/>"
+        b"<entry><id>tag:cand,1</id><title>Post one</title>"
+        b"<link rel='alternate' href='https://cand.example.com/posts/1/'/>"
+        b"<updated>2026-01-01T00:00:00Z</updated>"
+        b"<content type='html'>&lt;p&gt;Body&lt;/p&gt;</content>"
+        b"</entry></feed>"
+    )
+    feed.status = FeedStatus.ACTIVE
+
+    result = service(session, serve(atom)).refresh(feed)
+
+    assert (result.new, result.updated) == (0, 1)
+    assert doc_count(session) == 1
+    session.refresh(linked)
+    assert linked.dedupe_key == "tag:cand,1"
+    assert linked.title == "Post one"
+    assert linked.source is DocumentSource.LINK
+    assert linked.triage is Triage.SAVED
+
+
+def test_the_url_fallback_never_merges_two_feed_entries(
+    session: Session, make_feed: Callable[..., Feed], make_document: Callable[..., Document]
+) -> None:
+    feed = make_feed(feed_url="https://f.example.com/feed.xml", site_url="https://f.example.com/")
+    make_document(feed, url="https://f.example.com/p", dedupe_key="tag:old")
+    atom = (
+        b"<?xml version='1.0'?><feed xmlns='http://www.w3.org/2005/Atom'><title>F</title>"
+        b"<entry><id>tag:new</id><title>Same URL</title>"
+        b"<link rel='alternate' href='https://f.example.com/p'/>"
+        b"<updated>2026-01-01T00:00:00Z</updated><content type='html'>x</content></entry></feed>"
+    )
+
+    assert service(session, serve(atom)).refresh(feed).new == 1
