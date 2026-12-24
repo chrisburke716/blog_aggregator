@@ -154,18 +154,19 @@ main's, with ~300 linked feeds. `/qa` runs on a copy of it (the fixtures have no
    times cited · Line: linking articles") and a graph that settles and zooms to show every node.
 2. [ ] Look at the graph. Expected: your followed feeds are blue with their titles drawn under them; suggested
    feeds are a second colour, bigger the more they are cited; arrows point from the citing feed to the cited one.
-3. [ ] Hover a small unlabelled node. Expected: its title shows in a tooltip.
+3. [x] Hover a small unlabelled node. Expected: its title shows in a tooltip.
 4. [ ] Scroll to zoom and drag the background or a node. Expected: it pans, zooms and moves without resetting.
 5. [ ] Click a suggested feed's node. Expected: its feed page opens ("Suggested feed: not followed").
 
 ### /qa checks
-1. [ ] `curl /api/feeds/graph` on the real DB copy: 200; every edge's `source` and `target` is a node id; no edge
-   has `source == target`; every node's `cited` equals the sum of `articles` on its incoming edges.
-2. [ ] `/graph` with an empty DB: "No feed links yet: …", no canvas.
+/qa run 2026-12-24 at 5f9326f (QA stack on a copy of the worktree DB; check 2 on the fresh empty DB first):
+1. [x] `curl /api/feeds/graph` on the real DB copy: 200; every edge's `source` and `target` is a node id; no edge
+   has `source == target`; every node's `cited` equals the sum of `articles` on its incoming edges. (QA: 200, 310 nodes / 360 edges; all edge ends are node ids, 0 self-edges, every `cited` = sum of incoming `articles`; node keys cited/id/site_url/status/title, edge keys articles/source/target)
+2. [x] `/graph` with an empty DB: "No feed links yet: …", no canvas. (QA: API `{"nodes":[],"edges":[]}`; page shows the sentence, 0 canvases; 2-empty.png)
 3. [ ] `/graph` with the graph endpoint stubbed to 500: "Couldn't load the feed graph (500)" with Retry; Retry
-   loads the graph once unstubbed.
+   loads the graph once unstubbed. (QA: stubbed 500 showed "Couldn't load the feed graph (500)" + Retry; after unstubbing, Retry drew the canvas; only console errors are the two stubbed 500s; 3-error.png)
 4. [ ] Real data: ~300 nodes render on the canvas in view after settling, legend colours match the node colours,
-   followed-feed labels are readable; no console errors.
-5. [ ] Clicking a node in the headless browser navigates to `/feeds/<id>`.
-6. [ ] Resize the window narrower: the canvas follows its box width (no horizontal scrollbar).
-7. [ ] Remove a followed feed via `DELETE /api/feeds/<id>`, reload `/graph`: it and its outgoing edges are gone.
+   followed-feed labels are readable; no console errors. (needs you: all nodes in view, legend colours rgb(31,111,107)/rgb(181,100,60) match the drawn nodes, no console errors. But (a) zoom-to-fit only fires when the library's cooldown ends, ~15 s after load: until then the graph fills about a third of the box, then it jumps to fill it; (b) some followed labels are partly covered by neighbouring candidate nodes ("Register Sp…", "Eugene Ya…"). Acceptable, or fit sooner (e.g. lower `cooldownTicks`) and draw labels above nodes?; /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-3/screens/4-real.png, /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-3/screens/4b-after-fit.png)
+5. [x] Clicking a node in the headless browser navigates to `/feeds/<id>`. (QA: clicked a candidate-coloured pixel → /feeds/96, heading "Grab Tech", "Suggested feed" line present; 5-click.png)
+6. [x] Resize the window narrower: the canvas follows its box width (no horizontal scrollbar). (QA: at 800px viewport canvas 752px = box 752px, scrollWidth 800 = innerWidth; 6-narrow.png)
+7. [x] Remove a followed feed via `DELETE /api/feeds/<id>`, reload `/graph`: it and its outgoing edges are gone. (QA: DELETE /api/feeds/5 (Ahead of AI, 10 outgoing edges) → 204; graph 310→302 nodes, 360→350 edges, feed 5 absent, 0 edges from it)
