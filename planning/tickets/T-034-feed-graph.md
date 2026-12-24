@@ -2,7 +2,7 @@
 id: T-034
 title: "Feed citation graph"
 milestone: M7
-status: todo
+status: in-progress
 blocked_by: []
 ---
 
@@ -19,3 +19,70 @@ A graph of which feeds cite each other and how often. Lower priority: build afte
 
 ## Out of scope
 - Filtering, time ranges, clustering.
+
+## Plan
+
+Real data today (main's DB snapshot): 11 followed feeds, 299 candidates, 1959 resolved article links, of which 1330
+are a feed linking to itself (left out). That leaves roughly 300 nodes and 360 edges: one unpaginated response
+and a canvas graph handle it without paging or sampling.
+
+1. **Repo + service: the graph query.** `repos/feed.py` gets `citation_edges()`: one grouped query over
+   `document_link` (status `article`) joined to the linking and the linked document, returning
+   `(from_feed_id, to_feed_id, articles)` with `articles` = distinct linking documents. Leaves out self-links,
+   linking feeds that aren't followed (`active`/`paused`, as `cited_by` does) and linked feeds that are
+   `removed`. `services/feed.py` gets `FeedService.graph()` returning a `FeedGraph(nodes, edges)` dataclass:
+   nodes are the feeds on at least one edge (loaded in one `select ... where id in`), each with
+   `cited` = the sum of its incoming edge weights.
+   Tests (temp SQLite, built with existing factories):
+   - two articles of feed A linking to articles of candidate B give one edge A→B with weight 2;
+   - one article linking twice to B's articles counts once on that edge;
+   - an article linking to its own feed's article adds no edge and no node;
+   - links that are not `article` status (pending, no_feed, ...) add nothing;
+   - a removed feed's links add no edge, and links into a removed feed add no edge;
+   - a followed feed linking to another followed feed gives an edge, and both nodes are followed;
+   - a node's `cited` is the sum of its incoming weights; a feed with only outgoing edges has `cited` 0;
+   - a feed with no edges isn't a node; no links at all gives empty nodes and edges.
+2. **API: `GET /api/feeds/graph`.** `api/schemas/feed.py`: `FeedGraphNode` (`id`, `title`, `site_url`,
+   `status`, `cited`) and `FeedGraphEdge` (`source`, `target`, `articles`), wrapped in `FeedGraphResponse`
+   (`nodes`, `edges`). The route is declared before `/feeds/{feed_id}` so `graph` isn't read as an id.
+   Then `make gen-api`.
+   Tests: the endpoint returns the nodes and edges from step 1's setup in the response shape; `/api/feeds/graph`
+   is not swallowed by `/api/feeds/{feed_id}` (no 422).
+3. **FE data hook + graph page.** `npm i react-force-graph-2d`. `api/feeds.ts`: `feedKeys.graph` and
+   `useFeedGraph()`; follow and remove invalidate `feedKeys.all` already, so the graph refreshes after them.
+   New route `routes/graph.tsx` at `/graph`, registered in `router.ts`, with a "Graph" link in the app bar.
+   `features/feeds/FeedGraph.tsx` wraps `ForceGraph2D`: node colour from the theme (followed = primary,
+   candidate = a secondary/grey tone), node size by `cited` (sqrt scale so one big hub doesn't swamp the rest),
+   link width by `articles`, directional arrows, the feed title as the hover label, click a node →
+   `navigate({ to: '/feeds/$feedId' })`. The canvas sizes to its container (width from a `ResizeObserver` in an
+   effect: an outside-React browser API, with cleanup). A short legend (followed / not followed, size = times
+   cited) above the canvas.
+   Tests (MSW + `renderRoute('/graph')`; `ForceGraph2D` is mocked with `vi.mock` to a stub that renders one
+   button per node calling `onNodeClick`, because jsdom has no canvas):
+   - loading shows a skeleton; an API error shows an Alert whose Retry refetches;
+   - no edges shows "No feed links yet: they appear after the link pass resolves articles of feeds you follow.";
+   - data passes every node and edge to the graph, followed and candidate nodes get different colours;
+   - clicking a node opens that feed's page;
+   - the app bar's Graph link opens `/graph`.
+4. **Verify.** `make check`; look at the page in the browser against the real DB (layout, colours, that ~300
+   nodes settle and stay responsive); bundle size note in the build log.
+
+User-visible: the Graph page and its app-bar link (steps 3). Steps 1-2 are visible only through the API.
+Resolves no open `Q-`/`D-`. No architecture exceptions needed (router → service → repo, sync, no new storage).
+
+### Open points
+1. **Which feeds appear.** (a) only feeds on at least one edge; (b) every followed feed plus every candidate,
+   isolated ones floating free. **Recommend (a):** a candidate always has an incoming edge anyway, so (b) only
+   adds followed feeds that link nowhere yet, as dots that say nothing.
+2. **What "times cited" counts** (node size). (a) linking articles (sum of incoming edge weights); (b) distinct
+   followed feeds citing it (the sidebar's `cited_by`). **Recommend (a):** matches the ticket's "how often" and
+   the edge weights; with only 11 followed feeds, (b) leaves almost every candidate at 1 and the sizes flat.
+3. **Where the page lives.** (a) a "Graph" link in the app bar at `/graph`; (b) a link from the Feeds sidebar.
+   **Recommend (a):** it is its own full-width page, not a list beside the sidebar.
+4. **Labels.** (a) title on hover only; (b) also draw titles on the canvas for followed feeds (11 labels).
+   **Recommend (b):** without them you can't tell which hub is which without hovering each one; candidates stay
+   hover-only so 300 labels don't pile up.
+5. **Keyboard access.** The canvas is mouse-only, which breaks the frontend rule that everything works with the
+   keyboard. (a) accept it for this page and say so in the PR; (b) add a "Most cited" list of feed links under
+   the graph as the keyboard path. **Recommend (a):** every feed on the graph is already reachable from the
+   sidebar and Suggested feeds, so (b) is a second view of the same data; log it as a known exception.
