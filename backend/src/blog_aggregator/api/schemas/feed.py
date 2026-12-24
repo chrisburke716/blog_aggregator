@@ -30,6 +30,12 @@ class FeedResponse(BaseModel):
     last_fetch_error: str | None
 
 
+class CandidateFeedResponse(FeedResponse):
+    articles: int
+    saved: int = Field(description="Its articles I saved")
+    cited_by: int = Field(description="Feeds I follow with an article linking to one of its")
+
+
 class OpmlImport(BaseModel):
     opml: str = Field(max_length=1_000_000, description="The text of an OPML subscription export")
 

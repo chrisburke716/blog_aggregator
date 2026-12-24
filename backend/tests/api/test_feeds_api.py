@@ -8,7 +8,15 @@ from sqlalchemy.orm import Session
 
 from blog_aggregator.api.deps import get_feed_client
 from blog_aggregator.clients.feed import FeedClient
-from blog_aggregator.models import Document, Feed, FeedStatus
+from blog_aggregator.models import (
+    Document,
+    DocumentLink,
+    DocumentSource,
+    Feed,
+    FeedStatus,
+    LinkStatus,
+    Triage,
+)
 
 MURAT = (Path(__file__).parent.parent / "fixtures" / "feeds" / "murat_atom.xml").read_bytes()
 
@@ -274,3 +282,30 @@ def test_import_over_the_size_cap_is_422(client: TestClient) -> None:
     response = client.post("/api/feeds/import", json={"opml": "x" * 1_000_001})
     assert response.status_code == 422
     assert response.json()["detail"][0]["type"] == "string_too_long"
+
+
+def test_candidates_lists_candidate_feeds_with_their_counts(
+    client: TestClient,
+    session: Session,
+    make_feed: Callable[..., Feed],
+    make_document: Callable[..., Document],
+) -> None:
+    followed = make_feed(title="Murat")
+    candidate = make_feed(title="Other blog", status=FeedStatus.CANDIDATE)
+    linked = make_document(feed=candidate, source=DocumentSource.LINK, triage=Triage.SAVED)
+    session.add(
+        DocumentLink(
+            from_document_id=make_document(feed=followed).id,
+            url=linked.url,
+            status=LinkStatus.ARTICLE,
+            target_document_id=linked.id,
+        )
+    )
+    session.commit()
+
+    response = client.get("/api/feeds/candidates")
+
+    assert response.status_code == 200
+    (item,) = response.json()
+    assert (item["id"], item["title"], item["status"]) == (candidate.id, "Other blog", "candidate")
+    assert (item["articles"], item["saved"], item["cited_by"]) == (1, 1, 1)

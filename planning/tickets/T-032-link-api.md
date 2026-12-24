@@ -121,3 +121,9 @@ items returned), and the All feeds test `asks only for followed feeds` (no `foll
 `test_detail_lists_links_out_and_in_as_summaries` (`KeyError: 'links'`). The repo methods take
 `exclude_feed_status` like `DocumentRepo`'s list, so the service's `HIDDEN` stays the one rule. The frontend's
 detail fixture gains empty `links`/`linked_from` (required in the generated type).
+
+**Step 4** Red: `test_candidates_with_counts_count_articles_saves_and_citing_followed_feeds` and
+`test_candidates_sort_by_saves_then_citations_then_articles` (no `candidates_with_counts`),
+`test_candidates_lists_candidate_feeds_with_their_counts` (405: only `DELETE /feeds/{feed_id}` matched).
+Three correlated count subqueries; 0.23 s for 299 candidates on a copy of the real DB. Top today: OpenAI
+Developers (12 articles, cited by 5 feeds), Epoch AI (39, 4), METR (4, 4).

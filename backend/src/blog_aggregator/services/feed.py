@@ -42,6 +42,14 @@ class ImportRow:
     error: str | None = None
 
 
+@dataclass(frozen=True)
+class CandidateFeed:
+    feed: Feed
+    articles: int
+    saved: int
+    cited_by: int
+
+
 class NoFeedFoundError(Exception):
     pass
 
@@ -97,6 +105,9 @@ class FeedService:
 
     def list_followed(self) -> list[Feed]:
         return self._feeds.list_excluding(NOT_FOLLOWED)
+
+    def list_candidates(self) -> list[CandidateFeed]:
+        return [CandidateFeed(*row) for row in self._feeds.candidates_with_counts()]
 
     def remove(self, feed_id: int) -> None:
         feed = self._feeds.get(feed_id)

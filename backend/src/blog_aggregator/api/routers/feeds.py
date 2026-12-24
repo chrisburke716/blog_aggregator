@@ -3,6 +3,7 @@ from fastapi import APIRouter, HTTPException, Response, status
 from blog_aggregator.api.deps import FeedServiceDep, IngestionServiceDep
 from blog_aggregator.api.schemas.feed import (
     BackfillResponse,
+    CandidateFeedResponse,
     ErrorDetail,
     FeedCreate,
     FeedResponse,
@@ -31,6 +32,20 @@ router = APIRouter(tags=["feeds"])
 def list_feeds(service: FeedServiceDep) -> list[FeedResponse]:
     """The feeds I follow: removed feeds and candidates are left out."""
     return [FeedResponse.model_validate(f) for f in service.list_followed()]
+
+
+@router.get("/feeds/candidates", response_model=list[CandidateFeedResponse])
+def list_candidate_feeds(service: FeedServiceDep) -> list[CandidateFeedResponse]:
+    """Feeds of linked articles, not followed: most saved first, then most cited."""
+    return [
+        CandidateFeedResponse(
+            **FeedResponse.model_validate(c.feed).model_dump(),
+            articles=c.articles,
+            saved=c.saved,
+            cited_by=c.cited_by,
+        )
+        for c in service.list_candidates()
+    ]
 
 
 @router.post(

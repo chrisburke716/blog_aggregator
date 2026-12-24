@@ -42,6 +42,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/feeds/candidates': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Candidate Feeds
+     * @description Feeds of linked articles, not followed: most saved first, then most cited.
+     */
+    get: operations['list_candidate_feeds_api_feeds_candidates_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/feeds/import': {
     parameters: {
       query?: never;
@@ -215,6 +235,36 @@ export interface components {
       new: number;
       /** Updated */
       updated: number;
+    };
+    /** CandidateFeedResponse */
+    CandidateFeedResponse: {
+      /** Id */
+      id: number;
+      /** Feed Url */
+      feed_url: string;
+      /** Site Url */
+      site_url: string | null;
+      /** Title */
+      title: string | null;
+      status: components['schemas']['FeedStatus'];
+      /** Last Fetched At */
+      last_fetched_at: string | null;
+      /** Last Fetch Status */
+      last_fetch_status: string | null;
+      /** Last Fetch Error */
+      last_fetch_error: string | null;
+      /** Articles */
+      articles: number;
+      /**
+       * Saved
+       * @description Its articles I saved
+       */
+      saved: number;
+      /**
+       * Cited By
+       * @description Feeds I follow with an article linking to one of its
+       */
+      cited_by: number;
     };
     /**
      * ContentStatus
@@ -584,6 +634,26 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['ErrorDetail'];
+        };
+      };
+    };
+  };
+  list_candidate_feeds_api_feeds_candidates_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CandidateFeedResponse'][];
         };
       };
     };
