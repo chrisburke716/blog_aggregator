@@ -87,8 +87,15 @@ class DocumentService:
         triage: Triage | None = None,
         done: bool | None = None,
         scored: bool | None = None,
+        followed: bool | None = None,
     ) -> DocumentList:
-        filters = {"exclude_feed_status": HIDDEN, "triage": triage, "done": done, "scored": scored}
+        filters = {
+            "exclude_feed_status": HIDDEN,
+            "triage": triage,
+            "done": done,
+            "scored": scored,
+            "followed": followed,
+        }
         items = self._repo.list_page(feed_id, limit, offset, sort=sort, **filters)
         latest = self._ratings.latest_by_document(
             [t.dimension for t in self._topics], [d.id for d in items]

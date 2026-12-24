@@ -105,3 +105,13 @@ is API for T-033; checked with `curl` in QA.
 No architecture exceptions needed.
 
 *Go-ahead 2026-12-23*
+
+## Build log
+**Step 1** Red: `test_list_items_and_detail_carry_their_feed_status` failed with `KeyError: 'feed_status'`.
+Green after adding `feed_status` to `DocumentSummary`.
+
+**Step 2** Red: `test_followed_filter_splits_followed_feeds_from_candidates_on_page_and_count` (`list_page()` got
+an unexpected keyword `followed`), `test_followed_filter_leaves_linked_articles_out_of_items_and_total` (both
+items returned), and the All feeds test `asks only for followed feeds` (no `followed` param sent).
+`test_suggestions_and_a_candidates_page_include_its_linked_articles` is a guard and passed before the change.
+`followed=true` uses `is_distinct_from(candidate)` so a feedless document would still count as followed.

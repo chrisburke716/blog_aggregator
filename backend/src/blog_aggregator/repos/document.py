@@ -21,6 +21,7 @@ def _filtered[*Ts](
     triage: Triage | None,
     done: bool | None,
     scored: bool | None,
+    followed: bool | None,
 ) -> Select[*Ts]:
     # Outer join: feedless documents (M7) have no feed and are never excluded.
     query = query.outerjoin(Feed, Document.feed_id == Feed.id).where(
@@ -28,6 +29,12 @@ def _filtered[*Ts](
     )
     if feed_id is not None:
         query = query.where(Document.feed_id == feed_id)
+    if followed is not None:
+        query = query.where(
+            Feed.status.is_distinct_from(FeedStatus.CANDIDATE)
+            if followed
+            else Feed.status == FeedStatus.CANDIDATE
+        )
     if triage is not None:
         query = query.where(Document.triage == triage)
     if done is not None:
@@ -101,6 +108,7 @@ class DocumentRepo:
         triage: Triage | None = None,
         done: bool | None = None,
         scored: bool | None = None,
+        followed: bool | None = None,
     ) -> list[Document]:
         newest = (
             func.coalesce(Document.published_at, Document.created_at).desc(),
@@ -113,7 +121,9 @@ class DocumentRepo:
             DocumentSort.DONE: (Document.done_at.desc().nulls_last(),),
         }[sort]
         query = (
-            _filtered(select(Document), feed_id, exclude_feed_status, triage, done, scored)
+            _filtered(
+                select(Document), feed_id, exclude_feed_status, triage, done, scored, followed
+            )
             .options(contains_eager(Document.feed))
             .order_by(*first, *newest)
         )
@@ -129,8 +139,15 @@ class DocumentRepo:
         triage: Triage | None = None,
         done: bool | None = None,
         scored: bool | None = None,
+        followed: bool | None = None,
     ) -> int:
         query = _filtered(
-            select(func.count(Document.id)), feed_id, exclude_feed_status, triage, done, scored
+            select(func.count(Document.id)),
+            feed_id,
+            exclude_feed_status,
+            triage,
+            done,
+            scored,
+            followed,
         )
         return self._session.scalar(query) or 0

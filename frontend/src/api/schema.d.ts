@@ -151,6 +151,7 @@ export interface paths {
     /**
      * List Documents
      * @description Filters combine with AND. `done` and `scored` mean done_at / priority is set.
+     *     `followed=true` keeps followed feeds' articles, `false` only candidate feeds' (linked articles).
      */
     get: operations['list_documents_api_documents_get'];
     put?: never;
@@ -233,6 +234,7 @@ export interface components {
       feed_id: number | null;
       /** Feed Title */
       feed_title?: string | null;
+      feed_status?: components['schemas']['FeedStatus'] | null;
       /** Title */
       title: string | null;
       /** Url */
@@ -269,6 +271,7 @@ export interface components {
       feed_id: number | null;
       /** Feed Title */
       feed_title?: string | null;
+      feed_status?: components['schemas']['FeedStatus'] | null;
       /** Title */
       title: string | null;
       /** Url */
@@ -311,6 +314,7 @@ export interface components {
       feed_id: number | null;
       /** Feed Title */
       feed_title?: string | null;
+      feed_status?: components['schemas']['FeedStatus'] | null;
       /** Title */
       title: string | null;
       /** Url */
@@ -785,6 +789,7 @@ export interface operations {
         triage?: components['schemas']['Triage'] | null;
         done?: boolean | null;
         scored?: boolean | null;
+        followed?: boolean | null;
       };
       header?: never;
       path?: never;
