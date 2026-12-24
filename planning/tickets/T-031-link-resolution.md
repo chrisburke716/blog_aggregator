@@ -318,3 +318,4 @@ http://localhost:5179.
   paused fixture feeds, 11 documents, nothing mined); deleted again. The worktree DB's linked articles with a
   midnight `published_at` (407) were moved to 12:00 to match the fix; main's DB is untouched.
 
+Explainer: ~/explainers/2026-12-23-T-031-link-resolution.html at 7016f7b
