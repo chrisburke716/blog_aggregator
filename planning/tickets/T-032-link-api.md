@@ -196,3 +196,5 @@ articles, 541 of them linked, 299 candidate feeds). API http://localhost:8007, f
 6. [x] `GET /api/documents?followed=maybe` → 422. (QA: 422)
 7. [x] UI: All feeds, a feed page, Suggestions and an article page render with no console errors; All feeds'
    paging still works (page 2 shows different rows). (QA: all four pages rendered, console clean; All feeds page 2 shows different rows; screenshots /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-7/screens/7a-7e. Seen, not from this PR: a Hamel summary starts with a raw `<iframe ...googletagmanager...>` string on Suggestions)
+
+Explainer: ~/explainers/2026-12-23-T-032-link-api.html at 9932df8
