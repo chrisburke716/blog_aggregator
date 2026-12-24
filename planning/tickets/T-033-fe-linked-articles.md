@@ -180,18 +180,19 @@ main's, with linked articles and ~300 suggested feeds. `/qa` runs on a copy of i
    the feed's articles), then Remove feed and Refresh show, and the feed moves from Suggested feeds to your feeds.
 
 ### /qa checks
-1. [ ] A followed feed's page: Remove feed and Refresh, no Follow, no "Suggested feed" line.
-2. [ ] A removed feed's page and `/feeds/999999`: "You don't follow this feed", no Follow.
-3. [ ] Suggested feeds with the API down: the sidebar shows "Couldn't load suggested feeds" with Retry, and Retry
-   loads them once the API is back.
-4. [ ] An empty DB: the sidebar says "No suggested feeds yet…".
-5. [ ] Show all, then Show fewer: the list goes from 10 to all and back. The suggested feed you're on is highlighted.
-6. [ ] An article with neither links nor linked_from: no "Linked articles" section, no "Linked from" line.
-7. [ ] A failed Follow (POST stubbed to 502): the error shows under the button, and Follow feed stays enabled.
-8. [ ] On Feeds with Top selected, a suggested feed link keeps `?sort=priority`.
-9. [ ] Contrast: "via"/"Linked from" link text and the "N saved · cited by M" line are at least 4.5:1 on the page
-   background.
-10. [ ] Keyboard: Tab reaches the suggested feed links, Show all and Follow feed, with a visible focus outline.
-11. [ ] No console errors or warnings on Suggestions, an article with links, a candidate feed page and after Follow.
+/qa run 2026-12-23 at 4f365e6 (QA stack on a copy of the worktree DB; check 4 on the fresh empty DB first):
+1. [x] A followed feed's page: Remove feed and Refresh, no Follow, no "Suggested feed" line. (QA: /feeds/1 shows Remove feed and 1 Refresh, 0 Follow feed, 0 "Suggested feed" lines; 1-followed.png)
+2. [x] A removed feed's page and `/feeds/999999`: "You don't follow this feed", no Follow. (QA: feed 11 removed via DELETE (204) on the QA copy; /feeds/11 and /feeds/999999 both show the heading, 0 Follow feed; 2a-removed.png, 2b-unknown.png)
+3. [x] Suggested feeds with the API down: the sidebar shows "Couldn't load suggested feeds" with Retry, and Retry
+   loads them once the API is back. (QA: candidates stubbed to 502 showed "Couldn't load suggested feeds (502)" + RETRY; after unstubbing, Retry loaded 10 links; 3-error.png)
+4. [x] An empty DB: the sidebar says "No suggested feeds yet…". (QA: fresh DB sidebar reads "No suggested feeds yet. They come from links in the articles you read."; 4-empty.png)
+5. [x] Show all, then Show fewer: the list goes from 10 to all and back. The suggested feed you're on is highlighted. (QA: "Show all (299)" gave 299 links, Show fewer back to 10; the opened suggested feed's link has aria-current=page; 5-highlight.png)
+6. [x] An article with neither links nor linked_from: no "Linked articles" section, no "Linked from" line. (QA: /articles/30: 0 "Linked articles" regions, 0 "Linked from" lines; 6-nolinks.png)
+7. [x] A failed Follow (POST stubbed to 502): the error shows under the button, and Follow feed stays enabled. (QA: POST stubbed to 502 {detail}: "Fetching the URL failed" shown under the button, Follow feed enabled; 7-follow-error.png)
+8. [x] On Feeds with Top selected, a suggested feed link keeps `?sort=priority`. (QA: first suggested link href /feeds/75?sort=priority)
+9. [x] Contrast: "via"/"Linked from" link text and the "N saved · cited by M" line are at least 4.5:1 on the page
+   background. (QA: via/Linked from links rgb(31,111,107) on rgb(247,245,240) 5.44:1; counts line text.secondary (black 0.6 blended) 5.6:1; byline text 14.98:1)
+10. [x] Keyboard: Tab reaches the suggested feed links, Show all and Follow feed, with a visible focus outline. (QA: Tab reaches a suggested link (focus bg rgba(0,0,0,0.12)), Show all and Follow feed (MUI focus ripple visible in screenshots); 10-focus-*.png)
+11. [x] No console errors or warnings on Suggestions, an article with links, a candidate feed page and after Follow. (QA: no errors/warnings on Suggestions, /articles/1395, /articles/1327, /feeds/154 and after following feed 100 (real fetch, now in followed list); the only console line was the 502 from check 7's deliberate stub)
 12. [ ] Looks: the sidebar's Suggested feeds section, the Linked articles section and the candidate feed header sit
-    well with the rest of the page.
+    well with the rest of the page. (needs you: layout taste; /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-8/screens/12-sidebar.png, 12-linked-articles.png, 12-candidate-header.png)
