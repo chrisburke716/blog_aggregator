@@ -166,10 +166,10 @@ articles, 541 of them linked, 299 candidate feeds). API http://localhost:8007, f
 (`make dev`, `make dev-fe`). Everything but walkthrough step 1 is API: use `curl` or http://localhost:8007/docs.
 
 ### Walkthrough
-1. [ ] Open All feeds (http://localhost:5180/feeds): every row is from a feed in the sidebar (the page shows no
+1. [x] Open All feeds (http://localhost:5180/feeds): every row is from a feed in the sidebar (the page shows no
    count; `curl -s 'localhost:8007/api/documents?followed=true' | jq .total` gives ~1,343 of ~1,884). Suggestions (http://localhost:5180/) still lists linked articles from blogs you don't
    follow.
-2. [ ] `curl -s localhost:8007/api/documents/1 | jq '.links | length, .[0:3][] | {title, feed_title, feed_status}'`
+2. [ ] `curl -s localhost:8007/api/documents/1 | jq '.links | length, (.[0:3][] | {title, feed_title, feed_status})'`
    ("Best of metadata in 2026"): ~45 links, in the order the post links them, each with its blog's title and
    `candidate` (or `active` for your own feeds).
 3. [ ] Take one of those ids: `curl -s localhost:8007/api/documents/<id> | jq '.linked_from[] | .title'` lists
