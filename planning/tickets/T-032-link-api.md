@@ -90,12 +90,18 @@ is API for T-033; checked with `curl` in QA.
    (c) filter by `source=feed`. **Recommend: (a).** One opt-in filter for the one view that needs it, and the
    candidate feed's page keeps working through `feed_id`. (c) is wrong after a follow: a followed candidate's
    linked articles keep `source=link` but belong in All feeds.
+   *Settled 2026-12-23: (a), a `followed` filter.*
 2. **Fix All feeds here or in T-033.** The ticket is API-only, but without the one-line FE change All feeds
    keeps showing linked articles until T-033 merges. **Recommend: here** (one prop and its test).
+   *Settled 2026-12-23: here.*
 3. **Candidates route shape.** `GET /api/feeds?status=candidate` (ticket's first idea) or a sibling
    `GET /api/feeds/candidates`. **Recommend: sibling route**: it returns a different shape (with counts) and
    keeps `GET /api/feeds` meaning "feeds I follow".
+   *Settled 2026-12-23: `GET /api/feeds/candidates`.*
 4. **What "saved" counts.** `triage=saved` only, or also articles marked done. **Recommend: `triage=saved`**,
    matching the ticket and the Library Queue; done-but-not-saved is rare (done is set from the article page).
+   *Settled 2026-12-23: `triage=saved` only.*
 
 No architecture exceptions needed.
+
+*Go-ahead 2026-12-23*
