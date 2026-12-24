@@ -170,3 +170,5 @@ main's, with ~300 linked feeds. `/qa` runs on a copy of it (the fixtures have no
 5. [x] Clicking a node in the headless browser navigates to `/feeds/<id>`. (QA: clicked a candidate-coloured pixel → /feeds/96, heading "Grab Tech", "Suggested feed" line present; 5-click.png)
 6. [x] Resize the window narrower: the canvas follows its box width (no horizontal scrollbar). (QA: at 800px viewport canvas 752px = box 752px, scrollWidth 800 = innerWidth; 6-narrow.png)
 7. [x] Remove a followed feed via `DELETE /api/feeds/<id>`, reload `/graph`: it and its outgoing edges are gone. (QA: DELETE /api/feeds/5 (Ahead of AI, 10 outgoing edges) → 204; graph 310→302 nodes, 360→350 edges, feed 5 absent, 0 edges from it)
+
+Explainer: ~/explainers/2026-12-24-T-034-feed-graph.html at 9a7eb30
