@@ -169,17 +169,19 @@ articles, 541 of them linked, 299 candidate feeds). API http://localhost:8007, f
 1. [x] Open All feeds (http://localhost:5180/feeds): every row is from a feed in the sidebar (the page shows no
    count; `curl -s 'localhost:8007/api/documents?followed=true' | jq .total` gives ~1,343 of ~1,884). Suggestions (http://localhost:5180/) still lists linked articles from blogs you don't
    follow.
-2. [ ] `curl -s localhost:8007/api/documents/1 | jq '.links | length, (.[0:3][] | {title, feed_title, feed_status})'`
+2. [x] `curl -s localhost:8007/api/documents/1 | jq '.links | length, (.[0:3][] | {title, feed_title, feed_status})'`
    ("Best of metadata in 2026"): ~45 links, in the order the post links them, each with its blog's title and
    `candidate` (or `active` for your own feeds).
-3. [ ] Take one of those ids: `curl -s localhost:8007/api/documents/<id> | jq '.linked_from[] | .title'` lists
+3. [x] Take one of those ids: `curl -s localhost:8007/api/documents/<id> | jq '.linked_from[] | .title'` lists
    "Best of metadata in 2026" (and any other post citing it).
-4. [ ] `curl -s localhost:8007/api/feeds/candidates | jq '.[0:5][] | {title, articles, saved, cited_by}'`: the
+4. [x] `curl -s localhost:8007/api/feeds/candidates | jq '.[0:5][] | {title, articles, saved, cited_by}'`: the
    suggested feeds, most saved first, then the most cited (OpenAI Developers, Epoch AI, METR near the top
    unless you've saved some).
-5. [ ] Follow one: `curl -s -X POST localhost:8007/api/feeds -H 'content-type: application/json' -d
+5. [x] Follow one: `curl -s -X POST localhost:8007/api/feeds -H 'content-type: application/json' -d
    '{"url": "<its feed_url>"}'` → 200 `active`; it shows in the sidebar, is gone from `/api/feeds/candidates`,
    and its articles now show in All feeds.
+
+*Walkthrough ticked 2026-12-23 (user: all good; step 2's jq filter fixed in the ticket first).*
 
 ### /qa checks
 /qa run 2026-12-23 at 436bca8 (on a copy of the worktree DB: fixtures have no links or candidates):
