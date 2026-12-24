@@ -161,3 +161,37 @@ Dropped:
   not only the one the ticket names. Remove was swapped for Follow, but Refresh and the empty text weren't checked.
 - The browser check found the slow Follow; tests with instant MSW responses can't show that. Keep running a
   real-data browser check in the build for user-facing flows that hit the network.
+
+## Manual QA
+Run from this worktree (`make dev` + `make dev-fe` print their URLs). The worktree's `data/app.db` is a copy of
+main's, with linked articles and ~300 suggested feeds. `/qa` runs on a copy of it (the fixtures have no links).
+
+### Walkthrough
+1. [ ] Open Suggestions and scroll until a row reads "via <feed> · not followed · <date>". Expected: the feed name is
+   an underlined link; rows from feeds you follow look as before.
+2. [ ] Open that article. Expected: the byline reads "via <feed> · not followed" and a "Linked from <title>" line
+   under it names the article that linked here; clicking that title opens the linking article.
+3. [ ] On the linking article, scroll to the bottom. Expected: a "Linked articles" section lists what it links to,
+   each with its feed line; clicking one opens it.
+4. [ ] Open Feeds and look below your feeds. Expected: "Suggested feeds" lists 10 feeds with "N saved · cited by M",
+   and "Show all (N)" expands the list.
+5. [ ] Open a suggested feed. Expected: "Suggested feed: not followed", a Follow feed button, no Remove or Refresh,
+   and its articles below. Press Follow feed. Expected: "Following…" (can take up to a minute: the backend fetches
+   the feed's articles), then Remove feed and Refresh show, and the feed moves from Suggested feeds to your feeds.
+
+### /qa checks
+1. [ ] A followed feed's page: Remove feed and Refresh, no Follow, no "Suggested feed" line.
+2. [ ] A removed feed's page and `/feeds/999999`: "You don't follow this feed", no Follow.
+3. [ ] Suggested feeds with the API down: the sidebar shows "Couldn't load suggested feeds" with Retry, and Retry
+   loads them once the API is back.
+4. [ ] An empty DB: the sidebar says "No suggested feeds yet…".
+5. [ ] Show all, then Show fewer: the list goes from 10 to all and back. The suggested feed you're on is highlighted.
+6. [ ] An article with neither links nor linked_from: no "Linked articles" section, no "Linked from" line.
+7. [ ] A failed Follow (POST stubbed to 502): the error shows under the button, and Follow feed stays enabled.
+8. [ ] On Feeds with Top selected, a suggested feed link keeps `?sort=priority`.
+9. [ ] Contrast: "via"/"Linked from" link text and the "N saved · cited by M" line are at least 4.5:1 on the page
+   background.
+10. [ ] Keyboard: Tab reaches the suggested feed links, Show all and Follow feed, with a visible focus outline.
+11. [ ] No console errors or warnings on Suggestions, an article with links, a candidate feed page and after Follow.
+12. [ ] Looks: the sidebar's Suggested feeds section, the Linked articles section and the candidate feed header sit
+    well with the rest of the page.
