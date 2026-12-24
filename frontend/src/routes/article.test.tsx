@@ -297,7 +297,7 @@ const summary = (id: number, title: string, feed: Partial<Schemas['DocumentSumma
 test('lists linked articles in order, each opening its article page', async () => {
   serve({
     links: [
-      summary(11, 'Linked post', { feed_id: 3, feed_title: 'Linked Blog', feed_status: 'candidate' }),
+      summary(11, 'Linked post', { feed_id: 9, feed_title: 'Linked Blog', feed_status: 'candidate' }),
       summary(12, 'Followed post', { feed_status: 'active' }),
     ],
   });
@@ -325,7 +325,7 @@ test('an article with no links has no linked sections', async () => {
 
 test('a linked article says which articles link to it', async () => {
   serve({
-    feed_id: 3,
+    feed_id: 9,
     feed_title: 'Linked Blog',
     feed_status: 'candidate',
     linked_from: [summary(21, 'Newer citing post'), summary(22, 'Older citing post')],

@@ -78,7 +78,7 @@ export const untitledFeed: Schemas['FeedResponse'] = {
 export const feeds = [metadataFeed, untitledFeed];
 
 export const candidateFeed: Schemas['CandidateFeedResponse'] = {
-  id: 3,
+  id: 9,
   feed_url: 'https://linked.example/feed.xml',
   site_url: 'https://linked.example',
   title: 'Linked Blog',

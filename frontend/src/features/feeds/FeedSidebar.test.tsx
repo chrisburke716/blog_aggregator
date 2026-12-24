@@ -86,7 +86,7 @@ test('suggested feeds list in API order with their counts, linked to their pages
   );
   renderRoute('/feeds');
   const links = await within(await suggested()).findAllByRole('link');
-  expect(links.map((a) => a.getAttribute('href'))).toEqual(['/feeds/3', '/feeds/4']);
+  expect(links.map((a) => a.getAttribute('href'))).toEqual(['/feeds/9', '/feeds/4']);
   expect(links[0]).toHaveTextContent('Linked Blog2 saved · cited by 3');
   expect(links[1]).toHaveTextContent('quiet.example/rss0 saved · cited by 1');
 });

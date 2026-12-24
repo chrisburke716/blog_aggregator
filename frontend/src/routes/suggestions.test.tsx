@@ -185,7 +185,7 @@ test('a suggestion from a feed I don’t follow says so and links to the feed', 
         {
           ...followed!,
           id: 7,
-          feed_id: 3,
+          feed_id: 9,
           feed_title: 'Linked Blog',
           feed_status: 'candidate',
           title: 'Linked post',
@@ -196,7 +196,7 @@ test('a suggestion from a feed I don’t follow says so and links to the feed', 
   renderRoute('/');
   const [plain, linked] = await screen.findAllByRole('listitem');
   expect(within(linked!).getByText(/^via/)).toHaveTextContent(/^via Linked Blog · not followed · /);
-  expect(within(linked!).getByRole('link', { name: 'Linked Blog' })).toHaveAttribute('href', '/feeds/3');
+  expect(within(linked!).getByRole('link', { name: 'Linked Blog' })).toHaveAttribute('href', '/feeds/9');
   expect(within(plain!).getByText(/^Metadata · /)).toBeInTheDocument();
   expect(within(plain!).queryByText(/not followed/)).not.toBeInTheDocument();
   expect(within(plain!).queryByRole('link', { name: 'Metadata' })).not.toBeInTheDocument();

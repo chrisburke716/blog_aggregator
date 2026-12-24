@@ -111,3 +111,11 @@ under the byline). Both render nothing when their list is empty.
 **Step 4** Red: all 6 new sidebar tests failed, with no "Suggested feeds" region. Added `SuggestedFeeds` (a section
 under the followed list): skeleton, error + Retry, empty sentence, the first 10 with "Show all (N)" / "Show fewer",
 and "N saved · cited by M" per feed.
+
+**Step 5** Red: the 4 new feed-page tests failed (no Follow, a candidate showed "You don't follow"), plus 4 existing
+tests once their handlers moved to `GET /api/feeds/1`. The page now loads one feed with `useFeed`. Candidate: "Suggested
+feed: not followed" and `FollowFeedButton` (posts `feed_url` through `useAddFeed`, "Following…", inline error).
+Removed, 404 or a non-numeric id: "You don't follow this feed". Deviations: the button reads "Follow feed" to match
+"Remove feed"; the candidate fixture moved to id 9 (AddFeedButton's new feed is id 3). Found while building: invalidation
+refetches only active queries, so re-adding a removed feed whose page was cached flashed "You don't follow this feed".
+Feed invalidation now uses `refetchType: 'all'`. Test: "re-adding a removed feed whose page was seen…" was red without it.

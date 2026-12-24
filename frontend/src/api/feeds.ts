@@ -50,7 +50,7 @@ export function useAddFeed() {
         result.response.status === 201 || (followed ? !followed.some((f) => f.id === id) : false);
       return { feed: result.data, created };
     },
-    // Awaited: the caller opens the new feed's page, which looks the feed up in this list.
+    // Awaited: the caller opens the feed's page, which must not flash its old state.
     onSuccess: () => invalidateFeedsAndDocuments(queryClient),
   });
 }
@@ -90,7 +90,8 @@ export function useRefreshFeeds() {
 
 function invalidateFeedsAndDocuments(queryClient: ReturnType<typeof useQueryClient>) {
   return Promise.all([
-    queryClient.invalidateQueries({ queryKey: feedKeys.all }),
+    // 'all': a cached, inactive feed page (a removed feed just re-added) must be fresh before it is opened.
+    queryClient.invalidateQueries({ queryKey: feedKeys.all, refetchType: 'all' }),
     queryClient.invalidateQueries({ queryKey: documentKeys.all }),
   ]);
 }

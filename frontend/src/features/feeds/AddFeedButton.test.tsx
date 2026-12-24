@@ -29,12 +29,17 @@ test('adding a feed opens its page and the sidebar shows it without a reload', a
       followed = [...feeds, newFeed];
       return HttpResponse.json(newFeed, { status: 201 });
     }),
+    http.get('/api/feeds/3', () =>
+      posted.length
+        ? HttpResponse.json(newFeed)
+        : HttpResponse.json({ detail: 'Feed not found' }, { status: 404 }),
+    ),
   );
   const { router } = renderRoute('/feeds');
   await addFeed('https://new.example');
 
   await waitFor(() => expect(router.state.location.pathname).toBe('/feeds/3'));
-  // The feed list is fresh before the page renders, so it never flashes "not followed".
+  // The page loads the feed fresh, so it never flashes "not followed".
   expect(screen.queryByText("You don't follow this feed")).not.toBeInTheDocument();
   expect(posted).toEqual([{ url: 'https://new.example' }]);
   expect(await screen.findByRole('heading', { level: 1, name: 'New Blog' })).toBeInTheDocument();
@@ -137,4 +142,27 @@ test('the dialog cannot be closed while adding', async () => {
   expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled();
   await userEvent.keyboard('{Escape}');
   expect(screen.getByRole('dialog', { name: 'Add a feed' })).toBeInTheDocument();
+});
+
+test('re-adding a removed feed whose page was seen opens it fresh, never "not followed"', async () => {
+  let removed = true;
+  server.use(
+    http.get('/api/feeds/1', async () => {
+      if (!removed) await delay(50);
+      return HttpResponse.json({ ...metadataFeed, status: removed ? 'removed' : 'active' });
+    }),
+    http.post('/api/feeds', () => {
+      removed = false;
+      return HttpResponse.json(metadataFeed, { status: 200 });
+    }),
+  );
+  const { router } = renderRoute('/feeds/1');
+  expect(
+    await screen.findByRole('heading', { level: 1, name: "You don't follow this feed" }),
+  ).toBeInTheDocument();
+  await router.navigate({ to: '/feeds' });
+  await addFeed(metadataFeed.feed_url);
+  await waitFor(() => expect(router.state.location.pathname).toBe('/feeds/1'));
+  expect(screen.queryByText("You don't follow this feed")).not.toBeInTheDocument();
+  expect(await screen.findByRole('heading', { level: 1, name: 'Metadata' })).toBeInTheDocument();
 });
