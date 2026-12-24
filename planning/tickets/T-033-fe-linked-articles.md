@@ -119,3 +119,10 @@ Removed, 404 or a non-numeric id: "You don't follow this feed". Deviations: the 
 "Remove feed"; the candidate fixture moved to id 9 (AddFeedButton's new feed is id 3). Found while building: invalidation
 refetches only active queries, so re-adding a removed feed whose page was cached flashed "You don't follow this feed".
 Feed invalidation now uses `refetchType: 'all'`. Test: "re-adding a removed feed whose page was seen…" was red without it.
+
+**Step 6** `make check` green (338 backend, 184 frontend). Browser check on a QA stack with a copy of the worktree
+DB: 14 candidate rows on Suggestions read "via … · not followed"; "Linked from" and "Linked articles" render on real
+articles; the sidebar lists 299 suggested feeds behind "Show all"; following METR switched the page to Remove feed
+and moved it to the followed list, with no console errors. Found: Follow takes as long as Add feed, because the
+backend refreshes the feed inside the POST, fetching each stub article's page (~40 s for OpenAI Developers' 107
+articles). The button says "Following…" the whole time. Not changed here. Noted for review/QA.
