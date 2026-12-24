@@ -2,7 +2,7 @@
 id: T-032
 title: "API: links on articles, candidate feeds, suggestions from links"
 milestone: M7
-status: todo
+status: in-progress
 blocked_by: []
 ---
 
@@ -31,3 +31,71 @@ From T-031 (merged 2026-12-23):
   `from_document_id`) and `linked_from` (by `target_document_id`, indexed). Other statuses are never shown.
 - A candidate feed has `title` and `site_url` from its feed, but `last_fetched_at` null (never polled).
 
+
+## Plan
+Backend only, plus one line in the All feeds route so it stops showing linked articles as soon as this merges.
+Resolves nothing open: Q-11 (declining candidates) stays deferred.
+
+1. **Feed status on list items.** `DocumentSummary` gains `feed_status` (`AliasPath("feed", "status")`, null for
+   a feedless document). Files: `api/schemas/document.py`. Tests: a list item and the detail of a linked article
+   carry `feed_status: candidate`; a followed feed's article carries `active`.
+2. **`followed` list filter.** `GET /api/documents?followed=true` keeps only articles of followed feeds (not
+   `candidate`, not `removed`); `followed=false` only candidates' articles. Unset, the list hides only removed
+   feeds' articles as now, so Suggestions and Library include linked articles and `feed_id=<candidate>` lists a
+   candidate feed's articles. `total` follows the filter. Files: `repos/document.py` (`_filtered`),
+   `services/document.py`, `api/routers/documents.py`, `frontend/src/routes/allFeeds.tsx` (pass
+   `followed: true`), `make gen-api`. Tests: repo: `followed=true` leaves out a candidate's article and keeps a
+   paused feed's; `followed=false` keeps only the candidate's; count matches. API: `?followed=true` filters
+   items and total; Suggestions filters still return a scored linked article; `feed_id=<candidate>` lists its
+   articles. FE: the All feeds page requests `followed=true`.
+3. **`links` and `linked_from` on the detail.** `DocumentLinkRepo.targets(document_id)` (documents this one
+   links to, in link order) and `.sources(document_id)` (documents linking to it, newest first): only
+   `status=article` rows, distinct documents, never the document itself, removed feeds' documents left out (the
+   same rule as the list), feed loaded with the query. `DocumentService.links(document)` returns both; the
+   router fills `DocumentDetail.links` / `.linked_from` (lists of `DocumentSummary`), as it fills `scores`.
+   Files: `repos/link.py`, `services/document.py`, `api/schemas/document.py`, `api/routers/documents.py`.
+   Tests: repo: targets come in link order, skip non-`article` rows, dedupe two URLs that resolved to one
+   document, leave out a self-link and a removed feed's document; sources newest first. API: the detail of a
+   followed article lists its linked article in `links` with its feed title and `feed_status`; the linked
+   article's detail lists the citing article in `linked_from`; an article without links has two empty lists.
+4. **Candidate feeds list.** `GET /api/feeds/candidates`: every `candidate` feed with `articles` (its
+   documents), `saved` (its documents with `triage=saved`) and `cited_by` (distinct followed feeds with an
+   article linking to one of its documents), sorted by saved, then cited_by, then articles, all descending,
+   then id. Unpaginated, like `GET /api/feeds` (~300 today, growing by tens a month). One grouped query in
+   `FeedRepo.candidates_with_counts()`; `FeedService.list_candidates()`; schema `CandidateFeedResponse`
+   (`FeedResponse` + the three counts). Files: `repos/feed.py`, `services/feed.py`, `api/schemas/feed.py`,
+   `api/routers/feeds.py`. Tests: repo: counts on a candidate with two articles, one saved, linked from two
+   articles of one followed feed and one of another (cited_by 2) and one of a removed feed (not counted);
+   a candidate with no saves sorts after one with a save; active and removed feeds are not listed. API: the
+   route returns the counts and order, and isn't swallowed by `/feeds/{feed_id}`.
+5. **`GET /api/feeds/{id}`.** Any status (a candidate or a removed feed opens by id, like documents); 404 for
+   an unknown id. `FeedService.get(feed_id)` raising `FeedNotFoundError`. Files: `services/feed.py`,
+   `api/routers/feeds.py`. Tests: service: get returns a candidate, raises for an unknown id. API: 200 with a
+   candidate's fields, 404 for an unknown id.
+6. **Follow.** Nothing to build: `POST /api/feeds` with a candidate's URL flips it to `active` and refreshes,
+   and refresh matches the linked article by URL (T-031,
+   `test_following_a_candidate_updates_its_linked_article_instead_of_duplicating_it`). One API test: following
+   a candidate returns 200 `active`, after which it leaves `/feeds/candidates` and its article shows under
+   `followed=true`.
+7. **Docs.** architecture.md "API conventions": the `followed` filter, links on the detail, the candidates route
+   and `GET /api/feeds/{id}`; the removed-only hiding rule now reads "hidden from the list and the `feed_id`
+   filter; All feeds also hides candidates".
+
+User-visible: only All feeds losing linked articles and its total dropping (by ~555 today). Everything else
+is API for T-033; checked with `curl` in QA.
+
+### Open points
+1. **How All feeds leaves out candidates.** Options: (a) a `followed=true` filter the All feeds page passes,
+   default unchanged; (b) the default list hides candidates and Suggestions/Library pass `include_candidates`;
+   (c) filter by `source=feed`. **Recommend: (a).** One opt-in filter for the one view that needs it, and the
+   candidate feed's page keeps working through `feed_id`. (c) is wrong after a follow: a followed candidate's
+   linked articles keep `source=link` but belong in All feeds.
+2. **Fix All feeds here or in T-033.** The ticket is API-only, but without the one-line FE change All feeds
+   keeps showing linked articles until T-033 merges. **Recommend: here** (one prop and its test).
+3. **Candidates route shape.** `GET /api/feeds?status=candidate` (ticket's first idea) or a sibling
+   `GET /api/feeds/candidates`. **Recommend: sibling route**: it returns a different shape (with counts) and
+   keeps `GET /api/feeds` meaning "feeds I follow".
+4. **What "saved" counts.** `triage=saved` only, or also articles marked done. **Recommend: `triage=saved`**,
+   matching the ticket and the Library Queue; done-but-not-saved is rare (done is set from the article page).
+
+No architecture exceptions needed.
