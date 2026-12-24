@@ -31,7 +31,7 @@ log = logging.getLogger(__name__)
 TICK = timedelta(minutes=5)
 
 # Two refreshes of one feed would race on the (feed_id, dedupe_key) insert.
-_feed_locks: defaultdict[int, threading.Lock] = defaultdict(threading.Lock)
+feed_locks: defaultdict[int, threading.Lock] = defaultdict(threading.Lock)
 
 
 class FeedNotFoundError(Exception):
@@ -114,7 +114,7 @@ class IngestionService:
                     entries = parse(fetched.content).entries
                 except (FeedFetchError, FeedParseError) as exc:
                     raise BackfillFailedError(str(exc) or type(exc).__name__) from exc
-                with _feed_locks[feed.id]:
+                with feed_locks[feed.id]:
                     self._session.refresh(feed)
                     if feed.backfill_state.get("next_start", 1) != start:
                         continue  # a parallel backfill stored this page meanwhile
@@ -175,7 +175,7 @@ class IngestionService:
     def refresh(self, feed: Feed) -> RefreshResult:
         # No autoflush: SQLite allows one writer, so a refresh writes only at commit, never while
         # it waits on the network (article pages, up to 30s each) holding the write lock.
-        with _feed_locks[feed.id], self._session.no_autoflush:
+        with feed_locks[feed.id], self._session.no_autoflush:
             # Another session may have refreshed it meanwhile (new etag): reload first.
             self._session.refresh(feed)
             try:
@@ -249,7 +249,7 @@ class IngestionService:
                     entry = replace(entry, url=url)
             if existing is None:
                 document = Document(feed_id=feed.id, source=DocumentSource.FEED, dedupe_key=key)
-                _fill(document, entry, self._content(entry, feed.site_url))
+                fill(document, entry, self._content(entry, feed.site_url))
                 self._documents.add(document)
                 added[key] = document
                 new += 1
@@ -257,7 +257,7 @@ class IngestionService:
             if edited or stub:
                 content = self._content(entry, feed.site_url)
                 if edited or content.status is not ContentStatus.STUB:
-                    _fill(existing, entry, content)
+                    fill(existing, entry, content)
                     updated += 1
         return new, updated
 
@@ -299,7 +299,7 @@ def _is_site_url(url: str, site_url: str) -> bool:
     return normalize_url(url) == normalize_url(site_url)
 
 
-def _fill(document: Document, entry: EntryData, content: ProcessedContent) -> None:
+def fill(document: Document, entry: EntryData, content: ProcessedContent) -> None:
     document.guid = entry.guid
     document.url = entry.url
     document.title = entry.title

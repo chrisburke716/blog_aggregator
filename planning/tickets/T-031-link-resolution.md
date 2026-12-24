@@ -187,3 +187,9 @@ Resolves: nothing open (Q-13's exception was logged 2026-12-23 at M7 planning). 
   Deviation: its own module, not `services/feed.py`, because `LinkService` imports it and `services/feed.py`
   imports `services/ingestion.py` (would cycle once the poller calls `LinkService`). Root fallback runs when no
   page link yields a feed (also when the links exist but are broken). Tests share a `FakeWeb` in `conftest.py`.
+- **Step 6** `services/links.py` `LinkService` (`run`, `extract_pending`, `resolve_pending`). Red: the 11
+  planned tests failed on `NotImplementedError` stubs; added a 12th (a parser crash on one page is `failed`,
+  the others resolve). `services/ingestion.py`'s `_feed_locks`/`_fill` became public `feed_locks`/`fill`.
+  Deviations: the 150-word check runs before feed discovery (it costs no requests), so a short page without a
+  feed is `not_article`, not `no_feed`; a stop raises `StoppedError` like the other poller jobs.
+  `tests/services/test_discovery.py` renamed `test_feed_discovery.py` (pytest basename clash).
