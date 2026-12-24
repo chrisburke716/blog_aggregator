@@ -12,6 +12,8 @@ import { useDocument, useDocumentAction, useMarkOpened } from '../api/documents'
 import { NavLink } from '../components/NavLink';
 import { ArticleActions } from '../features/articles/ArticleActions';
 import { ArticleContent } from '../features/articles/ArticleContent';
+import { LinkedArticles } from '../features/articles/LinkedArticles';
+import { LinkedFrom } from '../features/articles/LinkedFrom';
 import { SourceLine } from '../features/articles/SourceLine';
 import { formatScore } from '../format';
 import { rootRoute } from './__root';
@@ -90,6 +92,7 @@ function ArticleView({ id }: { id: number }) {
       <Stack spacing={1}>
         <Typography variant="h1">{doc.title ?? 'Untitled'}</Typography>
         <SourceLine doc={doc} author={doc.author} variant="body1" />
+        <LinkedFrom docs={doc.linked_from} />
         {doc.scores.length > 0 && (
           <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 1 }}>
             {doc.scores.map((s) => (
@@ -125,6 +128,7 @@ function ArticleView({ id }: { id: number }) {
           </Link>
         </Stack>
       )}
+      <LinkedArticles links={doc.links} />
     </Stack>
   );
 }

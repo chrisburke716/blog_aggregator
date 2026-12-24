@@ -290,3 +290,55 @@ test('a dismissed article shows Dismiss pressed so it can be undismissed', async
   await userEvent.click(dismiss);
   await waitFor(() => expect(posted).toContain('1/undismiss'));
 });
+
+const summary = (id: number, title: string, feed: Partial<Schemas['DocumentSummary']> = {}) =>
+  ({ ...detail, id, title, ...feed }) satisfies Schemas['DocumentSummary'];
+
+test('lists linked articles in order, each opening its article page', async () => {
+  serve({
+    links: [
+      summary(11, 'Linked post', { feed_id: 3, feed_title: 'Linked Blog', feed_status: 'candidate' }),
+      summary(12, 'Followed post', { feed_status: 'active' }),
+    ],
+  });
+  renderRoute('/articles/1');
+  const section = await screen.findByRole('region', { name: 'Linked articles' });
+  const items = within(section).getAllByRole('listitem');
+  expect(items.map((li) => within(li).getAllByRole('link')[0]!.textContent)).toEqual([
+    'Linked post',
+    'Followed post',
+  ]);
+  expect(within(items[0]!).getByRole('link', { name: 'Linked post' })).toHaveAttribute(
+    'href',
+    '/articles/11',
+  );
+  expect(items[0]).toHaveTextContent(/via Linked Blog · not followed/);
+  expect(items[1]).not.toHaveTextContent(/not followed/);
+});
+
+test('an article with no links has no linked sections', async () => {
+  renderRoute('/articles/1');
+  await screen.findByRole('heading', { level: 1, name: 'Best of metadata in 2026' });
+  expect(screen.queryByRole('region', { name: 'Linked articles' })).not.toBeInTheDocument();
+  expect(screen.queryByText(/Linked from/)).not.toBeInTheDocument();
+});
+
+test('a linked article says which articles link to it', async () => {
+  serve({
+    feed_id: 3,
+    feed_title: 'Linked Blog',
+    feed_status: 'candidate',
+    linked_from: [summary(21, 'Newer citing post'), summary(22, 'Older citing post')],
+  });
+  renderRoute('/articles/1');
+  const line = await screen.findByText(/Linked from/);
+  expect(within(line).getByRole('link', { name: 'Newer citing post' })).toHaveAttribute(
+    'href',
+    '/articles/21',
+  );
+  expect(within(line).getByRole('link', { name: 'Older citing post' })).toHaveAttribute(
+    'href',
+    '/articles/22',
+  );
+  expect(screen.getByText(/^via/)).toHaveTextContent(/^via Linked Blog · not followed · Murat · /);
+});

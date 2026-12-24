@@ -103,3 +103,7 @@ before `:id` would swallow "candidates"). No tests of its own: steps 4 and 5 tes
 **Step 2** Red: "a suggestion from a feed I don't follow…" failed with no `via` text. New `SourceLine` renders the
 byline for article rows and the article page, so the article page byline gets "via … · not followed" too (deviation:
 the plan named rows only; one component keeps them the same).
+
+**Step 3** Red: the link-order and "Linked from" tests failed, with no "Linked articles" region and no "Linked from"
+text. Added `LinkedArticles` (a section labelled by its h2, rows using `SourceLine`) and `LinkedFrom` (one line
+under the byline). Both render nothing when their list is empty.
