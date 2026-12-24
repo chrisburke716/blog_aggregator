@@ -60,7 +60,7 @@ backend/
     fixtures/opml/              # a sample reader export (nested folders, a duplicate, a dead URL)
 frontend/                       # Vite + React + TS (layout and conventions: `.claude/skills/frontend/SKILL.md`)
 docs/
-planning/
+planning/                       # tracker, tickets; spikes/ holds throwaway scripts (outside lint, tests, CI)
 data/                           # SQLite file + logs live here (gitignored)
 scripts/                        # ports.sh (per-worktree ports), worktree-init.sh (new-worktree setup)
 Makefile                        # dev / test / lint / check / migrate / worktree-init

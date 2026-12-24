@@ -24,3 +24,9 @@ first signal (T-021): summaries help decide, they don't prioritize.
 - **Model tier**: recommend a mid-tier model (summaries need better writing than the classifier tier); settles
   D-07 for this tier.
 - **Length**: recommend 2-3 sentences, plain text.
+
+## Carried over
+From T-030 (2026-12-23): the Terra model is listed as `gpt-6.1-terra`, not `gpt-6-terra`, so check the ID
+before using it. Prices then: chat `gpt-6-luna` $0.10 / $0.50, Terra $1 / $5 per 1M tokens. Linked articles
+average ~3,000 words (median ~1,450), so an uncapped summary is ~$0.0006 on Luna and ~$0.006 on Terra with
+~300 output tokens. Reasoning tokens (if billed as output) weren't measured and could dominate.
