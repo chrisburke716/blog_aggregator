@@ -55,49 +55,7 @@ Nothing here is user-visible: no app code, migration or stored data. The output 
      QA-staleness rule ignore it). Instead the run log checks the counts by hand on 3 articles.
 2. **Findings**: run it, write `## Findings` (numbers, proposed skip list, sample notes such as feeds only
    found at the site root, which answers T-031's discovery open point), and a recommended backfill scope.
-   Settled with the user (at the QA gate), then recorded in the decision log and T-031's `## Review
-`/multi-review` 2026-12-23 (bugs, ponytail, spec; no frontend changes).
-
-Fixed:
-- Summary-cost deviation from the plan's 8k cap is now logged, with the capped figure shown. [bugs, ponytail, spec]
-- Volume table now shows real posts at ~75% precision next to the raw hit count. [ponytail, spec, bugs]
-- Site-root discovery: measured (14 of 115 `no_feed` hosts), which answers what plan step 2 promised. [spec]
-- (b)/(c) cutoffs compared `isoformat()`'s `T` against SQLite's space format; they now use the stored
-  format. [bugs, ponytail]
-- `except Exception` hid script bugs as `failed`; it now catches only HTTP errors. [bugs]
-- `site()` now uses `urlsplit().hostname`. [ponytail]
-- Docstring: `sqlite3 .backup` (keeps WAL rows) instead of `cp`. [bugs, ponytail]
-- `--no-skip` switch, so the skip list can be rechecked as open point 1 intended. [spec]
-- Fetch time comes from the sample's wall clock, not mean ÷ 8; the gap between (c) and (b) is explained. [bugs]
-
-Dropped:
-- `site()` treats subdomains as other sites (`blog.x.com` → `x.com`). It barely moves counts that only feed
-  a ratio, and T-031 stores own-site links anyway. [bugs, low]
-- `normalize_url` keeps http vs https as different URLs. That is app dedupe behavior, outside this spike;
-  T-031 can decide whether resolution maps them together. [bugs, low]
-- Crashes on empty inputs: a throwaway script over a known DB. [bugs, low]
-
-### Lessons
-- Run the false-positive check (what do the "hits" actually look like?) before writing the findings, not
-  after: run 1's Wikipedia hits and run 2's homepages both came from reading the hit list.
-- A cost estimate that departs from the plan's assumption needs a Build log line at the time; three
-  reviewers caught the same miss.
-- The plan promised to answer a neighbour ticket's open point. Plans should list those promises as explicit
-  checks, so they aren't dropped while writing up.
-
-## Manual QA
-Nothing to run in the app: the change is a planning script and findings, and the app behaves exactly as before.
-So there's no `/qa` run and no explainer. The one user step is the decision the ticket's Output asks for.
-
-### Walkthrough
-1. [ ] Read `## Findings` and settle the backfill scope for T-031 (recommended: all post-cutoff, then going
-   forward; page then site-root discovery; the skip list and path rules as proposed). Expected: an answer
-   recorded under "Scope", then a decision-log row and T-031 `## Carried over`.
-
-### /qa checks
-None: nothing to run.
-
-## Carried over`.
+   Settled with the user (at the QA gate), then recorded in the decision log and T-031's `## Carried over`.
 
 ### Open points
 1. **Where the script lives.** (a) committed under `planning/spikes/`, outside lint, tests and CI;
@@ -203,7 +161,7 @@ options, so take the most suggestions. Ship T-031 with the skip list and path fi
 homepage/`/blog` path rule. For discovery, use the page then the site root (T-031's lean), with the
 aggregators added to the skip list.
 
-*Scope: pending the user's answer at the QA gate.*
+*Scope settled 2026-12-23 (user): (a) all post-cutoff, then (c) going forward, as recommended.*
 
 ## Review
 `/multi-review` 2026-12-23 (bugs, ponytail, spec; no frontend changes).
@@ -235,35 +193,18 @@ Dropped:
 - The plan promised to answer a neighbour ticket's open point. Plans should list those promises as explicit
   checks, so they aren't dropped while writing up.
 
+## Manual QA
+Nothing to run in the app: the change is a planning script and findings, and the app behaves exactly as before.
+So there's no `/qa` run and no explainer. The one user step is the decision the ticket's Output asks for.
+
+### Walkthrough
+1. [x] Read `## Findings` and settle the backfill scope for T-031 (recommended: all post-cutoff, then going
+   forward; page then site-root discovery; the skip list and path rules as proposed). Expected: an answer
+   recorded under "Scope", then a decision-log row and T-031 `## Carried over`.
+   *2026-12-23: agreed with the recommendation.*
+
+### /qa checks
+None: nothing to run.
+
 ## Carried over
-None yet: once the scope is settled, the skip list, path rules and scope go into T-031's `## Review
-`/multi-review` 2026-12-23 (bugs, ponytail, spec; no frontend changes).
-
-Fixed:
-- Summary-cost deviation from the plan's 8k cap is now logged, with the capped figure shown. [bugs, ponytail, spec]
-- Volume table now shows real posts at ~75% precision next to the raw hit count. [ponytail, spec, bugs]
-- Site-root discovery: measured (14 of 115 `no_feed` hosts), which answers what plan step 2 promised. [spec]
-- (b)/(c) cutoffs compared `isoformat()`'s `T` against SQLite's space format; they now use the stored
-  format. [bugs, ponytail]
-- `except Exception` hid script bugs as `failed`; it now catches only HTTP errors. [bugs]
-- `site()` now uses `urlsplit().hostname`. [ponytail]
-- Docstring: `sqlite3 .backup` (keeps WAL rows) instead of `cp`. [bugs, ponytail]
-- `--no-skip` switch, so the skip list can be rechecked as open point 1 intended. [spec]
-- Fetch time comes from the sample's wall clock, not mean ÷ 8; the gap between (c) and (b) is explained. [bugs]
-
-Dropped:
-- `site()` treats subdomains as other sites (`blog.x.com` → `x.com`). It barely moves counts that only feed
-  a ratio, and T-031 stores own-site links anyway. [bugs, low]
-- `normalize_url` keeps http vs https as different URLs. That is app dedupe behavior, outside this spike;
-  T-031 can decide whether resolution maps them together. [bugs, low]
-- Crashes on empty inputs: a throwaway script over a known DB. [bugs, low]
-
-### Lessons
-- Run the false-positive check (what do the "hits" actually look like?) before writing the findings, not
-  after: run 1's Wikipedia hits and run 2's homepages both came from reading the hit list.
-- A cost estimate that departs from the plan's assumption needs a Build log line at the time; three
-  reviewers caught the same miss.
-- The plan promised to answer a neighbour ticket's open point. Plans should list those promises as explicit
-  checks, so they aren't dropped while writing up.
-
-## Carried over`.
+To T-031 `## Carried over`: backfill scope, skip list, path rules, page-then-root discovery.
