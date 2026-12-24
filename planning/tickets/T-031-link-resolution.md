@@ -198,3 +198,5 @@ Resolves: nothing open (Q-13's exception was logged 2026-12-23 at M7 planning). 
   got `(new, updated) == (1, 0)`. A linked article made from the extract has no `source_updated_at`, so a dated
   entry rewrites it with the feed's content; triage and `source=link` stay. Also tested: the fallback never
   merges two feed entries sharing a URL.
+- **Step 8** `RatingRepo.needing`: with `since`, `source=link` documents count whatever their date. Red: the
+  new test got `set()` for a 2019 and an undated linked article. `make score --since` follows the same rule.

@@ -4,7 +4,7 @@ from sqlalchemy import ColumnElement, and_, exists, false, or_, select
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.orm import Session
 
-from blog_aggregator.models import Document, Feed, FeedStatus, Prompt, Rater, Rating
+from blog_aggregator.models import Document, DocumentSource, Feed, FeedStatus, Prompt, Rater, Rating
 
 
 class RatingRepo:
@@ -42,8 +42,9 @@ class RatingRepo:
     ) -> list[Document]:
         """Documents of non-removed feeds missing an LLM rating for a dimension in `current`.
 
-        With `since`, only documents published on or after it (so never undated ones); with no
-        `since`, undated documents too.
+        With `since`, only documents published on or after it (so never undated ones), except
+        linked articles (`source=link`), which count whatever their date; with no `since`, undated
+        documents too.
 
         `current` maps dimension -> current prompt hash. With `outdated`, a document whose latest
         LLM rating for a dimension has a different hash counts as missing too.
@@ -58,7 +59,9 @@ class RatingRepo:
             .order_by(Document.published_at.desc().nulls_last(), Document.id.desc())
         )
         if since is not None:
-            query = query.where(Document.published_at >= since)
+            query = query.where(
+                or_(Document.published_at >= since, Document.source == DocumentSource.LINK)
+            )
         return list(self.session.scalars(query))
 
 
