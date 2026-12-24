@@ -7,13 +7,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from blog_aggregator.clients.feed import FeedClient, FeedFetchError, FetchResult
-from blog_aggregator.ingestion.adapters.generic import parse
-from blog_aggregator.ingestion.discovery import feed_links
 from blog_aggregator.ingestion.opml import OpmlParseError as OpmlParseError  # for routers
 from blog_aggregator.ingestion.opml import feed_urls
-from blog_aggregator.ingestion.types import FeedParseError
 from blog_aggregator.models import Feed, FeedStatus
 from blog_aggregator.repos.feed import FeedRepo
+from blog_aggregator.services.discovery import discover_feed, is_feed
 from blog_aggregator.services.ingestion import FeedNotFoundError, IngestionService
 from blog_aggregator.services.parallel import map_in_sessions
 
@@ -126,16 +124,11 @@ class FeedService:
 
     def _find_feed_url(self, url: str) -> str:
         fetched = self._fetch(url)
-        if _is_feed(fetched):
+        if is_feed(fetched):
             return url
-        # shortcut: only <link rel="alternate">, no probing of /feed etc.; add if a site needs it.
-        for link in feed_links(fetched.content or b"", fetched.url or url):
-            try:
-                link = str(_HTTP_URL.validate_python(link))
-                if _is_feed(self._fetch(link)):
-                    return link
-            except ValidationError, FeedUnreachableError:
-                continue
+        # shortcut: no site-root fallback or /feed probing for adds by hand; add if a site needs it.
+        if found := discover_feed(self._client, fetched, url):
+            return found[0]
         raise NoFeedFoundError(f"No feed found at {url}")
 
     def _fetch(self, url: str) -> FetchResult:
@@ -143,11 +136,3 @@ class FeedService:
             return self._client.fetch(url)
         except FeedFetchError as exc:
             raise FeedUnreachableError(f"Could not fetch {url}: {exc}") from exc
-
-
-def _is_feed(fetched: FetchResult) -> bool:
-    try:
-        parse(fetched.content or b"")
-        return True
-    except FeedParseError:
-        return False

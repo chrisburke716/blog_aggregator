@@ -182,3 +182,8 @@ Resolves: nothing open (Q-13's exception was logged 2026-12-23 at M7 planning). 
   `find_by_url(url, feed_id=, source=)` replaces the unused `get_by_url(feed_id, url)` (one URL lookup for the
   extract phase, the resolver and the refresh fallback) instead of a separate `ids_by_url` map and
   `link_document_by_url`: an indexed query per URL is fast enough and has no stale map to keep in step.
+- **Step 5** `services/discovery.py`: `discover_feed(client, page, url, site_root=)` and `is_feed`, used by
+  `FeedService._find_feed_url` (unchanged behavior, its tests green). Red: 4 discovery tests on a stub.
+  Deviation: its own module, not `services/feed.py`, because `LinkService` imports it and `services/feed.py`
+  imports `services/ingestion.py` (would cycle once the poller calls `LinkService`). Root fallback runs when no
+  page link yields a feed (also when the links exist but are broken). Tests share a `FakeWeb` in `conftest.py`.

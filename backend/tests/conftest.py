@@ -1,4 +1,6 @@
 from collections.abc import Callable, Iterator
+from dataclasses import dataclass, field
+from functools import cached_property
 from itertools import count
 from pathlib import Path
 from typing import Any
@@ -9,6 +11,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
+from blog_aggregator.clients.feed import FeedClient
 from blog_aggregator.config import Settings
 from blog_aggregator.db import create_db_engine, create_session_factory
 from blog_aggregator.main import create_app
@@ -129,3 +132,23 @@ def blogger_archive() -> Callable[..., BloggerHandler]:
         return handle
 
     return make
+
+
+@dataclass
+class FakeWeb:
+    """A FeedClient over fake pages: bytes are bodies, a str redirects there, anything else 404s."""
+
+    pages: dict[str, bytes | str]
+    requested: list[str] = field(default_factory=list)
+
+    @cached_property
+    def client(self) -> FeedClient:
+        def handle(request: httpx.Request) -> httpx.Response:
+            self.requested.append(str(request.url))
+            page = self.pages.get(str(request.url))
+            if isinstance(page, str):
+                return httpx.Response(301, headers={"Location": page})
+            return httpx.Response(200, content=page) if page is not None else httpx.Response(404)
+
+        transport = httpx.MockTransport(handle)
+        return FeedClient(httpx.Client(transport=transport, follow_redirects=True))
