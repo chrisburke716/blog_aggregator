@@ -279,16 +279,31 @@ http://localhost:5179.
    (its linked articles were adopted, not duplicated).
 
 ### /qa checks
-1. [ ] Fresh DB: `alembic upgrade head` creates `document_link` and `document.links_extracted_at`;
-   `downgrade -1` then `upgrade head` round-trips.
-2. [ ] Seeded fixtures (`make seed-fixtures`) plus one `LinkService.run()` with real network: links recorded for
-   post-cutoff articles only, every row settled (no `pending`), no traceback in the output.
-3. [ ] After that pass, `GET /api/feeds` lists only followed feeds (no `candidate`), and `GET /api/documents`
+/qa run 2026-12-23 at f85a0b7:
+
+1. [x] Fresh DB: `alembic upgrade head` creates `document_link` and `document.links_extracted_at`;
+   `downgrade -1` then `upgrade head` round-trips. (QA: schema and column present; downgrade dropped the
+   table, upgrade restored it)
+2. [x] Seeded fixtures (`make seed-fixtures`) plus one `LinkService.run()` with real network: links recorded for
+   post-cutoff articles only, every row settled (no `pending`), no traceback in the output. (QA: fixture feeds
+   seed as `paused`, and the first run correctly mined nothing (0 queued); set `active` in the QA DB only, then:
+   6 of 6 post-cutoff feed articles extracted, 0 pre-cutoff; skipped 71, article 4, not_article 2, no_feed 1, no
+   pending; 15 requests for 5 URLs; 2 linked articles (cacm.acm.org, foundation.tlapl.us) in 2 candidate
+   feeds; the new linked article in its candidate feed was not mined; no traceback, no ERROR)
+3. [x] After that pass, `GET /api/feeds` lists only followed feeds (no `candidate`), and `GET /api/documents`
    total equals feed + link documents of non-removed feeds (linked articles show in All feeds until T-032,
-   settled).
-4. [ ] A second `LinkService.run()` makes no requests (nothing to extract, nothing pending).
+   settled). (QA: `GET /api/feeds` 200 with the 3 fixture feeds only; `GET /api/documents` total 13 = 13
+   documents of non-removed feeds, ids 12 and 13 (linked) included)
+4. [x] A second `LinkService.run()` makes no requests (nothing to extract, nothing pending). (QA: `0 URLs
+   queued on 0 hosts`, 0 requests)
 5. [ ] UI: All feeds and a linked article's page render with no console errors or warnings; the linked
-   article's page shows its extracted text.
-6. [ ] Following a candidate with `POST /api/feeds` returns 200 `refollowed` (fixtures can't refresh offline, so
+   article's page shows its extracted text. (QA FAIL: renders, no console errors, All feeds lists it, 34.7k
+   chars of text (/var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-6/screens/5a-all-feeds.png, 5b-linked-article.png); but the date reads **Aug 31, 2023** for a page
+   dated 2023-09-01: `page_meta` stores a date-only value as UTC midnight, which shows as the day before west of
+   UTC)
+6. [x] Following a candidate with `POST /api/feeds` returns 200 `refollowed` (fixtures can't refresh offline, so
    the adoption itself is covered by `test_following_a_candidate_updates_its_linked_article_instead_of_duplicating_it`
-   and walkthrough step 5); the candidate leaves the candidate list and joins `GET /api/feeds`.
+   and walkthrough step 5); the candidate leaves the candidate list and joins `GET /api/feeds`. (QA: `POST`
+   with `https://foundation.tlapl.us/index.xml` → 200, `status: active`, `last_fetch_status: ok` (the refresh
+   fetched the real feed); it is in `GET /api/feeds`; 3 feed documents added, linked article 13 kept, no URL
+   twice)
