@@ -91,7 +91,11 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get?: never;
+    /**
+     * Get Feed
+     * @description Any feed, followed or not: candidates and removed feeds open by id too.
+     */
+    get: operations['get_feed_api_feeds__feed_id__get'];
     put?: never;
     post?: never;
     /**
@@ -687,6 +691,46 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['ErrorDetail'];
+        };
+      };
+    };
+  };
+  get_feed_api_feeds__feed_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        feed_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FeedResponse'];
+        };
+      };
+      /** @description No such feed */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorDetail'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
         };
       };
     };

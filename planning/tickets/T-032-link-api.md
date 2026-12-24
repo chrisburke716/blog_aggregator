@@ -127,3 +127,13 @@ detail fixture gains empty `links`/`linked_from` (required in the generated type
 `test_candidates_lists_candidate_feeds_with_their_counts` (405: only `DELETE /feeds/{feed_id}` matched).
 Three correlated count subqueries; 0.23 s for 299 candidates on a copy of the real DB. Top today: OpenAI
 Developers (12 articles, cited by 5 feeds), Epoch AI (39, 4), METR (4, 4).
+
+**Step 5** Red: `test_get_returns_a_feed_of_any_status`, `test_get_unknown_feed_raises_not_found` (no
+`FeedService.get`), `test_get_feed_returns_a_candidate_and_404s_an_unknown_id` (405). `remove` now goes through
+`get`. The same API test checks `/feeds/candidates` still answers, declared before `/feeds/{feed_id}`.
+
+**Step 6** `test_following_a_candidate_moves_it_and_its_linked_article_to_followed` is a guard: it passed first
+time, since T-031 already matches the linked article by URL on refresh.
+
+**Step 7** architecture.md "API conventions": the `followed` filter, `feed_status`, `links`/`linked_from`,
+`GET /api/feeds/{id}`, `GET /api/feeds/candidates`, follow by `POST /api/feeds`. `make check` green.

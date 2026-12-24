@@ -318,13 +318,22 @@ which *database row* came from which prompt, though. So:
   A page is `{items, total}` (`GET /api/documents`: newest first by `published_at`, falling back to `created_at`,
   then `id`; `sort=priority` puts the highest `priority` first, unscored last, ties newest first; `sort=triaged` /
   `sort=done` put the latest `triaged_at` / `done_at` first). Filters `triage=`, `done=<bool>`, `scored=<bool>`
-  (and `feed_id`) combine with AND and apply to `total` too: Suggestions is `triage=new&done=false&scored=true`,
+  `followed=<bool>` (and `feed_id`) combine with AND and apply to `total` too: Suggestions is `triage=new&done=false&scored=true`,
   Library (`/library`, `?tab=done`) Queue `triage=saved&done=false&sort=triaged`, Done `done=true&sort=done`. Each list item
   carries `top_topic` (name and score of its highest current topic, ties to the earlier topic in the file; null
   when unscored), loaded for the whole page in one rating query; the detail has the full `scores` instead. Documents of `removed` feeds are hidden from the list and the `feed_id` filter but still open by id.
+  `followed=true` keeps only followed feeds' articles (All feeds, `/feeds`), `false` only `candidate` feeds' (linked
+  articles); unset, Suggestions, Library and a candidate's `feed_id` page include linked articles (T-032). Every
+  summary carries `feed_status`. The detail adds `links` (resolved articles it links to, in link order) and
+  `linked_from` (articles linking to it, newest first) as summaries, from `document_link` rows with
+  `status=article`, the same removed-feed rule applied.
   Exception: `GET /api/feeds` is a plain unpaginated list (one user follows tens of feeds), the feeds I follow:
   not `removed`, not `candidate`. `POST /api/feeds` is 201 for a new feed, 200 for an existing one, 422 when
-  no feed is found, 502 when the fetch fails; `DELETE /api/feeds/{id}` is a soft delete (204, idempotent).
+  no feed is found, 502 when the fetch fails (following a candidate is this call with its URL); `GET /api/feeds/{id}`
+  returns any feed, candidates and removed ones too (404 unknown); `DELETE /api/feeds/{id}` is a soft delete (204,
+  idempotent). `GET /api/feeds/candidates` is unpaginated too (hundreds, growing by tens a month): every
+  `candidate` feed with `articles`, `saved` (`triage=saved`) and `cited_by` (distinct followed feeds with an article
+  linking to one of its), most saved first, then most cited, then most articles.
   `POST /api/documents/{id}/{action}` (`save`, `dismiss`, `unsave`, `undismiss`, `done`, `undone`, `opened`)
   returns the updated summary (with `triage`, `triaged_at`, `done_at`); 404 unknown id, 409 a disallowed triage
   move, 422 an unknown action.

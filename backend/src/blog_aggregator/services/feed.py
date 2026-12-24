@@ -106,13 +106,17 @@ class FeedService:
     def list_followed(self) -> list[Feed]:
         return self._feeds.list_excluding(NOT_FOLLOWED)
 
+    def get(self, feed_id: int) -> Feed:
+        feed = self._feeds.get(feed_id)
+        if feed is None:
+            raise FeedNotFoundError(feed_id)
+        return feed
+
     def list_candidates(self) -> list[CandidateFeed]:
         return [CandidateFeed(*row) for row in self._feeds.candidates_with_counts()]
 
     def remove(self, feed_id: int) -> None:
-        feed = self._feeds.get(feed_id)
-        if feed is None:
-            raise FeedNotFoundError(feed_id)
+        feed = self.get(feed_id)
         feed.status = FeedStatus.REMOVED
         self._session.commit()
 

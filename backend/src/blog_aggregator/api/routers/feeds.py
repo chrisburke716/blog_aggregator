@@ -90,6 +90,19 @@ def import_feeds(body: OpmlImport, service: FeedServiceDep) -> list[ImportResult
     return [ImportResult.model_validate(r) for r in rows]
 
 
+@router.get(
+    "/feeds/{feed_id}",
+    response_model=FeedResponse,
+    responses={404: {"model": ErrorDetail, "description": "No such feed"}},
+)
+def get_feed(feed_id: int, service: FeedServiceDep) -> FeedResponse:
+    """Any feed, followed or not: candidates and removed feeds open by id too."""
+    try:
+        return FeedResponse.model_validate(service.get(feed_id))
+    except FeedNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Feed not found") from None
+
+
 @router.delete(
     "/feeds/{feed_id}",
     status_code=status.HTTP_204_NO_CONTENT,
