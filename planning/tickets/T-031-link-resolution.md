@@ -141,21 +141,29 @@ Resolves: nothing open (Q-13's exception was logged 2026-12-23 at M7 planning). 
    a feed at `/`, about 8 real blogs (~+4 pts of hits), but aggregators would start passing, hence the seven
    extra skip domains. **Recommend (b)** with the extra skip list: real blogs that forget the tag on post pages
    are common, path guessing adds requests for little.
+   *Settled 2026-12-23: (b), page then site root, with the seven extra skip domains.*
 2. **`published_at` for a linked article not in its feed.** (a) trafilatura's page date, else undated; (b)
    always undated. **Recommend (a)**: sorting by "newest" and the library dates need it, and undated linked
    articles still get scored (step 8).
+   *Settled 2026-12-23: (a), trafilatura's date, else undated.*
 3. **Own-site links** (a feed article linking its own blog). The ticket says store them. (a) store, link to an
    existing document if there is one, else `skipped` with no fetch; (b) resolve them like any link (would fetch
    every tag/about/archive link and create `source=link` documents in followed feeds for old posts). **Recommend
    (a)**: T-034's graph wants self-citations between known articles, and old posts of followed blogs are a
    feed-backfill job, not link suggestions.
+   *Settled 2026-12-23: (a), stored, matched to existing documents, else `skipped` with no fetch.*
 4. **Linked articles in All feeds until T-032.** Today's lists hide only `removed` feeds' articles, so between
    this merge and T-032's, linked articles also show in All feeds (and the article page shows them without a
    feed in the sidebar). (a) accept, T-032 is next; (b) pull T-032's "All feeds = followed only" filter into
    this ticket. **Recommend (a)**: keeps this ticket backend ingestion only; nothing breaks, it's just noisier.
+   *Settled 2026-12-23: (a), accept until T-032.*
 5. **Backfill runs as the poller's first pass**, not a separate command. The first tick after merge fetches
    ~1,800 URLs (minutes; that tick's scoring waits for it), then scores ~380 linked articles (T-030's cost
    estimate). (a) as planned; (b) a `make links` command with a count and confirm, like `make score`, and the
    poller only does new articles. **Recommend (a)**: the scope is settled and small, and stop/restart is safe.
+   *Settled 2026-12-23: (a), the poller's first pass is the backfill.*
 6. **`failed` is final.** "Never fetched twice" means a timeout or 5xx is never retried. (a) final (shortcut
    comment); (b) retry `failed` older than a day. **Recommend (a)** for now: T-030 saw 4% failed.
+   *Settled 2026-12-23: (a), `failed` is final for now.*
+
+*Go-ahead 2026-12-23*
