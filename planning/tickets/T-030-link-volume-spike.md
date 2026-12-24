@@ -2,7 +2,7 @@
 id: T-030
 title: "Spike: link volume and LLM cost of linked articles"
 milestone: M7
-status: in-progress
+status: done
 blocked_by: []
 ---
 

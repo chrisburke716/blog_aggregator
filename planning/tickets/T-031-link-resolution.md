@@ -3,7 +3,7 @@ id: T-031
 title: "Link resolution: linked articles and candidate feeds (backend ingestion)"
 milestone: M7
 status: todo
-blocked_by: [T-030]
+blocked_by: []
 ---
 
 ## Goal
