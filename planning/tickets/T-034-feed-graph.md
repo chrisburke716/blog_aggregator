@@ -144,3 +144,28 @@ Dropped:
   strings as HTML, which turned "hover label" into an escaping decision the plan didn't see.
 - Zoom-to-fit, tooltip clipping and link contrast are things only a browser shows; for any canvas view,
   plan a visual check step with the real DB before review, not after.
+
+## Manual QA
+Run from this worktree (`make dev` + `make dev-fe` print their URLs). The worktree's `data/app.db` is a copy of
+main's, with ~300 linked feeds. `/qa` runs on a copy of it (the fixtures have no links).
+
+### Walkthrough
+1. [ ] Click **Graph** in the app bar. Expected: "Feed graph" heading, a legend (Followed / Not followed, "Size:
+   times cited · Line: linking articles") and a graph that settles and zooms to show every node.
+2. [ ] Look at the graph. Expected: your followed feeds are blue with their titles drawn under them; suggested
+   feeds are a second colour, bigger the more they are cited; arrows point from the citing feed to the cited one.
+3. [ ] Hover a small unlabelled node. Expected: its title shows in a tooltip.
+4. [ ] Scroll to zoom and drag the background or a node. Expected: it pans, zooms and moves without resetting.
+5. [ ] Click a suggested feed's node. Expected: its feed page opens ("Suggested feed: not followed").
+
+### /qa checks
+1. [ ] `curl /api/feeds/graph` on the real DB copy: 200; every edge's `source` and `target` is a node id; no edge
+   has `source == target`; every node's `cited` equals the sum of `articles` on its incoming edges.
+2. [ ] `/graph` with an empty DB: "No feed links yet: …", no canvas.
+3. [ ] `/graph` with the graph endpoint stubbed to 500: "Couldn't load the feed graph (500)" with Retry; Retry
+   loads the graph once unstubbed.
+4. [ ] Real data: ~300 nodes render on the canvas in view after settling, legend colours match the node colours,
+   followed-feed labels are readable; no console errors.
+5. [ ] Clicking a node in the headless browser navigates to `/feeds/<id>`.
+6. [ ] Resize the window narrower: the canvas follows its box width (no horizontal scrollbar).
+7. [ ] Remove a followed feed via `DELETE /api/feeds/<id>`, reload `/graph`: it and its outgoing edges are gone.
