@@ -36,7 +36,7 @@ frontend/src/
   router.ts             # builds the route tree; register every new route here
   routes/               # one file per route (code-based TanStack Router: createRoute), __root.tsx = shell;
                         # feeds.tsx = pathless layout (sidebar) around the article list pages; each layout sets its width
-                        # pages: / Suggestions, /feeds All feeds, /feeds/$feedId, /articles/$documentId
+                        # pages: / Suggestions, /feeds All feeds, /feeds/$feedId, /articles/$documentId, /graph
   components/           # shared presentational components
   features/<name>/      # components used by one feature only; promote to components/ when reused
   test/                 # setup.ts, server.ts + handlers.ts (MSW), render.tsx (renderWithProviders)
