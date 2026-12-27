@@ -1,5 +1,6 @@
 from collections.abc import Collection
 from datetime import datetime
+from typing import cast
 
 from sqlalchemy import Row, func, or_, select
 from sqlalchemy.orm import Session, aliased
@@ -77,3 +78,38 @@ class FeedRepo:
             .order_by(n_saved.desc(), n_cited.desc(), n_articles.desc(), Feed.id)
         )
         return list(self._session.execute(query))
+
+    def citation_edges(self) -> list[tuple[int, int, int]]:
+        """(from_feed_id, to_feed_id, linking articles) for each pair of different feeds.
+
+        Only followed feeds link out (first-order links); removed feeds are left out on both ends.
+        """
+        target, source, target_feed, source_feed = (
+            aliased(Document),
+            aliased(Document),
+            aliased(Feed),
+            aliased(Feed),
+        )
+        query = (
+            select(source.feed_id, target.feed_id, func.count(source.id.distinct()))
+            .select_from(DocumentLink)
+            .join(target, DocumentLink.target_document_id == target.id)
+            .join(source, DocumentLink.from_document_id == source.id)
+            .join(source_feed, source.feed_id == source_feed.id)
+            .join(target_feed, target.feed_id == target_feed.id)
+            .where(
+                DocumentLink.status == LinkStatus.ARTICLE,
+                source.feed_id != target.feed_id,
+                source_feed.status.in_([FeedStatus.ACTIVE, FeedStatus.PAUSED]),
+                target_feed.status != FeedStatus.REMOVED,
+            )
+            .group_by(source.feed_id, target.feed_id)
+            .order_by(source.feed_id, target.feed_id)
+        )
+        # feed ids can't be None here: the inner joins need both feeds
+        return cast(
+            list[tuple[int, int, int]], [tuple(row) for row in self._session.execute(query)]
+        )
+
+    def list_by_ids(self, ids: Collection[int]) -> list[Feed]:
+        return list(self._session.scalars(select(Feed).where(Feed.id.in_(ids)).order_by(Feed.id)))

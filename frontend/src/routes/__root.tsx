@@ -26,6 +26,7 @@ function RootLayout() {
           <NavLink to="/library" activeOptions={{ includeSearch: false }}>
             Library
           </NavLink>
+          <NavLink to="/graph">Graph</NavLink>
         </Toolbar>
       </AppBar>
       {/* No Container here: list pages are wider than reading pages, so each layout picks its own width. */}

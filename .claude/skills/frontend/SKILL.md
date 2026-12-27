@@ -36,7 +36,7 @@ frontend/src/
   router.ts             # builds the route tree; register every new route here
   routes/               # one file per route (code-based TanStack Router: createRoute), __root.tsx = shell;
                         # feeds.tsx = pathless layout (sidebar) around the article list pages; each layout sets its width
-                        # pages: / Suggestions, /feeds All feeds, /feeds/$feedId, /articles/$documentId
+                        # pages: / Suggestions, /feeds All feeds, /feeds/$feedId, /articles/$documentId, /graph
   components/           # shared presentational components
   features/<name>/      # components used by one feature only; promote to components/ when reused
   test/                 # setup.ts, server.ts + handlers.ts (MSW), render.tsx (renderWithProviders)
@@ -145,7 +145,9 @@ Feed content is untrusted. The backend sanitizes it with nh3, and the frontend s
 - Every `IconButton` has an `aria-label`. Every input has a visible label (`TextField label=...`).
 - One `h1` per page, headings in order. Use `Typography variant` for looks and `component` for the
   real element.
-- Everything works with the keyboard; never remove focus outlines.
+- Everything works with the keyboard; never remove focus outlines. Accepted exception: the `/graph` canvas
+  (T-034) is mouse-only, since every feed on it is reachable from the sidebar; it carries `role="img"` and an
+  `aria-label` saying so.
 
 ## Routing
 - Route search params (validated with a schema in the route definition) hold filter and pagination state,

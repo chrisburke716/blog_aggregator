@@ -353,3 +353,47 @@ def test_following_a_candidate_moves_it_and_its_linked_article_to_followed(
     assert client.get("/api/feeds/candidates").json() == []
     followed = client.get("/api/documents", params={"followed": True}).json()
     assert [d["id"] for d in followed["items"]] == [linked.id]
+
+
+def test_graph_returns_linked_feeds_and_their_citation_edges(
+    client: TestClient,
+    session: Session,
+    make_feed: Callable[..., Feed],
+    make_document: Callable[..., Document],
+) -> None:
+    followed = make_feed(title="Murat", site_url="https://murat.example.com/")
+    candidate = make_feed(title="Other blog", status=FeedStatus.CANDIDATE)
+    make_feed(title="Quiet")
+    linked = make_document(feed=candidate, source=DocumentSource.LINK)
+    for _ in range(2):
+        session.add(
+            DocumentLink(
+                from_document_id=make_document(feed=followed).id,
+                url=linked.url,
+                status=LinkStatus.ARTICLE,
+                target_document_id=linked.id,
+            )
+        )
+    session.commit()
+
+    response = client.get("/api/feeds/graph")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert sorted(body["nodes"], key=lambda n: n["id"]) == [
+        {
+            "id": followed.id,
+            "title": "Murat",
+            "site_url": "https://murat.example.com/",
+            "status": "active",
+            "cited": 0,
+        },
+        {
+            "id": candidate.id,
+            "title": "Other blog",
+            "site_url": candidate.site_url,
+            "status": "candidate",
+            "cited": 2,
+        },
+    ]
+    assert body["edges"] == [{"source": followed.id, "target": candidate.id, "articles": 2}]

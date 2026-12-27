@@ -6,6 +6,7 @@ export const feedKeys = {
   all: ['feeds'] as const,
   followed: ['feeds', 'followed'] as const,
   candidates: ['feeds', 'candidates'] as const,
+  graph: ['feeds', 'graph'] as const,
   detail: (id: number) => ['feeds', 'detail', id] as const,
 };
 
@@ -22,6 +23,14 @@ export function useCandidateFeeds() {
   return useQuery({
     queryKey: feedKeys.candidates,
     queryFn: async () => ensureOk(await client.GET('/api/feeds/candidates')),
+  });
+}
+
+/** Which feeds link to which, for the citation graph. */
+export function useFeedGraph() {
+  return useQuery({
+    queryKey: feedKeys.graph,
+    queryFn: async () => ensureOk(await client.GET('/api/feeds/graph')),
   });
 }
 
