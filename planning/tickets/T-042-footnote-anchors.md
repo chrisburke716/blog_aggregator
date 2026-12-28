@@ -111,14 +111,19 @@ No architecture exceptions needed.
   generic attributes, so `title` and `lang` were stripped everywhere (test now asserts both survive; the
   worktree DB was re-migrated). `tidySpacing` removed `<p id="fn1"><br></p>`, a target that ingestion now
   keeps (it now skips blocks with an id).
+- **Step 5** Headless Chromium on the QA stack with a copy of the worktree DB: scroll a marker into view,
+  click it, browser Back. `/articles/1386`: 1167 → 3210 (`#fn1`) → 1167; `1610`: 189 → 11332 → 189; `1605`:
+  235 → 3612 → 235, marker in view each time. The browser restores the position itself (the router doesn't
+  reset scroll on a popstate), so `scrollRestoration` stays off and no code changed.
 
 ## Review
 `/multi-review` on PR #39 (bugs, ponytail, spec, frontend).
 - Fixed: `title`/`lang` dropped by the `"*"` override (ponytail, verified in Python: 76 raw bodies on main
   have `title=`). `tidySpacing` deleting id-bearing `<br>` spacers (bugs). A guard comment in
   `ArticleContent.test.tsx` on why `SANITIZE_NAMED_PROPS` stays off (spec).
-- Open, early stop: Back after a footnote jump (frontend): open point 2 in the plan. The matching /qa check
-  goes into Manual QA once it is settled.
+- Early stop: Back after a footnote jump (frontend, suggested intercepting `#` clicks). Settled as open point 2
+  (a): keep browser history; step 5 confirmed Back returns to the reading position. Its /qa check is in
+  Manual QA.
 - Dropped: app-id collisions from future feeds (bugs, low): no stored id collides, the React root is
   found only at startup, and a clash would mislabel at most one MUI aria reference. Migration loads all rows at
   once (bugs, nit): about 1.9k rows. Migration imports app code (bugs): settled at plan, open point 1.
