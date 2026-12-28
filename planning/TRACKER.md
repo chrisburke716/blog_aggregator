@@ -69,6 +69,8 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | [T-036](tickets/T-036-load-timeouts-feed-button-tests.md) | Test timeouts under CPU load: feed add/remove tests | — | todo | — |
 | [T-037](tickets/T-037-iframe-text-in-excerpts.md) | Raw `<iframe>` markup in Hamel excerpts | — | todo | — |
 | [T-038](tickets/T-038-feed-fetch-progress.md) | Show background feed fetching after Follow / Add feed | — | todo | — |
+| [T-039](tickets/T-039-relative-links-in-articles.md) | Relative links and images in article bodies point at the app | — | todo | — |
+| [T-040](tickets/T-040-sitemap-backfill.md) | Sitemap backfill for feeds that only carry recent posts | — | todo | — |
 
 M5 and M4 tickets written 2026-12-19 (T-021..T-024); M6 tickets 2026-12-21 (T-027..T-029); M7 tickets 2026-12-23 (T-030..T-034, plus T-035 flaky test); M8+ still to write.
 
@@ -105,7 +107,7 @@ M5 and M4 tickets written 2026-12-19 (T-021..T-024); M6 tickets 2026-12-21 (T-02
 | D-06 | LangSmith for tracing/evals | M9 | Defer: no evals until real failure modes and feedback exist |
 | D-07 | LLM provider + model tiers, cost budget per article | M5, M4 | **Cheap tier settled (T-021):** OpenAI Decisions API `gpt-6-luna`, ~$0.0002 per article. Mid tier for summaries still open (T-024) |
 | D-08 | ~~Stored content format: raw HTML, cleaned HTML, markdown, or several~~ **Resolved (T-008):** implemented as leaned | T-008 | Per T-003: raw HTML + sanitized display HTML + plain text (LLM/search). Max seen ~29k tokens. |
-| D-10 | Ingestion design for per-source quirks: pagination backfill (Blogger), sitemap backfill, link-out stubs with non-unique guid. **Partly done (T-009):** generic adapter and the dedupe fallback chain; Blogger backfill (detected from `<generator>`) and stub extraction in T-017; sitemap backfill later | T-009, T-017 | Pluggable per-feed-type adapters; dedupe key falls back to hash(feed, title, date). See T-003 findings. |
+| D-10 | Ingestion design for per-source quirks: pagination backfill (Blogger), sitemap backfill, link-out stubs with non-unique guid. **Partly done (T-009):** generic adapter and the dedupe fallback chain; Blogger backfill (detected from `<generator>`) and stub extraction in T-017; sitemap backfill in T-040 | T-009, T-017, T-040 | Pluggable per-feed-type adapters; dedupe key falls back to hash(feed, title, date). See T-003 findings. |
 | D-09 | Ticket / tracking tool | everything | See T-001 |
 
 ---
