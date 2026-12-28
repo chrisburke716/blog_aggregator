@@ -51,6 +51,14 @@ class DocumentLinkRepo:
             .values(status=status, target_document_id=target_document_id)
         )
 
+    def link_to(self, urls: Collection[str], document_id: int) -> None:
+        """Points every non-article row for these URLs at a document stored after they settled."""
+        self._session.execute(
+            update(DocumentLink)
+            .where(DocumentLink.url.in_(urls), DocumentLink.status != LinkStatus.ARTICLE)
+            .values(status=LinkStatus.ARTICLE, target_document_id=document_id)
+        )
+
     def targets(self, document_id: int, *, exclude_feed_status: FeedStatus) -> list[Document]:
         """Articles this document links to, in the order it first links them."""
         first = (

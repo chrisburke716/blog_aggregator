@@ -9,7 +9,15 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from blog_aggregator.clients.feed import FeedClient
-from blog_aggregator.models import Document, DocumentSource, Feed, FeedStatus
+from blog_aggregator.models import (
+    Document,
+    DocumentLink,
+    DocumentSource,
+    Feed,
+    FeedStatus,
+    LinkStatus,
+)
+from blog_aggregator.repos.link import DocumentLinkRepo
 from blog_aggregator.services import ingestion
 from blog_aggregator.services.ingestion import (
     BackfillFailedError,
@@ -232,3 +240,19 @@ def test_unfinished_backfills_run_for_active_feeds_only(
 
     assert {u.split("/")[2] for u in web.requested} == {"blog.example.com"}
     assert list(stored(session)) == [NEW]
+
+
+def test_a_link_to_a_backfilled_post_points_at_it(
+    session: Session, feed: Feed, make_document: Callable[..., Document]
+) -> None:
+    citing = make_document()
+    links = DocumentLinkRepo(session)
+    links.add(
+        DocumentLink(from_document_id=citing.id, url=NEW.rstrip("/"), status=LinkStatus.SKIPPED)
+    )
+    session.commit()
+
+    backfill(session, FakeWeb({SITE + "sitemap.xml": urlset(NEW), NEW: page()}), feed)
+
+    [target] = links.targets(citing.id, exclude_feed_status=FeedStatus.REMOVED)
+    assert target.url == NEW

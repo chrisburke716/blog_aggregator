@@ -178,3 +178,6 @@ poller tick can't store a batch twice. `FeedFetchError` carries the HTTP status.
 `sources=` (a refresh adopts `link` and `sitemap` documents). Three old tests changed: the polling test marks its
 feed done (it counts fetches), and "generic feeds are refused" moved to the sitemap tests (refused only with no
 sitemap).
+**Step 3** (re-match links). Red: the repo test failed (`DocumentLinkRepo` had no `link_to`) and the service
+test found no Links target. Green: 364 overall. `link_to` takes both the sitemap URL and the page's final URL
+(normalized, as link rows are). Backfill flushes once after the batch's pages are fetched, to get ids for it.

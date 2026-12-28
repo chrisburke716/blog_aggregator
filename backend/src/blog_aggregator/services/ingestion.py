@@ -28,6 +28,7 @@ from blog_aggregator.models import ContentStatus, Document, DocumentSource, Feed
 from blog_aggregator.models.base import utcnow
 from blog_aggregator.repos.document import DocumentRepo
 from blog_aggregator.repos.feed import FeedRepo
+from blog_aggregator.repos.link import DocumentLinkRepo
 from blog_aggregator.services.parallel import map_in_sessions
 from blog_aggregator.services.scoring import CUTOFF
 
@@ -93,6 +94,7 @@ class IngestionService:
         self._session = session
         self._client = client
         self._feeds = FeedRepo(session)
+        self._links = DocumentLinkRepo(session)
         self._documents = DocumentRepo(session)
 
     def refresh_by_id(self, feed_id: int) -> RefreshResult:
@@ -177,7 +179,7 @@ class IngestionService:
             if stop is not None and stop.is_set():
                 break
             fetched.append((url, self._sitemap_post(url)))
-        new = 0
+        stored: list[tuple[Document, set[str]]] = []
         with feed_locks[feed.id], self._session.no_autoflush:
             self._session.refresh(feed)
             pending = feed.backfill_state.get("pending", [])
@@ -196,14 +198,16 @@ class IngestionService:
                     dedupe_key=normalize_url(entry.url),
                 )
                 fill(document, entry, content)
-                self._documents.add(document)
+                stored.append((self._documents.add(document), {url, entry.url}))
                 held.add(page_key(entry.url))
-                new += 1
+            self._session.flush()  # ids for link_to; the pages are already fetched
+            for document, urls in stored:
+                self._links.link_to({normalize_url(u) for u in urls}, document.id)
             rest = pending[len(fetched) :]
             feed.backfill_state = {"pending": rest, "done": not rest}
             self._session.commit()
-        log.info("feed %s sitemap backfill: %d new, %d left", feed.id, new, len(rest))
-        return BackfillResult(feed, new, 0)
+        log.info("feed %s sitemap backfill: %d new, %d left", feed.id, len(stored), len(rest))
+        return BackfillResult(feed, len(stored), 0)
 
     def _sitemap_urls(self, base: str) -> list[str] | None:
         """Every page URL the site's sitemaps list; None when it has none."""
