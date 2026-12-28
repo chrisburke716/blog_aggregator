@@ -1,4 +1,4 @@
-from blog_aggregator.ingestion.content import process
+from blog_aggregator.ingestion.content import from_html, process
 from blog_aggregator.ingestion.types import EntryData
 from blog_aggregator.models import ContentStatus
 
@@ -61,3 +61,16 @@ def test_content_encoded_wins_over_a_long_description() -> None:
     result = process(_entry(content_html=HTML, summary_html="<p>" + "word " * 200 + "</p>"))
     assert result.raw_html == HTML
     assert result.word_count == 6
+
+
+def test_footnote_targets_keep_their_ids_so_in_page_links_jump() -> None:
+    raw = (
+        '<p>Claim<sup><a href="#fn:1" id="fnref:1">1</a></sup>.</p>'
+        '<ol><li id="fn:1">Source. <a href="#fnref:1">↩</a></li></ol>'
+        '<div id="footnote-1" onclick="x()">Substack note</div><a name="more"></a>'
+    )
+    html = from_html(raw, ContentStatus.FULL).html
+    assert html is not None
+    for kept in ('id="fn:1"', 'id="fnref:1"', 'href="#fn:1"', 'id="footnote-1"', 'name="more"'):
+        assert kept in html
+    assert "onclick" not in html

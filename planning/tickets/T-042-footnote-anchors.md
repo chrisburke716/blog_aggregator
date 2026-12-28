@@ -75,3 +75,11 @@ change, pinned by a test). The app bar is `position="static"`, so no `scroll-mar
 No architecture exceptions needed.
 
 *Go-ahead 2026-12-28*
+
+## Build log
+- **Step 1** Red: `test_footnote_targets_keep_their_ids_so_in_page_links_jump` failed with every `id`/`name`
+  gone from the cleaned HTML. Green after `clean_html` (nh3 defaults plus `id` on `*`, `name` on `a`), used by
+  `from_html` and `process`. The script/`on*` stripping case went into the same test (`onclick` on the
+  footnote `<div>`); the existing sanitize test already covers `<script>`.
+- **Step 2** Red: the migration test failed at the old head (`content_html` still id-less). Green with data
+  migration `ade97528fe2a`, which imports `clean_html` (open point 1).
