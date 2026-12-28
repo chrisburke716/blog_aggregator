@@ -22,6 +22,10 @@ relative and out of `target="_blank"`), for new and already stored articles.
 - Let nh3 keep `id` (and `name` on `<a>`) in `from_html`.
 - Re-clean stored articles from `content_raw_html` so the existing ones get their targets back.
 - A test that a footnote's `id` survives ingestion.
+5. **Back returns to the reading position.** In the browser (worktree stack), open a footnoted article, scroll
+   to a marker, click it, press Back: the marker is back in view, not the top of the page. If it lands at the
+   top, set `scrollRestoration: true` in `frontend/src/router.ts` and re-check; also check that opening an
+   article from a list still starts at the top. jsdom can't scroll, so this is a Manual QA check, not a unit test.
 
 ### Open points (draft, with leans)
 1. **Id collisions with the app page.** Feed ids land in the app's DOM (`id="root"`, MUI-generated ids).
@@ -82,8 +86,14 @@ change, pinned by a test). The app bar is `position="static"`, so no `scroll-mar
    **Recommend: (b).** Footnotes read like a scroll within one page, and one Back leaving the article is what
    the page's Back link promises. Cost: you can't copy a link to a footnote, and the browser's own Back no
    longer returns from a footnote to its marker (the `↩` link does).
+   *Settled 2026-12-28: (a), browser behavior. Back from a footnote must return to where the reader was
+   (the marker's scroll position), not the top of the article. The 3-Back case only arises when returning via
+   `↩` (a new jump), which is accepted. Step 5 checks Back's scroll position and turns on the router's scroll
+   restoration if it lands at the top.*
 
 No architecture exceptions needed.
+
+*Go-ahead 2026-12-28*
 
 ## Build log
 - **Step 1** Red: `test_footnote_targets_keep_their_ids_so_in_page_links_jump` failed with every `id`/`name`
