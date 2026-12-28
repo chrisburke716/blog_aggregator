@@ -224,3 +224,37 @@ registerspill 50; eugeneyan and mitchellh 0 (feed already complete); lucumr no s
   network call would have caught them before the PR.
 - "Any document" in the plan was written then narrowed silently in the code. When the plan names a scope
   ("any source"), the test should use that scope (another feed's document), not the easy one.
+
+## Manual QA
+Run from this worktree (`make dev` + `make dev-fe` print their URLs). The worktree's `data/app.db` is a copy of
+main's, so the poller backfills your real feeds over the network, and with `BLOG_AGG_OPENAI_API_KEY` set it
+scores the post-cutoff articles it adds (a few hundred in the first hour; Simon Willison's ~5,500 over ~9 h).
+`/qa` runs on a copy of this DB.
+
+### Walkthrough
+1. [ ] `make dev`, and watch its log for a few minutes. Expected: lines like `feed 8 sitemap backfill: 50 new,
+   324 left` within the first tick, and `feed 3: no sitemap, no backfill` for lucumr; refreshes still log as usual.
+2. [ ] Open the Interconnects feed page (`/feeds/8`). Expected: posts from 2023-2025 under the recent ones, newest
+   first; nothing dated before November 2022.
+3. [ ] Open one of those older posts. Expected: its title, date and full body, like a feed article.
+4. [ ] After the next tick or two, open Suggestions. Expected: some backfilled posts appear, scored, among the
+   others.
+5. [ ] Open the hamel feed page (`/feeds/2`). Expected: older blog posts appear, not his undated "notes" pages.
+
+### /qa checks
+1. [ ] `curl -X POST /api/feeds/2/backfill` (hamel) on the DB copy: 200 with `new` > 0; repeat until `new` is 0
+   and `backfill_state.done` is true (`sqlite3`); a further call is 200 `{"new": 0}` and fetches nothing.
+2. [ ] `curl -X POST /api/feeds/3/backfill` (lucumr): 409 `{"detail": "Feed has no sitemap or Blogger archive"}`;
+   `POST /api/feeds/9999/backfill`: 404.
+3. [ ] After backfilling feeds 2, 5, 6, 8, 11 (a few calls each): every `source='sitemap'` document has a
+   `published_at` on or after 2022-11-01 (none null), and no two documents share a URL ignoring scheme, `www.`
+   and a trailing `/`.
+4. [ ] A backfilled article in the browser (`/articles/<id>` of a `sitemap` document): title, date and body
+   render, no console errors (relative links and images pointing at the app are T-039, not this ticket).
+5. [ ] Re-matched links: `document_link` rows whose `target_document_id` is a `sitemap` document exist after the
+   backfills (count them); one citing article's Links list in the UI shows the backfilled post.
+6. [ ] Poller on (`BLOG_AGG_POLL_FEEDS=true`, a fresh DB copy): after the first tick, the log shows sitemap
+   backfill lines for the feeds with sitemaps, `backfill_state.pending` shrinks by at most 50 per feed per tick,
+   and the tick's refresh, link and scoring steps still run.
+7. [ ] `/feeds` and the feed list in the UI: backfilled posts show under their feed in All feeds and the feed's
+   page counts; no layout change.
