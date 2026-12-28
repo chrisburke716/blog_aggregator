@@ -165,3 +165,5 @@ fixture feeds have none), never `data/app.db` itself.
 8. [x] `/articles/26` keeps `title="Click image to enlarge."` on its image links (the attribute review found
    dropped). (QA: 11 links with `title="Click image to enlarge."`)
 9. [x] No console errors or warnings on these pages (broken third-party images excepted). (QA: no console errors, warnings or page errors on 1386, 1605, 1610, 1900, 26, `/feeds/46`)
+
+Explainer: ~/explainers/2026-12-28-T-042-footnote-targets.html at 895ec89
