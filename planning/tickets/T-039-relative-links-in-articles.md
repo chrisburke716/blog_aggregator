@@ -61,3 +61,5 @@ Decided here (one clear answer, not open points):
 
 ### Open points
 None. No architecture exceptions needed; this takes both draft leans.
+
+*Go-ahead 2026-12-28*
