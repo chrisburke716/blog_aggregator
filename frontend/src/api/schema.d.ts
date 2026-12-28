@@ -176,7 +176,8 @@ export interface paths {
     put?: never;
     /**
      * Backfill Feed
-     * @description Loads a Blogger feed's older posts page by page, inside the request (slow for big blogs).
+     * @description Loads older posts inside the request: a Blogger feed's whole archive (slow for big blogs),
+     *     any other feed's next batch of sitemap posts.
      */
     post: operations['backfill_feed_api_feeds__feed_id__backfill_post'];
     delete?: never;
