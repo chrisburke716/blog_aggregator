@@ -69,3 +69,8 @@ None. No architecture exceptions needed; this takes both draft leans.
 planned with `URL.parse` (returns `null` instead of throwing). Deviation: a protocol-relative URL
 (`//cdn/a.png`) now takes the article's scheme (`https:`) instead of staying as written, which would load it
 over the app's `http:`; the test asserts that. `make check` green.
+
+**Step 2** (2026-12-28). Verified in the running app (headless Chromium, worktree ports): `/articles/1885`
+(lucumr) has no relative links left, and its post links point at `https://lucumr.pocoo.org/...`;
+`/articles/26` (Hamel) resolves `images/...` to `https://hamel.dev/blog/posts/benchmarks/images/...`, and all
+11 images load after scrolling.
