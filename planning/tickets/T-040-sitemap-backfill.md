@@ -160,3 +160,10 @@ Technical choices made here (not open points):
    *Settled 2026-12-28: (a).* Undated fetched pages are dropped.
 
 *Go-ahead 2026-12-28*
+
+## Build log
+**Step 1** (sitemap parsing, `ingestion/sitemap.py`). Red: `tests/ingestion/test_sitemap.py` failed at
+collection (module missing). Green: 8 tests. Deviations: the shape includes the host (another host's URLs in a
+sitemap never match), gzipped sitemaps are read (one `gzip.decompress`), and `page_key` (host + cleaned path)
+is the "already held" comparison, since huyenchip's feed URLs have `//` where its sitemap has `/`. A month
+segment counts only as an exact name or abbreviation (`/2022/maybe-later/` isn't May).
