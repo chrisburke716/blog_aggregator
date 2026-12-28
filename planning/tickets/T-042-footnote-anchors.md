@@ -70,5 +70,8 @@ change, pinned by a test). The app bar is `position="static"`, so no `scroll-mar
    year-1 dates). Importing app code means a later change to the cleaner changes what this migration would do,
    but only on DBs that skipped it, and "clean with today's rules" is the right result there anyway. (b)
    duplicates the allow-list; (c) needs remembering in every worktree.
+   *Settled 2026-12-28: (a), a data migration importing `clean_html`.*
 
 No architecture exceptions needed.
+
+*Go-ahead 2026-12-28*
