@@ -181,3 +181,6 @@ sitemap).
 **Step 3** (re-match links). Red: the repo test failed (`DocumentLinkRepo` had no `link_to`) and the service
 test found no Links target. Green: 364 overall. `link_to` takes both the sitemap URL and the page's final URL
 (normalized, as link rows are). Backfill flushes once after the batch's pages are fetched, to get ids for it.
+**Step 4** (API). Red: the 409 test failed on the old "Feed has no backfill" message. Green: 365 backend, and
+`make check` passes. The generic-feed backfill test returned counts as soon as step 2 landed; the step only
+changed the 409/502 text, and `make gen-api` regenerated `schema.d.ts` for the new descriptions.

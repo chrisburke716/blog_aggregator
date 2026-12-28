@@ -956,7 +956,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorDetail'];
         };
       };
-      /** @description Feed was removed, or has no backfill */
+      /** @description Feed was removed, or has no sitemap or Blogger archive */
       409: {
         headers: {
           [name: string]: unknown;
@@ -974,7 +974,7 @@ export interface operations {
           'application/json': components['schemas']['HTTPValidationError'];
         };
       };
-      /** @description A page failed; earlier pages are kept and the next call resumes */
+      /** @description A page or sitemap failed; stored posts stay and the next call resumes */
       502: {
         headers: {
           [name: string]: unknown;

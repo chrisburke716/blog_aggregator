@@ -206,6 +206,40 @@ def test_backfill_returns_counts_and_done(
     assert response.json() == {"feed_id": feed.id, "new": 160, "updated": 0}
 
 
+def test_a_generic_feeds_backfill_loads_its_sitemap_posts(
+    client: TestClient,
+    session: Session,
+    make_feed: Callable[..., Feed],
+    make_document: Callable[..., Document],
+) -> None:
+    site = "https://blog.example.com/"
+    feed = make_feed(feed_url=site + "feed.xml", site_url=site)
+    make_document(feed=feed, url=site + "2024/01/05/held/")
+    session.commit()
+    post = site + "2024/02/01/new/"
+    body = " ".join(f"w{i}" for i in range(200))
+    pages = {
+        "/sitemap.xml": f"<urlset xmlns='http://www.sitemaps.org/schemas/sitemap/0.9'>"
+        f"<url><loc>{post}</loc></url></urlset>",
+        "/2024/02/01/new/": "<html><head><title>New</title>"
+        "<meta property='article:published_time' content='2024-02-01'></head>"
+        f"<body><article><p>{body}</p></article></body></html>",
+    }
+    use_feed(
+        client,
+        lambda r: (
+            httpx.Response(200, text=pages[r.url.path])
+            if r.url.path in pages
+            else httpx.Response(404)
+        ),
+    )
+
+    response = client.post(f"/api/feeds/{feed.id}/backfill")
+
+    assert response.status_code == 200
+    assert response.json() == {"feed_id": feed.id, "new": 1, "updated": 0}
+
+
 def test_backfill_fetch_failure_is_502_with_the_error(
     client: TestClient,
     session: Session,
@@ -237,7 +271,7 @@ def test_backfill_errors_are_404_and_409(
     assert client.post(f"/api/feeds/{removed.id}/backfill").status_code == 409
     response = client.post(f"/api/feeds/{generic.id}/backfill")
     assert response.status_code == 409
-    assert response.json() == {"detail": "Feed has no backfill"}
+    assert response.json() == {"detail": "Feed has no sitemap or Blogger archive"}
 
 
 def opml(*urls: str) -> str:
