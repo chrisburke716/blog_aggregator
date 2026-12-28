@@ -108,7 +108,7 @@ M5 and M4 tickets written 2026-12-19 (T-021..T-024); M6 tickets 2026-12-21 (T-02
 | D-06 | LangSmith for tracing/evals | M9 | Defer: no evals until real failure modes and feedback exist |
 | D-07 | LLM provider + model tiers, cost budget per article | M5, M4 | **Cheap tier settled (T-021):** OpenAI Decisions API `gpt-6-luna`, ~$0.0002 per article. Mid tier for summaries still open (T-024) |
 | D-08 | ~~Stored content format: raw HTML, cleaned HTML, markdown, or several~~ **Resolved (T-008):** implemented as leaned | T-008 | Per T-003: raw HTML + sanitized display HTML + plain text (LLM/search). Max seen ~29k tokens. |
-| D-10 | Ingestion design for per-source quirks: pagination backfill (Blogger), sitemap backfill, link-out stubs with non-unique guid. **Partly done (T-009):** generic adapter and the dedupe fallback chain; Blogger backfill (detected from `<generator>`) and stub extraction in T-017; sitemap backfill in T-040 | T-009, T-017, T-040 | Pluggable per-feed-type adapters; dedupe key falls back to hash(feed, title, date). See T-003 findings. |
+| D-10 | ~~Ingestion design for per-source quirks: pagination backfill (Blogger), sitemap backfill, link-out stubs with non-unique guid.~~ **Resolved:** generic adapter and the dedupe fallback chain (T-009); Blogger backfill (detected from `<generator>`) and stub extraction (T-017); sitemap backfill for every other feed (T-040). Sites without a sitemap: T-041 | T-009, T-017, T-040 | Pluggable per-feed-type adapters; dedupe key falls back to hash(feed, title, date). See T-003 findings. |
 | D-09 | Ticket / tracking tool | everything | See T-001 |
 
 ---

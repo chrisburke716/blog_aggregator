@@ -184,3 +184,6 @@ test found no Links target. Green: 364 overall. `link_to` takes both the sitemap
 **Step 4** (API). Red: the 409 test failed on the old "Feed has no backfill" message. Green: 365 backend, and
 `make check` passes. The generic-feed backfill test returned counts as soon as step 2 landed; the step only
 changed the 409/502 text, and `make gen-api` regenerated `schema.d.ts` for the new descriptions.
+**Step 5** (docs). `docs/architecture.md`: adapters, backfill (the sitemap path), the `backfill_state` and
+`source` rows, following a candidate adopting `sitemap` documents. D-10 marked resolved. README has no backfill
+text. Decision-log row was added at the plan gate.
