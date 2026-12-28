@@ -2,7 +2,7 @@
 id: T-040
 title: "Sitemap backfill for feeds that only carry recent posts"
 milestone: —
-status: todo
+status: in-progress
 blocked_by: []
 ---
 
@@ -48,3 +48,98 @@ Links / Linked from lists.
 
 ## Out of scope
 - Crawling archive pages for sites without a sitemap.
+
+## Findings (2026-12-28, measured on the followed feeds)
+| Feed | Sitemap | URLs | Post-shaped (b) | Not in DB | `lastmod` |
+|---|---|---|---|---|---|
+| hamel (2) | robots → `/sitemap.xml` | 232 | 140 | 124 | all 2026-12-14: build date, useless |
+| lucumr (3) | **none** (`/sitemap.xml`, `/robots.txt` 404) | — | — | — | — |
+| simonwillison (4) | `/sitemap.xml` | 17,315 | 17,299 | 17,243 (5,544 dated 2022-11 on, by URL path) | none |
+| raschka (5) | Substack | 87 | 84 | 61 | per post |
+| huyenchip (6) | `/sitemap.xml` | 62 | ~55 once `//` paths are collapsed | ~50 | — |
+| eugeneyan (7), lilianweng (9), mitchellh (10) | yes | 254 / 112 / 61 | 215 / 53 / 55 | **0**: the feed already carries everything | mixed |
+| interconnects (8) | Substack | 398 | 395 | 374 | per post |
+| registerspill (11) | Substack | 187 | 185 | 165 | per post |
+
+- The path-shape filter (first path segment with digits as `0`, plus depth, taken from the feed's own entry URLs)
+  drops tag, archive, about and home pages on every site, and keeps nothing a feed wouldn't carry.
+- `lastmod` can't stand in for a publish date: hamel's is the site build time for every URL, Simon has none.
+- Links per backfilled article: today's followed-feed articles average ~3 resolved (fetched) links each, so
+  ~6,000 post-cutoff backfilled articles would queue ~18,000 link fetches and score ~6,000 articles.
+- The motivating lucumr case (`/articles/1885`) has no sitemap, so this ticket alone doesn't fix it.
+
+## Plan
+Answer to "new feeds or only existing ones?": **both, by the same code.** Backfill is already a poller step
+(`backfill_unfinished`, every 5-minute tick) for any active feed whose `backfill_state` isn't `done`; today it
+picks only Blogger feeds. Widening it to generic feeds means a newly added feed, a followed candidate, and
+every existing feed (their `backfill_state` is `{}`) all load their archive on the following ticks. No
+separate "backfill existing feeds" path or script.
+
+User-visible: older posts appear in All feeds, the feed's page and Library over the following ticks; those
+dated from 2022-11-01 get scored (Suggestions) and their links extracted, like any feed article. Citing
+articles' Links lists gain the backfilled targets. `POST /api/feeds/{id}/backfill` works for generic feeds.
+No frontend change.
+
+Technical choices made here (not open points):
+- **Which URLs (scope point 1):** (b) then (a): keep sitemap URLs whose path shape matches one of the feed's
+  entry URLs (paths normalized: `//` collapsed, `index.html` and trailing `/` dropped), then fetch and keep
+  only pages that extract as an article (150+ words, the link-resolution threshold).
+- **`published_at` (point 2):** (b) trafilatura's page date only, else undated (Findings: `lastmod` is often a
+  build date). Undated backfilled posts aren't scored automatically (Q-13's existing rule).
+- **Re-matching links (point 4):** when a backfill stores a document, every `document_link` row with that exact
+  URL that isn't already `article` becomes `article` pointing at it. No "own-site only" filter needed: a
+  skip-list hit can't share a URL with a stored post, and a row pointing at an article we now hold is right
+  whatever its earlier status.
+- **Pace:** at most 50 page fetches per feed per tick, one at a time (one feed = one host; feeds run in
+  parallel as refreshes do). Keeps a tick short so refresh, links and scoring still run every 5 minutes. Simon's
+  archive takes ~350 ticks (~30 h) in the background; the others finish in 1-8 ticks.
+- **Cursor:** `backfill_state = {"pending": [urls...], "done": bool}`. The first call discovers and lists the
+  sitemap; each call pops up to 50. A page that fails or isn't an article is dropped (one try, as for links).
+  No sitemap → `{"done": true, "sitemap": null}`, so it's not retried each tick. A sitemap fetch failure leaves
+  state empty and retries next tick. Same JSON column, no migration.
+- **Source:** new `DocumentSource.SITEMAP` (`str_enum`, no migration): "how we found it". A later refresh entry
+  with the same URL adopts the `sitemap` document as it already adopts `link` ones (no duplicate), and the
+  sitemap pass skips URLs that are already any document.
+
+### Steps
+1. **Sitemap parsing** (`ingestion/sitemap.py`, pure). Tests: a `urlset` gives its `<loc>`s; a
+   `sitemapindex` gives its child sitemaps; `Sitemap:` lines in robots.txt are found (case-insensitive), none →
+   `/sitemap.xml`; non-XML or HTML → empty, no exception; the shape filter keeps `/2024/Jan/5/slug/` when the
+   feed has `/2023/Dec/1/other/`, drops `/tag/x`, `/archive`, `/about`, `/`, and treats `//2023/...` and
+   `.../index.html` like their clean forms.
+2. **Sitemap backfill in `IngestionService`** (`services/ingestion.py`, `models/document.py`). Tests (fake
+   client, temp DB): a generic feed's backfill stores the sitemap's post-shaped pages not already held, with
+   source `sitemap`, the page's title and date; a tag page and a sub-150-word page aren't stored; a sitemap
+   index is followed; the cursor stops at 50 fetches and the next call resumes; a page fetch failure drops
+   that URL and continues; no sitemap → done and unsupported; a sitemap fetch failure → BackfillFailedError,
+   state untouched; a URL already held (any source) isn't fetched; a later refresh entry with the same URL
+   updates the sitemap document instead of adding one; `backfill_unfinished` runs active generic and Blogger
+   feeds, not candidate or paused ones, and not ones marked done.
+3. **Re-match links** (`repos/link.py`, called from the backfill store). Tests: a `skipped` link whose URL a
+   backfill then stores becomes `article` with that target, and shows in the citing article's Links; an
+   `article` row pointing elsewhere is untouched.
+4. **API** (`api/routers/feeds.py`): `POST /feeds/{id}/backfill` on a generic feed with a sitemap returns the
+   counts; one with no sitemap → 409 "Feed has no sitemap or Blogger archive". `make gen-api` if the schema
+   text changes.
+5. **Docs**: `docs/architecture.md` (backfill section, the `sitemap` source value), D-10 marked done, decision
+   log row, README if it lists backfill.
+
+### Open points
+1. **Automatic for every feed (your question).** (a) The poller backfills every active feed with a sitemap,
+   new and existing alike; (b) the poller only continues backfills you start via the endpoint (the draft
+   lean); (c) automatic for feeds added from now on, existing ones only on request.
+   **Recommend: (a).** It's what you asked for, it's the same path Blogger feeds already take, and (c) would
+   need a "was added after T-040" flag for no gain. Cost depends on point 2.
+2. **How far back, given Simon's 17k-post archive.** (a) Whole archive for every feed; Q-13's cutoff still
+   limits scoring and link extraction to posts from 2022-11-01 (~6,000 backfilled posts get scored, ~18,000
+   link fetches, many new candidate feeds in Suggestions); (b) whole archive, but backfilled posts get no
+   automatic link extraction (scored only; their links stay unrecorded until some later ticket); (c) only back
+   to the cutoff: skip URLs whose path dates them before 2022-11-01 and drop fetched pages dated earlier
+   (Simon ~5.5k, everything else mostly whole).
+   **Recommend: (a).** It's the ticket's goal (whole archive, links show up), the cutoff already caps LLM work,
+   and link fetches run in the background at the existing pace. Pick (b) if a flood of Simon-sourced
+   candidate feeds in Suggestions sounds unwelcome; (c) if you don't want pre-2022 posts stored at all.
+3. **lucumr has no sitemap.** The ticket's motivating example isn't fixed here. (a) File a follow-up ticket
+   for archive-page crawling (lucumr has `/archive/` and per-year pages) and keep this ticket sitemap-only;
+   (b) add an archive-page fallback in this ticket.
+   **Recommend: (a).** Crawling archive pages is a different parser per site and is already out of scope here.
