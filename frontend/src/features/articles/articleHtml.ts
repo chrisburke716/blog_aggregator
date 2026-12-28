@@ -20,7 +20,8 @@ export function resolveUrls(root: ParentNode, baseUrl: string): void {
 export function tidySpacing(root: ParentNode): void {
   for (const block of root.querySelectorAll('p, div')) {
     const nodes = [...block.childNodes];
-    // Needs a <br>: an empty `<p id="ref1"></p>` can be a footnote anchor.
+    // A block with an id is a link target (footnote), even when it is empty or only a <br>.
+    if (block.id) continue;
     if (nodes.some(isBreak) && nodes.every((node) => isBreak(node) || isBlank(node))) block.remove();
   }
   for (const br of root.querySelectorAll('br')) {

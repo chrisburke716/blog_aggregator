@@ -17,7 +17,8 @@ _BLOCK_TAGS = {
 # Footnote and heading links point at ids; nh3's defaults drop them, leaving `#fn1` with no target.
 _ATTRIBUTES = {
     **nh3.ALLOWED_ATTRIBUTES,
-    "*": nh3.ALLOWED_ATTRIBUTES.get("*", set()) | {"id"},
+    # Passing "*" replaces nh3's built-in generic attributes, so they are restated here.
+    "*": {"id", "lang", "title"},
     "a": nh3.ALLOWED_ATTRIBUTES["a"] | {"name"},
 }
 

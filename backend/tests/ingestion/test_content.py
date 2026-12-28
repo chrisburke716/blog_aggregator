@@ -68,9 +68,18 @@ def test_footnote_targets_keep_their_ids_so_in_page_links_jump() -> None:
         '<p>Claim<sup><a href="#fn:1" id="fnref:1">1</a></sup>.</p>'
         '<ol><li id="fn:1">Source. <a href="#fnref:1">↩</a></li></ol>'
         '<div id="footnote-1" onclick="x()">Substack note</div><a name="more"></a>'
+        '<abbr title="HyperText" lang="en">HTML</abbr>'
     )
     html = from_html(raw, ContentStatus.FULL).html
     assert html is not None
-    for kept in ('id="fn:1"', 'id="fnref:1"', 'href="#fn:1"', 'id="footnote-1"', 'name="more"'):
+    for kept in (
+        'id="fn:1"',
+        'id="fnref:1"',
+        'href="#fn:1"',
+        'id="footnote-1"',
+        'name="more"',
+        'title="HyperText"',
+        'lang="en"',
+    ):
         assert kept in html
     assert "onclick" not in html

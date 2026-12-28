@@ -72,9 +72,18 @@ change, pinned by a test). The app bar is `position="static"`, so no `scroll-mar
    duplicates the allow-list; (c) needs remembering in every worktree.
    *Settled 2026-12-28: (a), a data migration importing `clean_html`.*
 
-No architecture exceptions needed.
+2. **Back after a footnote jump** (raised in review, early stop 2026-12-28). Each click on `#fn:1` or its `↩`
+   back-link adds a history entry (normal browser behavior, and TanStack Router picks it up). The article page's
+   Back link calls `history.back()`, so after a jump and a return it takes three Backs to leave the article,
+   and a Back to the hash-less URL may also scroll to the top. Options: (a) keep browser behavior: Back steps
+   through the jumps, as on Wikipedia; (b) handle `#` link clicks in `ArticleContent`: `preventDefault`, then
+   `scrollIntoView` on the target, with no history entry and no `#fn:1` in the URL; (c) (a), plus make the
+   page's Back link skip hash entries (needs our own history counting).
+   **Recommend: (b).** Footnotes read like a scroll within one page, and one Back leaving the article is what
+   the page's Back link promises. Cost: you can't copy a link to a footnote, and the browser's own Back no
+   longer returns from a footnote to its marker (the `↩` link does).
 
-*Go-ahead 2026-12-28*
+No architecture exceptions needed.
 
 ## Build log
 - **Step 1** Red: `test_footnote_targets_keep_their_ids_so_in_page_links_jump` failed with every `id`/`name`
@@ -88,3 +97,24 @@ No architecture exceptions needed.
 - **Step 4** `make migrate` on the worktree DB ran `ade97528fe2a`; `/articles/1386`, `1610`, `1605` and `1900`
   now have their target ids (`fn1`, `footnote-1`, `fn:1`, `evolution-of-scope`) in `content_html`. Clicking is
   left to Manual QA. `make check` green.
+- **Review fixes** Red then green for both: `clean_html` passed only `id` under `"*"`, which replaces nh3's
+  generic attributes, so `title` and `lang` were stripped everywhere (test now asserts both survive; the
+  worktree DB was re-migrated). `tidySpacing` removed `<p id="fn1"><br></p>`, a target that ingestion now
+  keeps (it now skips blocks with an id).
+
+## Review
+`/multi-review` on PR #39 (bugs, ponytail, spec, frontend).
+- Fixed: `title`/`lang` dropped by the `"*"` override (ponytail, verified in Python: 76 raw bodies on main
+  have `title=`). `tidySpacing` deleting id-bearing `<br>` spacers (bugs). A guard comment in
+  `ArticleContent.test.tsx` on why `SANITIZE_NAMED_PROPS` stays off (spec).
+- Open, early stop: Back after a footnote jump (frontend): open point 2 in the plan. The matching /qa check
+  goes into Manual QA once it is settled.
+- Dropped: app-id collisions from future feeds (bugs, low): no stored id collides, the React root is
+  found only at startup, and a clash would mislabel at most one MUI aria reference. Migration loads all rows at
+  once (bugs, nit): about 1.9k rows. Migration imports app code (bugs): settled at plan, open point 1.
+
+## Lessons
+- Check the allow-list against the library's defaults, not only that the new attribute appears: the `"*"`
+  override silently removed two attributes, and a test asserting only what was added couldn't see it.
+- When a change makes something work that was dead before (footnote links), ask what new user paths it opens
+  (history, Back) at plan time. That would have made open point 2 a plan question instead of an early stop.
