@@ -6,6 +6,9 @@ import trafilatura
 from blog_aggregator.ingestion.content import ProcessedContent, from_html
 from blog_aggregator.models import ContentStatus
 
+# Shorter pages are link lists, product pages and stubs.
+ARTICLE_MIN_WORDS = 150
+
 
 def extract(page: bytes, url: str) -> ProcessedContent | None:
     """The article in a web page, sanitized like feed content; None when there is no article."""

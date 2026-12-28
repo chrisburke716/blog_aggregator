@@ -13,6 +13,7 @@ from blog_aggregator.models.feed import Feed
 class DocumentSource(StrEnum):
     FEED = "feed"
     LINK = "link"
+    SITEMAP = "sitemap"
     WEB = "web"
     MANUAL = "manual"
 

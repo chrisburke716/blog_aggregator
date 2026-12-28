@@ -167,3 +167,14 @@ collection (module missing). Green: 8 tests. Deviations: the shape includes the 
 sitemap never match), gzipped sitemaps are read (one `gzip.decompress`), and `page_key` (host + cleaned path)
 is the "already held" comparison, since huyenchip's feed URLs have `//` where its sitemap has `/`. A month
 segment counts only as an exact name or abbreviation (`/2022/maybe-later/` isn't May).
+**Step 2** (sitemap backfill in `IngestionService`). Red: 11 tests in `tests/services/test_sitemap_backfill.py`
+failed (generic feeds raised BackfillUnsupportedError; no `SITEMAP_BATCH`). Green: 11, plus 362 overall.
+Deviations: `backfill_state` for a site with no sitemap is `{"done": true, "no_sitemap": true}` (not
+`"sitemap": null`). A sitemap 404/410 counts as "none"; any other failure is BackfillFailedError and retried
+next tick. A feed with no documents yet isn't listed (no URL shapes to match) until its first refresh. Page
+fetches run outside the per-feed lock; storing re-reads the cursor under it, so a parallel endpoint call and
+poller tick can't store a batch twice. `FeedFetchError` carries the HTTP status. `MIN_WORDS` moved to
+`ingestion/extract.py` as `ARTICLE_MIN_WORDS`, shared by links and backfill. `DocumentRepo.find_by_url` takes
+`sources=` (a refresh adopts `link` and `sitemap` documents). Three old tests changed: the polling test marks its
+feed done (it counts fetches), and "generic feeds are refused" moved to the sitemap tests (refused only with no
+sitemap).

@@ -223,9 +223,13 @@ def test_backfill_fetch_failure_is_502_with_the_error(
 
 
 def test_backfill_errors_are_404_and_409(
-    client: TestClient, session: Session, make_feed: Callable[..., Feed]
+    client: TestClient,
+    session: Session,
+    make_feed: Callable[..., Feed],
+    make_document: Callable[..., Document],
 ) -> None:
     generic, removed = make_feed(), make_feed(adapter="blogger", status=FeedStatus.REMOVED)
+    make_document(feed=generic)  # the site serves no sitemap
     session.commit()
     use_feed(client, lambda _: httpx.Response(200, content=MURAT))
 

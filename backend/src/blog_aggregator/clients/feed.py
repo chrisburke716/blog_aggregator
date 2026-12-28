@@ -4,7 +4,9 @@ import httpx2 as httpx
 
 
 class FeedFetchError(Exception):
-    pass
+    def __init__(self, message: str, status: int | None = None) -> None:
+        super().__init__(message)
+        self.status = status  # HTTP status, None for a network error
 
 
 @dataclass(frozen=True)
@@ -48,7 +50,7 @@ class FeedClient:
         if response.status_code == 304:
             return FetchResult(content=None, etag=etag, last_modified=last_modified)
         if not response.is_success:
-            raise FeedFetchError(f"HTTP {response.status_code}")
+            raise FeedFetchError(f"HTTP {response.status_code}", response.status_code)
         return FetchResult(
             content=response.content,
             etag=response.headers.get("ETag"),

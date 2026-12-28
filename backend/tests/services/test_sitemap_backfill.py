@@ -1,0 +1,234 @@
+import threading
+from collections.abc import Callable
+from datetime import UTC, datetime
+
+import httpx2 as httpx
+import pytest
+from conftest import FakeWeb
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from blog_aggregator.clients.feed import FeedClient
+from blog_aggregator.models import Document, DocumentSource, Feed, FeedStatus
+from blog_aggregator.services import ingestion
+from blog_aggregator.services.ingestion import (
+    BackfillFailedError,
+    BackfillUnsupportedError,
+    IngestionService,
+)
+
+SITE = "https://blog.example.com/"
+HELD = SITE + "2024/01/05/held/"
+NEW = SITE + "2024/02/01/new-post/"
+
+
+def page(title: str = "A post", date: str | None = "2024-02-01", words: int = 200) -> bytes:
+    body = " ".join(f"word{i}" for i in range(words))
+    meta = f"<meta property='article:published_time' content='{date}'>" if date else ""
+    return (
+        f"<html><head><title>{title}</title>{meta}</head>"
+        f"<body><article><h1>{title}</h1><p>{body}</p></article></body></html>"
+    ).encode()
+
+
+def urlset(*urls: str) -> bytes:
+    locs = "".join(f"<url><loc>{u}</loc><lastmod>2026-12-14</lastmod></url>" for u in urls)
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{locs}</urlset>'
+    ).encode()
+
+
+@pytest.fixture
+def feed(make_feed: Callable[..., Feed], make_document: Callable[..., Document]) -> Feed:
+    feed = make_feed(feed_url=SITE + "feed.xml", site_url=SITE)
+    make_document(feed, url=HELD)
+    make_document(feed, url=SITE + "posts/held-too/")  # a second post shape, without a date
+    return feed
+
+
+def backfill(session: Session, web: FakeWeb, feed: Feed) -> ingestion.BackfillResult:
+    return IngestionService(session, web.client).backfill_by_id(feed.id)
+
+
+def stored(session: Session) -> dict[str, Document]:
+    docs = session.scalars(select(Document).where(Document.source == DocumentSource.SITEMAP))
+    return {d.url: d for d in docs}
+
+
+def test_stores_the_post_shaped_pages_the_sitemap_lists_from_the_cutoff_on(
+    session: Session, feed: Feed
+) -> None:
+    pages: dict[str, bytes | str] = {
+        SITE + "sitemap.xml": urlset(
+            NEW,
+            HELD,
+            SITE + "tag/llm/",
+            SITE + "about/",
+            SITE + "2019/05/01/old/",
+            SITE + "posts/short/",
+            SITE + "posts/undated/",
+            SITE + "posts/dated-earlier/",
+            SITE + "posts/gone/",
+        ),
+        NEW: page("New post"),
+        SITE + "tag/llm/": page(),
+        SITE + "about/": page(),
+        SITE + "2019/05/01/old/": page(date="2019-05-01"),
+        SITE + "posts/short/": page(words=50),
+        SITE + "posts/undated/": page(date=None),
+        SITE + "posts/dated-earlier/": page(date="2021-01-01"),
+    }
+    web = FakeWeb(pages)
+
+    result = backfill(session, web, feed)
+
+    assert (result.new, result.updated) == (1, 0)
+    doc = stored(session)[NEW]
+    assert (doc.title, doc.published_at) == ("New post", datetime(2024, 2, 1, 12, tzinfo=UTC))
+    assert doc.feed_id == feed.id
+    assert doc.content_html and "word199" in doc.content_html
+    fetched = set(web.requested)
+    assert {HELD, SITE + "tag/llm/", SITE + "about/", SITE + "2019/05/01/old/"} & fetched == set()
+    assert feed.backfill_state == {"pending": [], "done": True}
+
+
+def test_robots_sitemaps_and_sitemap_indexes_are_followed(session: Session, feed: Feed) -> None:
+    index = (
+        '<?xml version="1.0"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+        f"<sitemap><loc>{SITE}posts.xml</loc></sitemap></sitemapindex>"
+    ).encode()
+    web = FakeWeb(
+        {
+            SITE + "robots.txt": f"User-agent: *\nSitemap: {SITE}index.xml\n".encode(),
+            SITE + "index.xml": index,
+            SITE + "posts.xml": urlset(NEW),
+            NEW: page(),
+        }
+    )
+
+    assert backfill(session, web, feed).new == 1
+    assert SITE + "sitemap.xml" not in web.requested
+
+
+def test_each_call_fetches_at_most_a_batch_and_the_next_resumes(
+    session: Session, feed: Feed, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(ingestion, "SITEMAP_BATCH", 2)
+    urls = [SITE + f"2024/03/0{i}/p{i}/" for i in range(1, 6)]
+    web = FakeWeb({SITE + "sitemap.xml": urlset(*urls), **dict.fromkeys(urls, page())})
+
+    assert backfill(session, web, feed).new == 2
+    assert feed.backfill_state == {"pending": urls[2:], "done": False}
+    assert backfill(session, web, feed).new == 2
+    assert backfill(session, web, feed).new == 1
+    assert feed.backfill_state["done"] is True
+    assert sorted(stored(session)) == sorted(urls)
+    assert web.requested.count(SITE + "sitemap.xml") == 1
+
+
+def test_a_page_that_fails_is_dropped_and_the_rest_continue(session: Session, feed: Feed) -> None:
+    other = SITE + "2024/04/01/other/"
+    web = FakeWeb({SITE + "sitemap.xml": urlset(SITE + "2024/03/01/gone/", other), other: page()})
+
+    assert backfill(session, web, feed).new == 1
+    assert feed.backfill_state["done"] is True
+
+
+def test_a_page_whose_extraction_raises_is_dropped(
+    session: Session, feed: Feed, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(page: bytes, url: str) -> None:
+        raise ValueError("bad page")
+
+    monkeypatch.setattr(ingestion, "extract", broken)
+    web = FakeWeb({SITE + "sitemap.xml": urlset(NEW), NEW: page()})
+
+    assert backfill(session, web, feed).new == 0
+    assert feed.backfill_state == {"pending": [], "done": True}
+
+
+def test_a_site_without_a_sitemap_is_marked_done_and_unsupported(
+    session: Session, feed: Feed
+) -> None:
+    web = FakeWeb({SITE + "sitemap.xml": b"<html><body>Not found, but 200</body></html>"})
+
+    with pytest.raises(BackfillUnsupportedError):
+        backfill(session, web, feed)
+    assert feed.backfill_state == {"done": True, "no_sitemap": True}
+    requested = len(web.requested)
+    with pytest.raises(BackfillUnsupportedError):
+        backfill(session, web, feed)
+    assert len(web.requested) == requested
+
+
+def test_a_sitemap_that_fails_to_load_is_retried_next_time(session: Session, feed: Feed) -> None:
+    def handle(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(503 if request.url.path == "/sitemap.xml" else 404)
+
+    client = FeedClient(httpx.Client(transport=httpx.MockTransport(handle)))
+
+    with pytest.raises(BackfillFailedError):
+        IngestionService(session, client).backfill_by_id(feed.id)
+    assert feed.backfill_state == {}
+
+
+def test_a_feed_with_no_posts_yet_is_left_for_later(
+    session: Session, make_feed: Callable[..., Feed]
+) -> None:
+    feed = make_feed(site_url=SITE)
+    web = FakeWeb({SITE + "sitemap.xml": urlset(NEW), NEW: page()})
+
+    assert backfill(session, web, feed).new == 0
+    assert (web.requested, feed.backfill_state) == ([], {})
+
+
+def test_a_held_url_spelled_differently_is_not_fetched(
+    session: Session, feed: Feed, make_document: Callable[..., Document]
+) -> None:
+    make_document(feed, url=SITE + "/2024/02/01/new-post/index.html", source=DocumentSource.LINK)
+    web = FakeWeb({SITE + "sitemap.xml": urlset(NEW), NEW: page()})
+
+    assert backfill(session, web, feed).new == 0
+    assert NEW not in web.requested
+
+
+def test_a_later_refresh_entry_for_the_post_updates_it_instead_of_adding_one(
+    session: Session, feed: Feed
+) -> None:
+    web = FakeWeb({SITE + "sitemap.xml": urlset(NEW), NEW: page()})
+    backfill(session, web, feed)
+    atom = (
+        "<?xml version='1.0' encoding='utf-8'?><feed xmlns='http://www.w3.org/2005/Atom'>"
+        f"<title>Blog</title><link rel='alternate' href='{SITE}'/>"
+        "<entry><id>tag:blog,1</id><title>From the feed</title>"
+        f"<link rel='alternate' href='{NEW}'/>"
+        "<published>2024-02-01T00:00:00Z</published><updated>2024-02-02T00:00:00Z</updated>"
+        "<content type='html'>&lt;p&gt;Feed body&lt;/p&gt;</content></entry></feed>"
+    ).encode()
+    web.pages[feed.feed_url] = atom
+
+    IngestionService(session, web.client).refresh(feed)
+
+    docs = session.scalars(select(Document).where(Document.url == NEW)).all()
+    assert [d.title for d in docs] == ["From the feed"]
+
+
+def test_unfinished_backfills_run_for_active_feeds_only(
+    session: Session,
+    feed: Feed,
+    make_feed: Callable[..., Feed],
+    make_document: Callable[..., Document],
+) -> None:
+    for status in (FeedStatus.CANDIDATE, FeedStatus.PAUSED):
+        other = make_feed(site_url="https://other.example.org/", status=status)
+        make_document(other, url="https://other.example.org/2024/01/01/x/")
+    done = make_feed(site_url="https://done.example.org/", backfill_state={"done": True})
+    make_document(done, url="https://done.example.org/2024/01/01/x/")
+    session.commit()
+    web = FakeWeb({SITE + "sitemap.xml": urlset(NEW), NEW: page()})
+
+    IngestionService(session, web.client).backfill_unfinished(threading.Event())
+
+    assert {u.split("/")[2] for u in web.requested} == {"blog.example.com"}
+    assert list(stored(session)) == [NEW]

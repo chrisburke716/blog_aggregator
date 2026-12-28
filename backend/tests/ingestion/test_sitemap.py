@@ -53,7 +53,12 @@ def test_page_key_ignores_doubled_slashes_index_html_trailing_slash_and_scheme()
 def test_path_shape_matches_posts_of_the_same_layout_only() -> None:
     post = path_shape("https://s.net/2023/Dec/1/other/")
     assert path_shape("https://s.net/2024/Jan/5/slug/") == post
-    for page in ["https://s.net/tag/x", "https://s.net/archive", "https://s.net/about", "https://s.net/"]:
+    for page in [
+        "https://s.net/tag/x",
+        "https://s.net/archive",
+        "https://s.net/about",
+        "https://s.net/",
+    ]:
         assert path_shape(page) != post
     assert path_shape("https://s.net/") is None
     assert path_shape("https://other.net/2024/Jan/5/slug/") != post
@@ -66,6 +71,6 @@ def test_dated_before_reads_year_and_month_from_the_path() -> None:
     assert not dated_before("https://a.com/2022/x.html", 2022, 11)  # month unknown: fetch it
     assert not dated_before("https://a.com/2023/Dec/1/x/", 2022, 11)
     assert not dated_before("https://a.com/p/some-slug", 2022, 11)
-    assert not dated_before("https://a.com/p/2019", 2022, 11)  # a year as the last segment is a slug
+    assert not dated_before("https://a.com/p/2019", 2022, 11)  # last segment: a slug
     assert not dated_before("https://a.com/2022/maybe-later/", 2022, 11)
     assert dated_before("https://a.com/2022/march/x/", 2022, 11)

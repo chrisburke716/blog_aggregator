@@ -13,11 +13,11 @@ _MONTHS = {
 
 
 def parse_sitemap(content: bytes) -> tuple[list[str], list[str]]:
-    """(page URLs, child sitemap URLs) of a sitemap or sitemap index; both empty when it isn't one."""
+    """(page URLs, child sitemap URLs) of a sitemap or an index; both empty when it isn't one."""
     if content[:2] == b"\x1f\x8b":
         try:
             content = gzip.decompress(content)
-        except (OSError, EOFError):
+        except OSError, EOFError:
             return [], []
     try:
         # Expat refuses entity-expansion bombs and ElementTree never fetches external entities.
