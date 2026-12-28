@@ -119,7 +119,7 @@ function ArticleView({ id }: { id: number }) {
         {act.error && <Alert severity="error">{act.error.message}</Alert>}
       </Stack>
       {doc.content_html ? (
-        <ArticleContent html={doc.content_html} />
+        <ArticleContent html={doc.content_html} url={doc.url} />
       ) : (
         <Stack spacing={2} sx={{ alignItems: 'flex-start' }}>
           {doc.excerpt && <Typography>{doc.excerpt}</Typography>}

@@ -63,3 +63,9 @@ Decided here (one clear answer, not open points):
 None. No architecture exceptions needed; this takes both draft leans.
 
 *Go-ahead 2026-12-28*
+
+## Build log
+**Step 1** (2026-12-28). Red: the `resolveUrls` tests failed with `resolveUrls is not a function`. Built as
+planned with `URL.parse` (returns `null` instead of throwing). Deviation: a protocol-relative URL
+(`//cdn/a.png`) now takes the article's scheme (`https:`) instead of staying as written, which would load it
+over the app's `http:`; the test asserts that. `make check` green.

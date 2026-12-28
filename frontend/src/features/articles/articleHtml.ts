@@ -4,6 +4,18 @@ const isBlank = (node: Node) => node.nodeType === Node.TEXT_NODE && !node.textCo
 const isBreak = (node: Node | null) => node?.nodeName === 'BR';
 
 // Blogger pads posts with `<p><br></p>` spacers and runs of `<br>`, which leave large gaps.
+// Feeds send relative links as written on their site; rendered here they would resolve against the app.
+// `#` links stay relative: they are in-page footnotes, and ArticleContent keeps them in the tab by that prefix.
+export function resolveUrls(root: ParentNode, baseUrl: string): void {
+  for (const attr of ['href', 'src']) {
+    for (const node of root.querySelectorAll(`[${attr}]`)) {
+      const value = node.getAttribute(attr) ?? '';
+      const url = value.startsWith('#') ? null : URL.parse(value, baseUrl);
+      if (url) node.setAttribute(attr, url.href);
+    }
+  }
+}
+
 export function tidySpacing(root: ParentNode): void {
   for (const block of root.querySelectorAll('p, div')) {
     const nodes = [...block.childNodes];

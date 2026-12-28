@@ -1,4 +1,4 @@
-import { renderMath, tidySpacing } from './articleHtml';
+import { renderMath, resolveUrls, tidySpacing } from './articleHtml';
 
 const parse = (html: string, transform: (root: DocumentFragment) => void) => {
   const template = document.createElement('template');
@@ -113,5 +113,44 @@ describe('renderMath', () => {
     const root = math('<p>$a<b>b</b>$</p>');
     expect(formulas(root)).toEqual([]);
     expect(root.textContent).toBe('$ab$');
+  });
+});
+
+describe('resolveUrls', () => {
+  const base = 'https://site.example/blog/posts/this-post/';
+  const resolve = (html: string) => parse(html, (root) => resolveUrls(root, base)).innerHTML;
+
+  test.each([
+    [
+      'root-relative link',
+      '<a href="/2026/12/13/post/">x</a>',
+      '<a href="https://site.example/2026/12/13/post/">x</a>',
+    ],
+    [
+      'path-relative link',
+      '<a href="../../other/">x</a>',
+      '<a href="https://site.example/blog/other/">x</a>',
+    ],
+    [
+      'relative image',
+      '<img src="images/a.png">',
+      '<img src="https://site.example/blog/posts/this-post/images/a.png">',
+    ],
+    ['protocol-relative image', '<img src="//cdn.example/a.png">', '<img src="https://cdn.example/a.png">'],
+    [
+      'video source',
+      '<video><source src="clip.mp4"></video>',
+      '<video><source src="https://site.example/blog/posts/this-post/clip.mp4"></video>',
+    ],
+  ])('resolves a %s against the article URL', (_, html, expected) => {
+    expect(resolve(html)).toBe(expected);
+  });
+
+  test.each([
+    '<a href="#fn1">1</a>',
+    '<a href="https://other.example/a">x</a>',
+    '<a href="mailto:me@example.com">x</a>',
+  ])('leaves %s unchanged', (html) => {
+    expect(resolve(html)).toBe(html);
   });
 });
