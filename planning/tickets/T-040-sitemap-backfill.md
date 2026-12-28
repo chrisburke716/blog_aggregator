@@ -282,3 +282,5 @@ Earlier run:
    and the tick's refresh, link and scoring steps still run. (QA: one tick: `sitemap backfill` lines for feeds 2 (16 new, 70 left), 4 (50, 5434 left), 5, 6, 7, 8 (50, 324 left), 9, 10, 11 (50, 114 left), `feed 3: no sitemap, no backfill`; no batch above 50; link resolution then ran (94 link log lines); tick 181 s. Scoring not run: no decision client, to spend nothing)
 7. [x] `/feeds` and the feed list in the UI: backfilled posts show under their feed in All feeds and the feed's
    page counts; no layout change. (QA: `/feeds/8` lists newest first, same layout; API `feed_id=8` reaches back to 2024-06-18 by item 200 (backfilled posts); no console errors; /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-6/screens/7-feed.png, /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-6/screens/7b-allfeeds.png)
+
+Explainer: ~/explainers/2026-12-28-T-040-sitemap-backfill.html at 640feb3
