@@ -74,3 +74,26 @@ over the app's `http:`; the test asserts that. `make check` green.
 (lucumr) has no relative links left, and its post links point at `https://lucumr.pocoo.org/...`;
 `/articles/26` (Hamel) resolves `images/...` to `https://hamel.dev/blog/posts/benchmarks/images/...`, and all
 11 images load after scrolling.
+
+## Review
+`/multi-review` 2026-12-28 (bugs, ponytail, spec, frontend). No blockers. All four confirmed the plan's scope,
+the DOMPurify-then-resolve order, and that the `#` exception keeps footnotes in the tab.
+
+Fixed:
+- `resolveUrls` had been inserted between `tidySpacing` and its "Blogger pads posts" comment (all four). Moved it.
+- An empty `href=""` / `src=""` resolved to the article's own URL (bugs, frontend). Empty values now stay empty.
+  Tests added for both, and for an unparsable value (`http://[bad`) staying as written, which the plan promised
+  but no test covered.
+
+Dropped:
+- Absolute URLs get re-serialized by `URL` (host lowercased, characters encoded): equivalent URLs, harmless.
+- `URL.parse` needs Chrome/Firefox 126+ or Safari 18+: a single-user local app on a current browser.
+- Relative `srcset` / `poster`: decided at planning, none stored.
+- A stored `doc.url` that differs from the page's real location (redirect, tracking host) would misresolve
+  path-relative links: low confidence; the Hamel and lucumr URLs checked resolve correctly.
+
+### Lessons
+- Inserting a function above another one: check that the comment above the insertion point belongs to the old
+  function. Four reviewers caught what a glance at the diff should have.
+- Edge values (empty, unparsable) belong in the first test table. The plan named the unparsable case but the
+  first test pass skipped it.

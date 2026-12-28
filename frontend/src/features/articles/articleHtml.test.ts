@@ -150,6 +150,9 @@ describe('resolveUrls', () => {
     '<a href="#fn1">1</a>',
     '<a href="https://other.example/a">x</a>',
     '<a href="mailto:me@example.com">x</a>',
+    '<a href="">x</a>',
+    '<img src="">',
+    '<a href="http://[bad">x</a>',
   ])('leaves %s unchanged', (html) => {
     expect(resolve(html)).toBe(html);
   });
