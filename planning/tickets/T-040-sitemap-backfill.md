@@ -92,7 +92,7 @@ Technical choices made here (not open points):
   whatever its earlier status.
 - **Pace:** at most 50 page fetches per feed per tick, one at a time (one feed = one host; feeds run in
   parallel as refreshes do). Keeps a tick short so refresh, links and scoring still run every 5 minutes. Simon's
-  archive takes ~350 ticks (~30 h) in the background; the others finish in 1-8 ticks.
+  post-cutoff archive takes ~110 ticks (~9 h) in the background; the others finish in 1-8 ticks.
 - **Cursor:** `backfill_state = {"pending": [urls...], "done": bool}`. The first call discovers and lists the
   sitemap; each call pops up to 50. A page that fails or isn't an article is dropped (one try, as for links).
   No sitemap → `{"done": true, "sitemap": null}`, so it's not retried each tick. A sitemap fetch failure leaves
@@ -114,7 +114,8 @@ Technical choices made here (not open points):
    that URL and continues; no sitemap → done and unsupported; a sitemap fetch failure → BackfillFailedError,
    state untouched; a URL already held (any source) isn't fetched; a later refresh entry with the same URL
    updates the sitemap document instead of adding one; `backfill_unfinished` runs active generic and Blogger
-   feeds, not candidate or paused ones, and not ones marked done.
+   feeds, not candidate or paused ones, and not ones marked done; a URL path-dated before 2022-11 isn't
+   fetched; a fetched page dated before the cutoff (or undated, per point 4) isn't stored.
 3. **Re-match links** (`repos/link.py`, called from the backfill store). Tests: a `skipped` link whose URL a
    backfill then stores becomes `article` with that target, and shows in the citing article's Links; an
    `article` row pointing elsewhere is untouched.
@@ -130,6 +131,8 @@ Technical choices made here (not open points):
    lean); (c) automatic for feeds added from now on, existing ones only on request.
    **Recommend: (a).** It's what you asked for, it's the same path Blogger feeds already take, and (c) would
    need a "was added after T-040" flag for no gain. Cost depends on point 2.
+   *Settled 2026-12-28: (a).* `backfill_unfinished` runs every active feed (generic or Blogger) whose
+   `backfill_state` isn't done; candidates and paused feeds only via the endpoint.
 2. **How far back, given Simon's 17k-post archive.** (a) Whole archive for every feed; Q-13's cutoff still
    limits scoring and link extraction to posts from 2022-11-01 (~6,000 backfilled posts get scored, ~18,000
    link fetches, many new candidate feeds in Suggestions); (b) whole archive, but backfilled posts get no
@@ -139,7 +142,18 @@ Technical choices made here (not open points):
    **Recommend: (a).** It's the ticket's goal (whole archive, links show up), the cutoff already caps LLM work,
    and link fetches run in the background at the existing pace. Pick (b) if a flood of Simon-sourced
    candidate feeds in Suggestions sounds unwelcome; (c) if you don't want pre-2022 posts stored at all.
+   *Settled 2026-12-28: (c).* Older posts (e.g. most of Simon's archive) are noise for now; the point is
+   LLM-era posts. Design: sitemap backfill stores only posts from 2022-11-01 (`scoring.CUTOFF`, one constant).
+   A URL whose path dates it (`/YYYY/`, `/YYYY/MM/`, `/YYYY/Mon/`) before the cutoff month is dropped without
+   a fetch; a fetched page dated before the cutoff is dropped. Blogger backfill is unchanged (whole archive,
+   already done for murat). Simon: ~5,500 fetches (~110 ticks, ~9 h).
 3. **lucumr has no sitemap.** The ticket's motivating example isn't fixed here. (a) File a follow-up ticket
    for archive-page crawling (lucumr has `/archive/` and per-year pages) and keep this ticket sitemap-only;
    (b) add an archive-page fallback in this ticket.
    **Recommend: (a).** Crawling archive pages is a different parser per site and is already out of scope here.
+   *Settled 2026-12-28: (a).* Filed as [T-041](T-041-archive-page-backfill.md).
+4. **Undated pages (follows from 2).** A fetched page with no date trafilatura can read can't be placed
+   against the cutoff. (a) Drop it; (b) store it (undated, so never scored automatically per Q-13).
+   **Recommend: (a).** It matches "only LLM-era posts": an undated backfilled post would sit unscored in All
+   feeds and Library with no way to tell its age. Feed entries without dates are unaffected (they come from
+   the feed, not this path).

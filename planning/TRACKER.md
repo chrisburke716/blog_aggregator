@@ -71,6 +71,7 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | [T-038](tickets/T-038-feed-fetch-progress.md) | Show background feed fetching after Follow / Add feed | — | todo | — |
 | [T-039](tickets/T-039-relative-links-in-articles.md) | Relative links and images in article bodies point at the app | — | todo | — |
 | [T-040](tickets/T-040-sitemap-backfill.md) | Sitemap backfill for feeds that only carry recent posts | — | in-progress | — |
+| [T-041](tickets/T-041-archive-page-backfill.md) | Archive-page backfill for sites without a sitemap | — | todo | T-040 |
 
 M5 and M4 tickets written 2026-12-19 (T-021..T-024); M6 tickets 2026-12-21 (T-027..T-029); M7 tickets 2026-12-23 (T-030..T-034, plus T-035 flaky test); M8+ still to write.
 
@@ -116,6 +117,7 @@ M5 and M4 tickets written 2026-12-19 (T-021..T-024); M6 tickets 2026-12-21 (T-02
 
 | Date | ID | Decision | Notes |
 |------|----|----------|-------|
+| 2026-12-28 | T-040 | Sitemap backfill runs automatically for every active feed with a sitemap, new and existing (same poller step as Blogger). It stores only posts dated from 2022-11-01 (Q-13's cutoff): path-dated older URLs aren't fetched, older pages aren't stored. Sites without a sitemap wait for archive-page crawling (T-041) | Older posts (most of Simon Willison's 17k) are noise for now; the focus is LLM-era posts. Blogger backfill stays whole-archive |
 | 2026-12-24 | T-034 | Feed citation graph at `/graph` (app-bar link): only feeds on at least one edge; node size = linking articles into it; followed feeds labelled, candidates on hover. The canvas is mouse-only, an accepted exception to the keyboard rule: every feed on it is reachable from the sidebar | [T-034](tickets/T-034-feed-graph.md) |
 | 2026-12-23 | T-033 | Follow a candidate feed from its feed page: a Follow button in place of Remove, no confirm, the page switches to Remove. Candidate rows read "via <feed> · not followed" with the feed name linking to its page. Sidebar "Suggested feeds" shows the first 10 with a "Show all (N)" toggle and "N saved · cited by M". Removed feeds get no Follow button | [T-033](tickets/T-033-fe-linked-articles.md) |
 | 2026-12-23 | T-030 | Link backfill scope: all followed-feed articles from 2022-11-01 that feeds still carry (~1,800 fetches, ~380 linked articles), then new articles at each poll (~34/month). Skip list and path rules from T-030's Findings; discovery checks the page, then the site root | Cost doesn't separate the options: under $3 once with Terra summaries for every linked article, ~$0.20/month. Hit rate 21% after the skip list, ~75% of hits real posts. Script: `planning/spikes/t030_links.py` |
