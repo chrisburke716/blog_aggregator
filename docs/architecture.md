@@ -235,7 +235,7 @@ poller tick (if stale) / POST /feeds/{id}/refresh / POST /feeds/refresh (all act
   links included; the dedupe key stays the feed's, so nothing duplicates.
 - **Adapters:** parsing is `generic` (feedparser, any RSS/Atom) for every feed. A refresh sets
   `feed.adapter = "blogger"` when the feed's `<generator>` says Blogger (custom domains included); that enables
-  backfill. `sitemap` (backfill from sitemap.xml, e.g. hamel) comes later.
+  backfill. `sitemap` (backfill from sitemap.xml, e.g. hamel) comes later (T-040).
 - **Backfill** is a separate, resumable operation that never runs inside a normal refresh:
   `POST /api/feeds/{id}/backfill` (Blogger only, else 409) fetches `start-index`/`max-results=150` pages from
   `backfill_state.next_start` until a page adds no new documents (or the feed is removed) (the end, or a server ignoring `start-index`), upserting like a refresh and committing the cursor after each
