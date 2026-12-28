@@ -126,3 +126,5 @@ link, and an absolute link.
 4. [x] The empty `href=""` link stays empty, and the absolute link is unchanged. (QA: `href=""`; absolute stays `https://other.example/a`)
 5. [x] A fixture article (murat) still renders its body as before: text, links, no layout change. (QA: `/articles/11` 25 paragraphs, absolute links unchanged; screenshot matches the usual layout)
 6. [x] No console errors or warnings on either article page (broken-image 404s on the made-up hosts excepted). (QA: only two `ERR_NAME_NOT_RESOLVED` for the made-up image hosts, plus the React DevTools hint)
+
+Explainer: ~/explainers/2026-12-28-T-039-relative-links.html at 8d75bba
