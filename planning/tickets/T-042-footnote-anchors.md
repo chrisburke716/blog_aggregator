@@ -83,3 +83,8 @@ No architecture exceptions needed.
   footnote `<div>`); the existing sanitize test already covers `<script>`.
 - **Step 2** Red: the migration test failed at the old head (`content_html` still id-less). Green with data
   migration `ade97528fe2a`, which imports `clean_html` (open point 1).
+- **Step 3** `ArticleContent.test.tsx` passed on first run, as planned: DOMPurify's defaults keep `id="fn:1"`
+  and the `#fn:1` link stays without `target`. It guards against a sanitizer config change.
+- **Step 4** `make migrate` on the worktree DB ran `ade97528fe2a`; `/articles/1386`, `1610`, `1605` and `1900`
+  now have their target ids (`fn1`, `footnote-1`, `fn:1`, `evolution-of-scope`) in `content_html`. Clicking is
+  left to Manual QA. `make check` green.
