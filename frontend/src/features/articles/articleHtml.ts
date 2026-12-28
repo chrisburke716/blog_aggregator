@@ -3,6 +3,19 @@ import katex from 'katex';
 const isBlank = (node: Node) => node.nodeType === Node.TEXT_NODE && !node.textContent?.trim();
 const isBreak = (node: Node | null) => node?.nodeName === 'BR';
 
+// Feeds send relative links as written on their site; rendered here they would resolve against the app.
+// `#` links stay relative: they are in-page footnotes, and ArticleContent keeps them in the tab by that prefix.
+// Empty values stay empty: resolved, they would point at the article itself.
+export function resolveUrls(root: ParentNode, baseUrl: string): void {
+  for (const attr of ['href', 'src']) {
+    for (const node of root.querySelectorAll(`[${attr}]`)) {
+      const value = node.getAttribute(attr) ?? '';
+      const url = !value.trim() || value.startsWith('#') ? null : URL.parse(value, baseUrl);
+      if (url) node.setAttribute(attr, url.href);
+    }
+  }
+}
+
 // Blogger pads posts with `<p><br></p>` spacers and runs of `<br>`, which leave large gaps.
 export function tidySpacing(root: ParentNode): void {
   for (const block of root.querySelectorAll('p, div')) {

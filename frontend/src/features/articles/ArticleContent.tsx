@@ -2,7 +2,7 @@
 import Box from '@mui/material/Box';
 import DOMPurify from 'dompurify';
 import 'katex/dist/katex.min.css';
-import { renderMath, tidySpacing } from './articleHtml';
+import { renderMath, resolveUrls, tidySpacing } from './articleHtml';
 
 // DOMPurify strips `target`, so links get it back here, along with `rel` (overwriting the feed's) and lazy images.
 DOMPurify.addHook('afterSanitizeAttributes', (node) => {
@@ -14,18 +14,19 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
   if (node.tagName === 'IMG') node.setAttribute('loading', 'lazy');
 });
 
-type Props = { html: string };
+type Props = { html: string; url: string };
 
-function render(html: string): string {
+function render(html: string, url: string): string {
   // An inert template: nothing in it loads or runs while it is tidied.
   const template = document.createElement('template');
   template.innerHTML = DOMPurify.sanitize(html);
+  resolveUrls(template.content, url);
   tidySpacing(template.content);
   renderMath(template.content);
   return template.innerHTML;
 }
 
-export function ArticleContent({ html }: Props) {
+export function ArticleContent({ html, url }: Props) {
   return (
     <Box
       sx={{
@@ -45,7 +46,7 @@ export function ArticleContent({ html }: Props) {
       }}
     >
       {/* A plain div: react/no-danger only checks DOM elements, so this keeps the lint guard meaningful. */}
-      <div dangerouslySetInnerHTML={{ __html: render(html) }} />
+      <div dangerouslySetInnerHTML={{ __html: render(html, url) }} />
     </Box>
   );
 }
