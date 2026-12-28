@@ -208,6 +208,10 @@ Fixed:
    the crawl short; the endpoint docstring covers sitemap feeds; a guard comment on `link_to` rewriting every
    non-article row. _[bugs, ponytail, spec]_
 
+7. QA check 3 (2026-12-28): an Interconnects sitemap URL redirected to `blog.trilliumlabs.org`, already held by
+   another feed, and was stored again. A page whose final URL is on another host is now dropped (a cross-post
+   isn't the feed's post). Red: the new test stored 1; green: 371.
+
 Dropped:
 - `no_sitemap` stays permanent once set. After fix 1, only a real 404/410 or a response that isn't a sitemap
   sets it; a site adding a sitemap later is rare and fixed by clearing `backfill_state`. _[bugs]_

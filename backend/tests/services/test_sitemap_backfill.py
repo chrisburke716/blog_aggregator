@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 import httpx2 as httpx
 import pytest
 from conftest import FakeWeb
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from blog_aggregator.clients.feed import FeedClient
@@ -239,6 +239,20 @@ def test_a_post_held_under_another_feed_is_not_fetched(
 
     assert backfill(session, web, feed).new == 0
     assert {NEW, other} & set(web.requested) == set()
+
+
+def test_a_page_that_redirects_to_another_site_is_not_stored(
+    session: Session,
+    feed: Feed,
+    make_feed: Callable[..., Feed],
+    make_document: Callable[..., Document],
+) -> None:
+    elsewhere = "https://other.example.org/p/cross-post"
+    make_document(make_feed(status=FeedStatus.CANDIDATE), url=elsewhere, source=DocumentSource.LINK)
+    web = FakeWeb({SITE + "sitemap.xml": urlset(NEW), NEW: elsewhere, elsewhere: page()})
+
+    assert backfill(session, web, feed).new == 0
+    assert session.scalar(select(func.count()).where(Document.url == elsewhere)) == 1
 
 
 def test_a_post_whose_key_the_feed_already_uses_is_skipped_not_retried(

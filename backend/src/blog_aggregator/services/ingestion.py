@@ -265,6 +265,8 @@ class IngestionService:
         try:
             fetched = self._client.fetch(url)
             page, final = fetched.content or b"", fetched.url or url
+            if host(final) != host(url):
+                return None  # a cross-post redirecting off-site isn't this feed's post
             content = extract(page, final)
             if content is None or (content.word_count or 0) < ARTICLE_MIN_WORDS:
                 return None
