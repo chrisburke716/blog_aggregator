@@ -2,7 +2,7 @@
 id: T-039
 title: "Relative links and images in article bodies point at the app"
 milestone: —
-status: in-progress
+status: done
 blocked_by: []
 ---
 
@@ -19,12 +19,12 @@ Link extraction is not affected: `ingestion/links.py` already resolves hrefs aga
 Every link and image in an article body points at the original site. Links stay external: an article in the
 DB is reached through the page's Links / Linked from lists, not by rewriting body links (settled 2026-12-27).
 
-## Scope (to settle at /plan-ticket)
+## Scope
 - Resolve relative `href` and `src` against the document's `url` when rendering (`ArticleContent.tsx`, after
   DOMPurify, with `new URL(value, documentUrl)`). In-page `#` links (footnotes) stay as they are.
 - Tests: a root-relative link, a path-relative link and a relative image render absolute; a `#` link doesn't.
 
-### Open points (draft, with leans)
+### Open points (draft, settled in the Plan below)
 1. **Where to resolve.** (a) Frontend at render time; (b) backend at ingestion (`from_html`, nh3
    `attribute_filter` with `urljoin`), plus a backfill of stored `content_html`. **Lean (a)**: it fixes every
    stored article with no data migration and keeps one place that prepares article HTML for display.
@@ -106,7 +106,7 @@ Dropped:
    `https://lucumr.pocoo.org/2026/12/13/a-language-for-nobody/` in a new tab, not a `localhost` page.
 3. [x] Open `/articles/26` (Hamel, benchmarks). Expected: the images in the body show (before this change they
    were broken), and scrolling down loads the rest.
-4. [ ] Click a footnote link (e.g. in `/articles/1386`). Expected: it stays in the same tab with `#fn1` in the
+4. [x] Click a footnote link (e.g. in `/articles/1386`). Expected: it stays in the same tab with `#fn1` in the
    URL. The page doesn't scroll yet: ingestion strips the target ids, fixed in T-042.
 
 ### /qa checks
