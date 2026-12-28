@@ -18,5 +18,4 @@ links five older lucumr posts, only one of which is in the DB, so four sit as `s
   feeds it runs for.
 
 ## Carried over
-- From T-040 (2026-12-28): sitemap backfill stores only posts dated from 2022-11-01, drops undated pages
-  (if T-040's open point 4 settles that way), and re-matches links by exact URL. Keep the same rules here.
+- From T-040 (2026-12-28): sitemap backfill stores only posts dated from 2022-11-01, drops undated pages, and re-matches links by exact URL. Keep the same rules here.

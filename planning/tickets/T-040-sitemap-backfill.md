@@ -115,7 +115,7 @@ Technical choices made here (not open points):
    state untouched; a URL already held (any source) isn't fetched; a later refresh entry with the same URL
    updates the sitemap document instead of adding one; `backfill_unfinished` runs active generic and Blogger
    feeds, not candidate or paused ones, and not ones marked done; a URL path-dated before 2022-11 isn't
-   fetched; a fetched page dated before the cutoff (or undated, per point 4) isn't stored.
+   fetched; a fetched page dated before the cutoff (or undated) isn't stored.
 3. **Re-match links** (`repos/link.py`, called from the backfill store). Tests: a `skipped` link whose URL a
    backfill then stores becomes `article` with that target, and shows in the citing article's Links; an
    `article` row pointing elsewhere is untouched.
@@ -157,3 +157,6 @@ Technical choices made here (not open points):
    **Recommend: (a).** It matches "only LLM-era posts": an undated backfilled post would sit unscored in All
    feeds and Library with no way to tell its age. Feed entries without dates are unaffected (they come from
    the feed, not this path).
+   *Settled 2026-12-28: (a).* Undated fetched pages are dropped.
+
+*Go-ahead 2026-12-28*
