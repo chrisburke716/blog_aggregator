@@ -100,13 +100,14 @@ Dropped:
 
 ## Manual QA
 ### Walkthrough
-1. [ ] With `make dev` + `make dev-fe` running, open `/articles/1885` (lucumr, "Endings and beginnings"). Expected:
+1. [x] With `make dev` + `make dev-fe` running, open `/articles/1885` (lucumr, "Endings and beginnings"). Expected:
    the body text and its links show as before.
-2. [ ] Hover or click a link to another lucumr post in the body (e.g. "a language for nobody"). Expected: it opens
+2. [x] Hover or click a link to another lucumr post in the body (e.g. "a language for nobody"). Expected: it opens
    `https://lucumr.pocoo.org/2026/12/13/a-language-for-nobody/` in a new tab, not a `localhost` page.
-3. [ ] Open `/articles/26` (Hamel, benchmarks). Expected: the images in the body show (before this change they
+3. [x] Open `/articles/26` (Hamel, benchmarks). Expected: the images in the body show (before this change they
    were broken), and scrolling down loads the rest.
-4. [ ] Click a footnote link in any article that has them. Expected: it jumps within the page, in the same tab.
+4. [ ] Click a footnote link (e.g. in `/articles/1386`). Expected: it stays in the same tab with `#fn1` in the
+   URL. The page doesn't scroll yet: ingestion strips the target ids, fixed in T-042.
 
 ### /qa checks
 The fixture feeds have no relative links, so `/qa` adds one document to the QA DB (after `make seed-fixtures`)
@@ -122,9 +123,12 @@ link, and an absolute link.
    `https://cdn.example/b.png`) and `loading="lazy"`; the page's own requests go to `site.example`/`cdn.example`,
    never to `localhost/.../images/a.png`. (QA: `src`s as expected, both `lazy`; the only `.png` requests were to site.example and cdn.example)
 3. [x] The `#fn1` link keeps `href="#fn1"` with no `target`; clicking it stays on `/articles/<id>` and scrolls to
-   the footnote. (QA: `href="#fn1"`, no `target`/`rel`; click left URL at `/articles/12#fn1`, one tab, scrollY 3229)
+   the footnote. (QA: `href="#fn1"`, no `target`/`rel`; click left URL at `/articles/12#fn1`, one tab, scrollY 3229. The QA document had its target `id` hand-written; real articles lose theirs at ingestion, so the jump itself waits on T-042)
 4. [x] The empty `href=""` link stays empty, and the absolute link is unchanged. (QA: `href=""`; absolute stays `https://other.example/a`)
 5. [x] A fixture article (murat) still renders its body as before: text, links, no layout change. (QA: `/articles/11` 25 paragraphs, absolute links unchanged; screenshot matches the usual layout)
 6. [x] No console errors or warnings on either article page (broken-image 404s on the made-up hosts excepted). (QA: only two `ERR_NAME_NOT_RESOLVED` for the made-up image hosts, plus the React DevTools hint)
 
 Explainer: ~/explainers/2026-12-28-T-039-relative-links.html at 8d75bba
+
+## Carried over
+- Footnote targets: `nh3.clean` drops `id`, so in-page `#` links don't jump. Filed as T-042.
