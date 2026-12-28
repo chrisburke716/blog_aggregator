@@ -18,6 +18,7 @@ from blog_aggregator.ingestion.discovery import title_links
 from blog_aggregator.ingestion.extract import ARTICLE_MIN_WORDS, extract, page_meta
 from blog_aggregator.ingestion.sitemap import (
     dated_before,
+    host,
     page_key,
     parse_sitemap,
     path_shape,
@@ -160,17 +161,21 @@ class IngestionService:
         if state.get("done"):
             return BackfillResult(feed, 0, 0)
         if "pending" not in state:
-            held = self._documents.urls(feed.id)
-            if not held:
+            own = self._documents.urls(feed.id)
+            if not own:
                 return BackfillResult(feed, 0, 0)
-            urls = self._sitemap_urls(feed.site_url or feed.feed_url)
+            base = feed.site_url or feed.feed_url
+            urls = self._sitemap_urls(base)
             with feed_locks[feed.id]:
                 self._session.refresh(feed)
                 if "pending" not in feed.backfill_state:
                     feed.backfill_state = (
                         {"done": True, "no_sitemap": True}
                         if urls is None
-                        else {"pending": _sitemap_posts(urls, held), "done": False}
+                        else {
+                            "pending": _sitemap_posts(urls, own, self._held(base)),
+                            "done": False,
+                        }
                     )
                     self._session.commit()
             return self._backfill_sitemap(feed, stop)
@@ -187,16 +192,15 @@ class IngestionService:
                 url for url, _ in fetched
             ]:
                 return BackfillResult(feed, 0, 0)  # removed, or a parallel call stored these
-            held = {page_key(url) for url in self._documents.urls(feed.id)}
+            held = self._held(feed.site_url or feed.feed_url)
             for url, post in fetched:
                 if post is None or {page_key(url), page_key(post[0].url)} & held:
                     continue
                 entry, content = post
-                document = Document(
-                    feed_id=feed.id,
-                    source=DocumentSource.SITEMAP,
-                    dedupe_key=normalize_url(entry.url),
-                )
+                key = normalize_url(entry.url)
+                if self._documents.get_by_dedupe_key(feed.id, key):
+                    continue  # a feed entry whose guid is this URL but whose link differs
+                document = Document(feed_id=feed.id, source=DocumentSource.SITEMAP, dedupe_key=key)
                 fill(document, entry, content)
                 stored.append((self._documents.add(document), {url, entry.url}))
                 held.add(page_key(entry.url))
@@ -209,13 +213,33 @@ class IngestionService:
         log.info("feed %s sitemap backfill: %d new, %d left", feed.id, len(stored), len(rest))
         return BackfillResult(feed, len(stored), 0)
 
+    def _held(self, base: str) -> set[str]:
+        """Page keys of every document on the site, in any feed or none."""
+        return {page_key(url) for url in self._documents.urls_on_host(host(base))}
+
     def _sitemap_urls(self, base: str) -> list[str] | None:
         """Every page URL the site's sitemaps list; None when it has none."""
+        robots = self._fetch_optional(urljoin(base, "/robots.txt"), "robots.txt") or b""
+        listed = robots_sitemaps(robots)
+        fallback = urljoin(base, "/sitemap.xml")
+        pages = self._crawl_sitemaps(listed) if listed else None
+        if pages is None and fallback not in listed:
+            pages = self._crawl_sitemaps([fallback])
+        return pages
+
+    def _fetch_optional(self, url: str, what: str) -> bytes | None:
+        """The body, or None when it's missing (404/410); other failures retry next time."""
+        # shortcut: a site that always fails (a bot wall's 403) is retried every tick; give up
+        # after N failures if one shows up.
         try:
-            robots = self._client.fetch(urljoin(base, "/robots.txt")).content or b""
-        except FeedFetchError:
-            robots = b""
-        todo = robots_sitemaps(robots) or [urljoin(base, "/sitemap.xml")]
+            return self._client.fetch(url).content or b""
+        except FeedFetchError as exc:
+            if exc.status in {404, 410}:
+                return None
+            raise BackfillFailedError(f"{what} {url}: {exc}") from exc
+
+    def _crawl_sitemaps(self, todo: list[str]) -> list[str] | None:
+        """Page URLs of these sitemaps and the ones their indexes list; None when none is one."""
         seen: set[str] = set()
         pages: list[str] = []
         found = False
@@ -224,16 +248,15 @@ class IngestionService:
             if url in seen:
                 continue
             seen.add(url)
-            try:
-                content = self._client.fetch(url).content or b""
-            except FeedFetchError as exc:
-                if exc.status in {404, 410}:
-                    continue
-                raise BackfillFailedError(f"sitemap {url}: {exc}") from exc
+            content = self._fetch_optional(url, "sitemap")
+            if content is None:
+                continue
             urls, children = parse_sitemap(content)
             found = found or bool(urls or children)
             pages += urls
             todo += children
+        if todo:
+            log.warning("sitemaps: stopped at %d, %d not read", MAX_SITEMAPS, len(todo))
         return pages if found else None
 
     def _sitemap_post(self, url: str) -> tuple[EntryData, ProcessedContent] | None:
@@ -456,10 +479,11 @@ def fill(document: Document, entry: EntryData, content: ProcessedContent) -> Non
     document.fetched_at = utcnow()
 
 
-def _sitemap_posts(urls: list[str], held: list[str]) -> list[str]:
-    """Sitemap URLs shaped like the feed's posts, dated (by path) from the cutoff on, not held."""
-    shapes = {path_shape(url) for url in held} - {None}
-    seen = {page_key(url) for url in held}
+def _sitemap_posts(urls: list[str], own: list[str], held: set[str]) -> list[str]:
+    """Sitemap URLs shaped like the feed's own posts, dated (by path) from the cutoff on, whose
+    page key isn't held."""
+    shapes = {path_shape(url) for url in own} - {None}
+    seen = set(held)
     posts: list[str] = []
     for url in urls:
         key = page_key(url)

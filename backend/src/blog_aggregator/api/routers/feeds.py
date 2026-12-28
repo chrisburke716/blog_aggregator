@@ -173,7 +173,8 @@ def refresh_feed(feed_id: int, service: IngestionServiceDep, response: Response)
     },
 )
 def backfill_feed(feed_id: int, service: IngestionServiceDep) -> BackfillResponse:
-    """Loads a Blogger feed's older posts page by page, inside the request (slow for big blogs)."""
+    """Loads older posts inside the request: a Blogger feed's whole archive (slow for big blogs),
+    any other feed's next batch of sitemap posts."""
     try:
         result = service.backfill_by_id(feed_id)
     except FeedNotFoundError:

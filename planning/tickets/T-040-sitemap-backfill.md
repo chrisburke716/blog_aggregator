@@ -187,3 +187,40 @@ changed the 409/502 text, and `make gen-api` regenerated `schema.d.ts` for the n
 **Step 5** (docs). `docs/architecture.md`: adapters, backfill (the sitemap path), the `backfill_state` and
 `source` rows, following a candidate adopting `sitemap` documents. D-10 marked resolved. README has no backfill
 text. Decision-log row was added at the plan gate.
+
+## Review
+`/multi-review` on PR #38 (bugs, ponytail, spec; no frontend reviewer, only the generated `schema.d.ts`
+changed). Each fix below got a failing test first (7 red, then 370 green).
+
+Fixed:
+1. A robots.txt timeout or 5xx fell back to `/sitemap.xml`, and a 404 there marked the feed `no_sitemap` for
+   good. When every robots-listed sitemap 404'd, `/sitemap.xml` was never tried. Now a robots.txt or sitemap
+   failure other than 404/410 is BackfillFailedError (retried next tick), and `/sitemap.xml` is the last try.
+   _[bugs, ponytail]_
+2. "Already held" checked only this feed's documents; the plan said any document. Listing and storing now
+   compare against every document on the site's host (`DocumentRepo.urls_on_host`). _[ponytail, spec]_
+3. A post whose URL a feed entry already uses as its dedupe key (FeedBurner: guid = post URL, link = redirect)
+   raised IntegrityError and rolled back the batch every tick. It's now skipped. _[bugs, ponytail]_
+4. Blogs with one-segment post URLs (`/my-post/`, Ghost's default) matched no shape. One-segment paths now share
+   one shape. _[bugs]_
+5. `www.` vs bare host never matched. `host()` drops `www.`. _[bugs]_
+6. A `shortcut:` comment on retry-every-tick for a site that always fails; a warning when `MAX_SITEMAPS` cuts
+   the crawl short; the endpoint docstring covers sitemap feeds; a guard comment on `link_to` rewriting every
+   non-article row. _[bugs, ponytail, spec]_
+
+Dropped:
+- `no_sitemap` stays permanent once set. After fix 1, only a real 404/410 or a response that isn't a sitemap
+  sets it; a site adding a sitemap later is rare and fixed by clearing `backfill_state`. _[bugs]_
+- No size limit on `gzip.decompress`. Single user, sites they follow, and httpx already reads the whole body.
+  _[bugs]_
+
+Real-network re-run on a copy of main's DB (one call per feed): hamel 16 new (its undated "notes" wiki pages
+drop by design), raschka 49, huyenchip 3, interconnects 50, lilianweng 2 (one-segment URLs, fix 4),
+registerspill 50; eugeneyan and mitchellh 0 (feed already complete); lucumr no sitemap (T-041).
+
+### Lessons
+- Real sitemaps were measured at planning time, but only the happy paths. The robots.txt and `www.` cases came
+  out of review; a one-line "what if this fetch fails / spells the host differently" pass over each new
+  network call would have caught them before the PR.
+- "Any document" in the plan was written then narrowed silently in the code. When the plan names a scope
+  ("any source"), the test should use that scope (another feed's document), not the easy one.

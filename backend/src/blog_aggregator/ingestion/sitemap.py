@@ -41,20 +41,25 @@ def robots_sitemaps(robots: bytes) -> list[str]:
     return re.findall(r"(?im)^\s*sitemap:\s*(\S+)", text)
 
 
+def host(url: str) -> str:
+    """Lowercase host without `www.`: a feed and its sitemap may disagree on it."""
+    return urlsplit(url.strip()).netloc.lower().removeprefix("www.")
+
+
 def page_key(url: str) -> str:
     """Host and path, so one post's URL spellings across feed and sitemap compare equal."""
-    parts = urlsplit(url.strip())
-    return parts.netloc.lower() + "/" + "/".join(_segments(parts.path))
+    return host(url) + "/" + "/".join(_segments(urlsplit(url.strip()).path))
 
 
 def path_shape(url: str) -> tuple[str, str, int] | None:
     """Host, first path segment with digits as 0, and depth: posts of one blog share it, its tag,
-    archive and about pages mostly don't. None for the home page."""
-    parts = urlsplit(url.strip())
-    segments = _segments(parts.path)
+    archive and about pages mostly don't. None for the home page. One-segment paths share one
+    shape (`/my-post/`): the segment is the slug, and the article checks drop `/about`."""
+    segments = _segments(urlsplit(url.strip()).path)
     if not segments:
         return None
-    return parts.netloc.lower(), re.sub(r"\d", "0", segments[0]), len(segments)
+    first = re.sub(r"\d", "0", segments[0]) if len(segments) > 1 else ""
+    return host(url), first, len(segments)
 
 
 def dated_before(url: str, year: int, month: int) -> bool:

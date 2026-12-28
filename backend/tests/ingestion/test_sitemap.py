@@ -48,6 +48,7 @@ def test_page_key_ignores_doubled_slashes_index_html_trailing_slash_and_scheme()
     assert page_key("https://hamel.dev/blog/posts/k8s/index.html") == page_key(
         "https://hamel.dev/blog/posts/k8s/"
     )
+    assert page_key("https://www.a.com/p/x") == page_key("https://a.com/p/x")
 
 
 def test_path_shape_matches_posts_of_the_same_layout_only() -> None:
@@ -62,6 +63,11 @@ def test_path_shape_matches_posts_of_the_same_layout_only() -> None:
         assert path_shape(page) != post
     assert path_shape("https://s.net/") is None
     assert path_shape("https://other.net/2024/Jan/5/slug/") != post
+    assert path_shape("https://www.s.net/2024/Jan/5/slug/") == post
+
+
+def test_one_segment_posts_share_a_shape() -> None:
+    assert path_shape("https://ghost.io/my-first-post/") == path_shape("https://ghost.io/another/")
 
 
 def test_dated_before_reads_year_and_month_from_the_path() -> None:

@@ -2,7 +2,7 @@ from collections.abc import Collection
 from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import Select, func, select
+from sqlalchemy import Select, func, or_, select
 from sqlalchemy.orm import Session, contains_eager, undefer
 
 from blog_aggregator.models import Document, DocumentSource, Feed, FeedStatus, Triage
@@ -84,6 +84,17 @@ class DocumentRepo:
 
     def urls(self, feed_id: int) -> list[str]:
         return list(self._session.scalars(select(Document.url).where(Document.feed_id == feed_id)))
+
+    def urls_on_host(self, host: str) -> list[str]:
+        """URLs of every document on `host` or `www.host`, in any feed or none."""
+        patterns = [f"%://{h}/%" for h in (host, f"www.{host}")] + [
+            f"%://{h}" for h in (host, f"www.{host}")
+        ]
+        return list(
+            self._session.scalars(
+                select(Document.url).where(or_(*(Document.url.like(p) for p in patterns)))
+            )
+        )
 
     def pending_link_extraction(self, since: datetime) -> list[Document]:
         """Active feeds' articles published on or after `since` whose links aren't extracted yet.

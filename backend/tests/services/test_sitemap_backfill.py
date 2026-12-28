@@ -119,6 +119,31 @@ def test_robots_sitemaps_and_sitemap_indexes_are_followed(session: Session, feed
     assert SITE + "sitemap.xml" not in web.requested
 
 
+def test_sitemap_xml_is_tried_when_the_robots_sitemaps_are_missing(
+    session: Session, feed: Feed
+) -> None:
+    web = FakeWeb(
+        {
+            SITE + "robots.txt": f"Sitemap: {SITE}gone.xml\n".encode(),
+            SITE + "sitemap.xml": urlset(NEW),
+            NEW: page(),
+        }
+    )
+
+    assert backfill(session, web, feed).new == 1
+
+
+def test_a_robots_txt_that_fails_to_load_is_retried_next_time(session: Session, feed: Feed) -> None:
+    def handle(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(503 if request.url.path == "/robots.txt" else 404)
+
+    client = FeedClient(httpx.Client(transport=httpx.MockTransport(handle)))
+
+    with pytest.raises(BackfillFailedError):
+        IngestionService(session, client).backfill_by_id(feed.id)
+    assert feed.backfill_state == {}
+
+
 def test_each_call_fetches_at_most_a_batch_and_the_next_resumes(
     session: Session, feed: Feed, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -199,6 +224,32 @@ def test_a_held_url_spelled_differently_is_not_fetched(
 
     assert backfill(session, web, feed).new == 0
     assert NEW not in web.requested
+
+
+def test_a_post_held_under_another_feed_is_not_fetched(
+    session: Session,
+    feed: Feed,
+    make_feed: Callable[..., Feed],
+    make_document: Callable[..., Document],
+) -> None:
+    other = SITE + "2024/03/01/other/"
+    make_document(make_feed(status=FeedStatus.CANDIDATE), url=NEW, source=DocumentSource.LINK)
+    make_document(make_feed(), url="https://www.blog.example.com/2024/03/01/other/")
+    web = FakeWeb({SITE + "sitemap.xml": urlset(NEW, other), NEW: page(), other: page()})
+
+    assert backfill(session, web, feed).new == 0
+    assert {NEW, other} & set(web.requested) == set()
+
+
+def test_a_post_whose_key_the_feed_already_uses_is_skipped_not_retried(
+    session: Session, feed: Feed, make_document: Callable[..., Document]
+) -> None:
+    # e.g. FeedBurner: the entry's guid is the post URL, its link a redirect URL
+    make_document(feed, url="https://feeds.example.com/~r/blog/1", dedupe_key=NEW.rstrip("/"))
+    web = FakeWeb({SITE + "sitemap.xml": urlset(NEW), NEW: page()})
+
+    assert backfill(session, web, feed).new == 0
+    assert feed.backfill_state == {"pending": [], "done": True}
 
 
 def test_a_later_refresh_entry_for_the_post_updates_it_instead_of_adding_one(

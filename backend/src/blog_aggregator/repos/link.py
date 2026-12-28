@@ -53,6 +53,8 @@ class DocumentLinkRepo:
 
     def link_to(self, urls: Collection[str], document_id: int) -> None:
         """Points every non-article row for these URLs at a document stored after they settled."""
+        # Not only `skipped`: a row whose URL is now a held article is right whatever it said
+        # before, and a skip-list URL can't be one.
         self._session.execute(
             update(DocumentLink)
             .where(DocumentLink.url.in_(urls), DocumentLink.status != LinkStatus.ARTICLE)
