@@ -97,3 +97,30 @@ Dropped:
   function. Four reviewers caught what a glance at the diff should have.
 - Edge values (empty, unparsable) belong in the first test table. The plan named the unparsable case but the
   first test pass skipped it.
+
+## Manual QA
+### Walkthrough
+1. [ ] With `make dev` + `make dev-fe` running, open `/articles/1885` (lucumr, "Endings and beginnings"). Expected:
+   the body text and its links show as before.
+2. [ ] Hover or click a link to another lucumr post in the body (e.g. "a language for nobody"). Expected: it opens
+   `https://lucumr.pocoo.org/2026/12/13/a-language-for-nobody/` in a new tab, not a `localhost` page.
+3. [ ] Open `/articles/26` (Hamel, benchmarks). Expected: the images in the body show (before this change they
+   were broken), and scrolling down loads the rest.
+4. [ ] Click a footnote link in any article that has them. Expected: it jumps within the page, in the same tab.
+
+### /qa checks
+The fixture feeds have no relative links, so `/qa` adds one document to the QA DB (after `make seed-fixtures`)
+with `url` `https://site.example/blog/posts/this-post/` and a body containing: a root-relative link
+(`/2026/12/13/post/`), a path-relative link (`../../other/`), a relative image (`images/a.png`), a
+protocol-relative image (`//cdn.example/b.png`), a `#fn1` footnote link with its target, an empty `href=""`
+link, and an absolute link.
+1. [ ] The root- and path-relative links render as `https://site.example/2026/12/13/post/` and
+   `https://site.example/blog/other/`, each with `target="_blank"` and `rel="noopener noreferrer"`.
+2. [ ] Both images render with absolute `src` (`https://site.example/blog/posts/this-post/images/a.png`,
+   `https://cdn.example/b.png`) and `loading="lazy"`; the page's own requests go to `site.example`/`cdn.example`,
+   never to `localhost/.../images/a.png`.
+3. [ ] The `#fn1` link keeps `href="#fn1"` with no `target`; clicking it stays on `/articles/<id>` and scrolls to
+   the footnote.
+4. [ ] The empty `href=""` link stays empty, and the absolute link is unchanged.
+5. [ ] A fixture article (murat) still renders its body as before: text, links, no layout change.
+6. [ ] No console errors or warnings on either article page (broken-image 404s on the made-up hosts excepted).
