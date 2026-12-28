@@ -2,7 +2,7 @@
 id: T-042
 title: "Footnote links in article bodies don't jump: ingestion strips ids"
 milestone: —
-status: todo
+status: in-progress
 blocked_by: []
 ---
 
@@ -34,3 +34,41 @@ relative and out of `target="_blank"`), for new and already stored articles.
 
 ## Out of scope
 - Footnote popovers or other footnote UI.
+
+## Plan
+User-visible: clicking a footnote marker or an in-page heading link in an article scrolls to its target, in the
+same tab, for new articles and the ones already stored. Nothing else changes (text, excerpts and word counts
+don't depend on ids). Resolves no `Q-`/`D-` question.
+
+Draft points settled by checking the data (2026-12-28, main's DB copy): re-cleaning all 1894 stored raw bodies
+with `id` kept gives 2444 distinct ids in 163 articles, and none is `root`, a MUI id (`mui-*`, `:r*:`), or a
+DOM-clobbering name (`location`, `cookie`, ...). So ids stay as written, no prefixing (draft point 1 → (a)).
+DOMPurify keeps `id` by default; its default `SANITIZE_DOM` already drops clobbering ids, and
+`SANITIZE_NAMED_PROPS` would prefix ids without rewriting the `#` hrefs, so it stays off (draft point 3: no
+change, pinned by a test). The app bar is `position="static"`, so no `scroll-margin-top` is needed.
+
+1. **Keep ids at ingestion.** `ingestion/content.py`: one `clean_html(raw)` that calls `nh3.clean` with the
+   default attributes plus `id` on every tag and `name` on `<a>`; `from_html` and `process` use it.
+   Tests (`tests/ingestion/test_content.py`): a footnote's `id` (`fn:1` on an `<li>`, `footnote-1` on a `<div>`)
+   and its backlink's `href="#fn:1"` survive `from_html`; an old-style `<a name="x">` keeps `name`; scripts and
+   `on*` attributes are still stripped (an `id` doesn't open anything else).
+2. **Backfill stored articles.** Alembic data migration (no schema change): for each `document` with
+   `content_raw_html`, set `content_html = clean_html(content_raw_html)`; downgrade is a no-op (ids are
+   harmless). Test (`tests/migrations/test_migrations.py`, the T-017/year-1 pattern): a row inserted at the
+   previous head with a footnote in `content_raw_html` and an id-less `content_html` has the id after
+   `upgrade head`; a row with no raw body keeps its `content_html` as is.
+3. **Frontend pins it.** `frontend/src/features/articles/ArticleContent.test.tsx` (new, RTL): rendered article
+   HTML keeps `id="fn:1"` on the target, and `<a href="#fn:1">` stays relative with no `target`. Expected to
+   pass on first run (DOMPurify defaults); it guards against a sanitizer config change. No component change.
+4. **Verify on real data.** `make migrate` on the worktree DB; `/articles/1386`, `1610`, `1605`, `1900` have
+   their targets in `content_html` (sqlite query) and clicking a marker scrolls (Manual QA).
+
+### Open points
+1. **Backfill as an Alembic data migration that imports `clean_html` from app code.** (a) migration imports
+   `clean_html`; (b) migration copies the nh3 call inline; (c) a one-off make target instead.
+   **Recommend: (a).** It runs once on every checkout's DB with `make migrate` (precedent: T-017 refetch,
+   year-1 dates). Importing app code means a later change to the cleaner changes what this migration would do,
+   but only on DBs that skipped it, and "clean with today's rules" is the right result there anyway. (b)
+   duplicates the allow-list; (c) needs remembering in every worktree.
+
+No architecture exceptions needed.
