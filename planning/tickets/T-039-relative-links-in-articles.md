@@ -2,7 +2,7 @@
 id: T-039
 title: "Relative links and images in article bodies point at the app"
 milestone: —
-status: todo
+status: in-progress
 blocked_by: []
 ---
 
@@ -33,3 +33,31 @@ DB is reached through the page's Links / Linked from lists, not by rewriting bod
 
 ## Out of scope
 - Rewriting body links to in-app `/articles/N` pages.
+
+## Plan
+Checked 2026-12-28 against the local DB: 43 articles have a relative `href`, 29 a relative `src` (root-relative
+`/assets/...`, and Hamel's path-relative `images/x.png`, `../../../blog/posts/...`), none a relative `srcset`
+or `poster`. Resolving Hamel's samples against the document `url` with standard URL rules lands on the right pages.
+
+1. **Resolve relative URLs at render time.** `features/articles/articleHtml.ts`: a `resolveUrls(root, baseUrl)`
+   next to `tidySpacing`, rewriting every `href` and `src` to `new URL(value, baseUrl).href`. In-page `#` links
+   are left alone (the `target="_blank"` hook depends on that prefix), and a value `new URL` can't parse is kept
+   as written. `ArticleContent` takes the document `url` and runs it after DOMPurify; `routes/article.tsx` passes
+   `doc.url`. Tests (`articleHtml.test.ts`):
+   - a root-relative link (`/2026/12/13/post/`) becomes `https://site/2026/12/13/post/`
+   - a path-relative link (`../other/`) and a relative image (`images/a.png`) resolve against the article's path
+   - a `#fn1` link stays `#fn1`; absolute, protocol-relative and `mailto:` links are unchanged
+   - `<source src>` / `<video src>` resolve too (any element with `src`)
+2. **Verify** in the running app: `/articles/1885` (lucumr) links go to lucumr.pocoo.org; a Hamel article with
+   `images/...` shows its images.
+
+User-visible: links and images in article bodies work. No backend, API or data change; stored `content_html`
+stays as the feed sent it.
+
+Decided here (one clear answer, not open points):
+- **Where:** frontend at render time (lean (a)). It fixes every stored article with no backfill and keeps one
+  place that prepares article HTML for display; link extraction already resolves on its own side.
+- **`srcset`:** not resolved. No stored article has a relative one; add it here if one turns up.
+
+### Open points
+None. No architecture exceptions needed; this takes both draft leans.
