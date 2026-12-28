@@ -133,3 +133,34 @@ No architecture exceptions needed.
   override silently removed two attributes, and a test asserting only what was added couldn't see it.
 - When a change makes something work that was dead before (footnote links), ask what new user paths it opens
   (history, Back) at plan time. That would have made open point 2 a plan question instead of an early stop.
+
+## Manual QA
+### Walkthrough
+1. [ ] With `make dev` + `make dev-fe` running in this worktree (its DB already migrated), open `/articles/1386`
+   (Colin Breck, "When Impressive Performance Gains Do Not Matter") and scroll to the first footnote marker.
+   Click it. Expected: the page jumps to footnote 1 at the bottom, in the same tab, with `#fn1` in the URL.
+2. [ ] Press the browser's Back. Expected: you are back at the marker, where you were reading, not at the top.
+3. [ ] Open `/articles/1610` ("What Makes Art Great?", Substack footnotes) and click a marker, then the
+   footnote's own number to return. Expected: both jumps scroll; one more Back from there steps back through
+   them (accepted, open point 2).
+4. [ ] Open `/articles/1900` and click a "details" link in the body. Expected: it scrolls to that section
+   heading (e.g. "Evolution of scope").
+
+### /qa checks
+`/qa` runs on its own stack with a copy of this worktree's migrated DB (real articles with footnotes; the
+fixture feeds have none), never `data/app.db` itself.
+
+1. [ ] `GET /api/documents/1386` returns `content_html` containing `id="fn1"`, and `1605` contains `id="fn:1"`.
+2. [ ] Clicking the first footnote marker in `/articles/1386`, `1605` and `1610` moves scroll down to the
+   target, which is in the viewport; the URL keeps `/articles/<id>` plus the hash, and no new tab opens.
+3. [ ] Browser Back after each jump restores the scroll position from before the click, and the marker is in
+   view.
+4. [ ] In `/articles/1605`, the footnote's `↩` back-link scrolls back to its marker.
+5. [ ] In `/articles/1900`, a `#evolution-of-scope` link scrolls to the "Evolution of scope" heading.
+6. [ ] The app's Back link after a footnote jump and a browser Back leaves the article for the page it came
+   from (opened from `/feeds`).
+7. [ ] Opening an article from a list starts at the top, and external links in the body still have
+   `target="_blank"` and `rel="noopener noreferrer"`.
+8. [ ] `/articles/26` keeps `title="Click image to enlarge."` on its image links (the attribute review found
+   dropped).
+9. [ ] No console errors or warnings on these pages (broken third-party images excepted).
