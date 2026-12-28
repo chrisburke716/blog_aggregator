@@ -246,6 +246,25 @@ scores the post-cutoff articles it adds (a few hundred in the first hour; Simon 
 5. [ ] Open the hamel feed page (`/feeds/2`). Expected: older blog posts appear, not his undated "notes" pages.
 
 ### /qa checks
+/qa run 2026-12-28 at e79c72e (re-run after the QA check 3 fix; QA stack on a fresh copy of the worktree DB, real network; check 6 on a second copy, one poller tick):
+1. [x] `curl -X POST /api/feeds/2/backfill` (hamel) on the DB copy: 200 with `new` > 0; repeat until `new` is 0
+   and `backfill_state.done` is true (`sqlite3`); a further call is 200 `{"new": 0}` and fetches nothing. (QA: 200 `new` 16, 20, 8, then 0; `done` true after the third; the next call 200 in 0.001 s, no fetch)
+2. [x] `curl -X POST /api/feeds/3/backfill` (lucumr): 409 `{"detail": "Feed has no sitemap or Blogger archive"}`;
+   `POST /api/feeds/9999/backfill`: 404. (QA: 409 `{"detail":"Feed has no sitemap or Blogger archive"}`; 9999 → 404 `{"detail":"Feed not found"}`)
+3. [x] After backfilling feeds 2, 5, 6, 8, 11 (a few calls each): every `source='sitemap'` document has a
+   `published_at` on or after 2022-11-01 (none null), and no two documents share a URL ignoring scheme, `www.`
+   and a trailing `/`. (QA: 547 `sitemap` documents (hamel 44, raschka 58, huyenchip 3, interconnects 276, lilianweng 2, registerspill 164), earliest 2022-11-04, 0 null, 0 before the cutoff; 0 duplicate URLs ignoring scheme, `www.` and trailing `/`, across the whole DB; the trilliumlabs cross-post isn't stored)
+4. [x] A backfilled article in the browser (`/articles/<id>` of a `sitemap` document): title, date and body
+   render, no console errors (relative links and images pointing at the app are T-039, not this ticket). (QA: `/articles/2281` "Join my new subscriber chat", "Interconnects AI · Nathan Lambert · Nov 10, 2022", full body; console empty; /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-6/screens/4-article.png)
+5. [x] Re-matched links: `document_link` rows whose `target_document_id` is a `sitemap` document exist after the
+   backfills (count them); one citing article's Links list in the UI shows the backfilled post. (QA: 105 link rows → 69 `sitemap` documents; `/articles/29` Links list shows "P2: Modern IR Evals For RAG · Hamel's Blog · Jul 2, 2025" (doc 1939, backfilled); /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-6/screens/5-links.png)
+6. [x] Poller on (`BLOG_AGG_POLL_FEEDS=true`, a fresh DB copy): after the first tick, the log shows sitemap
+   backfill lines for the feeds with sitemaps, `backfill_state.pending` shrinks by at most 50 per feed per tick,
+   and the tick's refresh, link and scoring steps still run. (QA: one tick on a fresh copy: `sitemap backfill` lines for feeds 2 (16 new, 70 left), 4 (50, 5434 left), 5 (49, 10 left), 6, 7, 8 (49, 324 left), 9, 10, 11 (50, 114 left); `feed 3: no sitemap, no backfill`; no batch above 50; link resolution ran after (92 log lines); tick 162 s. Scoring not run: no decision client, to spend nothing)
+7. [x] `/feeds` and the feed list in the UI: backfilled posts show under their feed in All feeds and the feed's
+   page counts; no layout change. (QA: `/feeds/8` newest first, layout unchanged; API `feed_id=8` reaches back to 2024-06-18 by item 200 (backfilled posts); no console errors; /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-6/screens/7-feed.png, /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-6/screens/7b-allfeeds.png)
+
+Earlier run:
 /qa run 2026-12-28 at 9aa20ca (QA stack on a copy of the worktree DB, real network; check 6 on a second copy, one poller tick with no decision client):
 1. [x] `curl -X POST /api/feeds/2/backfill` (hamel) on the DB copy: 200 with `new` > 0; repeat until `new` is 0
    and `backfill_state.done` is true (`sqlite3`); a further call is 200 `{"new": 0}` and fetches nothing. (QA: 200 `new` 16, 20, 8, then 0 three times; `backfill_state` `{"pending": [], "done": true}` after the third; the done call took 0.03 s, no fetch)
