@@ -114,13 +114,15 @@ with `url` `https://site.example/blog/posts/this-post/` and a body containing: a
 (`/2026/12/13/post/`), a path-relative link (`../../other/`), a relative image (`images/a.png`), a
 protocol-relative image (`//cdn.example/b.png`), a `#fn1` footnote link with its target, an empty `href=""`
 link, and an absolute link.
-1. [ ] The root- and path-relative links render as `https://site.example/2026/12/13/post/` and
-   `https://site.example/blog/other/`, each with `target="_blank"` and `rel="noopener noreferrer"`.
-2. [ ] Both images render with absolute `src` (`https://site.example/blog/posts/this-post/images/a.png`,
+
+/qa run 2026-12-28 at c6c30c5:
+1. [x] The root- and path-relative links render as `https://site.example/2026/12/13/post/` and
+   `https://site.example/blog/other/`, each with `target="_blank"` and `rel="noopener noreferrer"`. (QA: both hrefs exactly as expected, both `_blank` + `noopener noreferrer`)
+2. [x] Both images render with absolute `src` (`https://site.example/blog/posts/this-post/images/a.png`,
    `https://cdn.example/b.png`) and `loading="lazy"`; the page's own requests go to `site.example`/`cdn.example`,
-   never to `localhost/.../images/a.png`.
-3. [ ] The `#fn1` link keeps `href="#fn1"` with no `target`; clicking it stays on `/articles/<id>` and scrolls to
-   the footnote.
-4. [ ] The empty `href=""` link stays empty, and the absolute link is unchanged.
-5. [ ] A fixture article (murat) still renders its body as before: text, links, no layout change.
-6. [ ] No console errors or warnings on either article page (broken-image 404s on the made-up hosts excepted).
+   never to `localhost/.../images/a.png`. (QA: `src`s as expected, both `lazy`; the only `.png` requests were to site.example and cdn.example)
+3. [x] The `#fn1` link keeps `href="#fn1"` with no `target`; clicking it stays on `/articles/<id>` and scrolls to
+   the footnote. (QA: `href="#fn1"`, no `target`/`rel`; click left URL at `/articles/12#fn1`, one tab, scrollY 3229)
+4. [x] The empty `href=""` link stays empty, and the absolute link is unchanged. (QA: `href=""`; absolute stays `https://other.example/a`)
+5. [x] A fixture article (murat) still renders its body as before: text, links, no layout change. (QA: `/articles/11` 25 paragraphs, absolute links unchanged; screenshot matches the usual layout)
+6. [x] No console errors or warnings on either article page (broken-image 404s on the made-up hosts excepted). (QA: only two `ERR_NAME_NOT_RESOLVED` for the made-up image hosts, plus the React DevTools hint)
