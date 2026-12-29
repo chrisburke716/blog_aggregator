@@ -117,10 +117,22 @@ Technical choices made here (not open points):
    *Settled 2026-12-29: (b), documented:* the probe numbers and the home-page/pagination idea go in D-10's
    row, the decision log and `docs/architecture.md`'s backfill section, so it can be picked up when a
    followed feed needs it.
+5. **Own-site skipped links to articles stored by the link service (found in step 4).** Backfilling
+   lucumr (73 posts) turned two of `/articles/1885`'s four skipped links into articles; the other two
+   (`the-final-bottleneck`, `the-center-has-a-bias`) were already stored as `link` documents, fetched
+   through other blogs' links (1963, 1971), so backfill skips them as held. 1885's own-site rows stay
+   `skipped` because `LinkService._settle` → `DocumentLinkRepo.set_status` updates only `pending` rows
+   ("a settled row ... was decided by its linking article and stays"), while T-040's `link_to` makes any
+   non-article row for a URL an article once that URL is stored. The DB holds 110 such stale `skipped`
+   rows (42 URLs, e.g. hamel.dev's own links to its posts). Options: (a) `_settle` also calls `link_to`
+   when it stores an article, plus a data migration repairing the existing rows (exact URL or with `/`);
+   (b) leave it, file a ticket; (c) only the repair, no code change.
+   **Recommend: (a).** One call in `_settle` and one `UPDATE`; it makes the two link paths follow the same
+   rule (T-040's), and without it the ticket's acceptance (1885's four links) can't be met. It changes
+   `set_status`'s documented rule for own-site skips, hence asking.
 
 No architecture exceptions needed.
 
-*Go-ahead 2026-12-29*
 
 ## Build log
 **Step 1** (2026-12-29): `ingestion/archive.py` (`archive_pages`, `index_pages`) and a `last_is_date` flag on
@@ -137,3 +149,8 @@ detail now reads "Feed has no sitemap, archive page or Blogger archive" (`schema
 
 **Step 3** (2026-12-29): migration `87c9cdc80bc7` resets `no_sitemap` feeds to `{}`. Red: the migration test
 saw the `no_sitemap` state unchanged before the revision existed.
+
+**Step 4** (2026-12-29, partial): worktree DB, migration applied, `backfill_by_id(3)` twice: 50 + 23 posts,
+2022-11-14 to 2026-09-05, all `archive`, none under 150 words, state `{"done": true, "source": "archive"}`.
+thorstenball.com (217) raises `BackfillUnsupportedError`. `/articles/1885`: 2 of 4 lucumr links now
+articles; the other 2 blocked on open point 5 (early stop).
