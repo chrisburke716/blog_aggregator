@@ -73,10 +73,40 @@ Technical choices made here (not open points):
    **Recommend: (a).** It finds lucumr's and needs no guessing; a site whose archive path doesn't say
    "archive" (`/posts/`) is missed either way. (c) costs two extra 404s per sitemap-less feed for sites that
    have an archive at a fixed path but don't link it, which is rare.
+   *Investigated 2026-12-29 (throwaway probe over the 13 followed and 1,213 suggested feeds; reads each
+   feed, its sitemaps (first 5), home page, the archive candidates and up to 5 index pages under each, and
+   counts post-shaped links found):*
+
+   | Result | Feeds |
+   |---|---|
+   | Sitemap with post-shaped URLs (T-040 covers) | 794 |
+   | Archive finds posts, (a) or (b) | 72 (1 followed: lucumr) |
+   | of which (a) home link | 58 (14 only by (a)'s rule... see below) |
+   | of which (b) fixed paths | 40 |
+   | (a) and (b) both | 26; (a) only 32, (b) only 14 |
+   | Unsupported: neither | 311 |
+   | Feed fetch failed during the probe | 49 (includes transient failures: thorstenball.com and til.simonwillison.net failed here but read fine in a smaller run) |
+
+   So (c) finds 72, (a) 58, (b) 40. Of the 72, 18 have a sitemap that lists no post-shaped URL (point 3).
+   Of the 311 unsupported, 293 are on their own domain (11 github.io, 7 medium.com); 246 list post-shaped
+   links on the home page (175 list 10 or more) and 36 link a `page/2`. Followed thorstenball.com is
+   unsupported (no sitemap, no archive, no post links on its home page).
+   **Revised recommend: (c).** 14 more feeds (24% more) for two extra fetches, once, per sitemap-less feed.
 2. **Which feeds.** (a) Every active feed with no sitemap, existing ones included (the migration resets the
    ones already marked `no_sitemap`), automatically on the poller, like T-040; (b) new feeds automatically,
    existing ones only via the endpoint.
    **Recommend: (a).** Same rule T-040 settled for sitemaps; the reset is what makes lucumr load at all.
    Candidates and paused feeds still only via the endpoint.
+   *Settled 2026-12-29: (a).*
+3. **A sitemap that lists no post (follows from the probe).** T-040 marks such a feed done with nothing
+   stored (`pending` empty); the probe found 18 feeds whose archive would work in that case. (a) An empty
+   post list after a full sitemap crawl falls back to the archive, like no sitemap; (b) keep sitemap-only.
+   **Recommend: (a).** One condition in the same listing step; the real crawl reads up to 100 sitemaps, so
+   it only triggers when the sitemap really has no posts (the probe read 5, so some of its 18 may have
+   posts deeper in).
+4. **Follow-up for the unsupported (not this ticket).** 246 of the 311 list posts on their home page, 36
+   with `page/2` pagination. (a) File a ticket for home-page and pagination backfill; (b) leave it until a
+   followed feed needs it (only thorstenball.com does today, and its home page lists no posts).
+   **Recommend: (b).** It's suggested feeds only; Suggestions already scores them from their feed entries.
 
 No architecture exceptions needed.
