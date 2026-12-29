@@ -76,6 +76,7 @@ Resolves no `Q-`/`D-`. Suggestions list (`/api/feeds/candidates`) unchanged (dra
    **Recommend: (a)**, as the ticket leans: keeps feeds one blog keeps coming back to; revisit (b) if still crowded.
    Data on 2026-12-29 (grown since the ticket): 1213 candidates; (a) leaves 385 and 722 edges, (b) 204 and 541.
    User asked for a mock of both on real data before deciding (scratchpad `t043-mock.html`).
+   *Settled 2026-12-29: (a), candidates cited at least twice.*
 2. **Where.** (a) fixed threshold in `FeedService.graph`; (b) `min_cited` query param + UI control.
    **Recommend: (a)**: the page has no filter controls and T-034 kept filtering out of scope.
    *Settled 2026-12-29: (a), fixed threshold in `FeedService.graph`.*
@@ -89,4 +90,6 @@ Resolves no `Q-`/`D-`. Suggestions list (`/api/feeds/candidates`) unchanged (dra
    *Settled 2026-12-29: (c), show every followed feed. Amends T-034's "only feeds on at least one edge".*
 
 No architecture exceptions needed.
+
+*Go-ahead 2026-12-29*
 
