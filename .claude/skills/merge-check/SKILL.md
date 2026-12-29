@@ -6,7 +6,8 @@ description: >
   match what the branch actually does, carry follow-ups to later tickets, run
   `make check`, then record a pass so the merge hook allows the merge. Edits
   docs and commits them; never merges. Required before merging: the
-  PreToolUse hook blocks merges of any PR head this skill has not passed.
+  PreToolUse hook blocks merges of any PR head this skill has not passed, and
+  pushes to main (allowed only for planning/-only changes) likewise.
   Use for "merge check", "ready to merge?", "wrap up this PR", /merge-check.
 ---
 
