@@ -1,8 +1,8 @@
 #!/bin/sh
 # PreToolUse hook: block PR merges whose head sha hasn't passed the merge-check skill.
-# Covers `gh pr merge` (Bash), the T3 pull_request_merge tool, and `git push` to main, which is
-# allowed only for planning/-only changes (feature work goes through a PR).
-# Not covered: merges done in the GitHub web UI, pushes from outside Claude.
+# Covers `gh pr merge` (Bash) and the T3 pull_request_merge tool. Also blocks every `git push` to main:
+# the GitHub ruleset rejects it anyway (PRs only), this just says so up front.
+# Not covered: merges done in the GitHub web UI.
 set -u
 input="$(cat)"
 tool="$(printf '%s' "$input" | jq -r '.tool_name')"
@@ -22,16 +22,8 @@ case "$tool" in
       [ -n "$refs" ] || refs="$(git branch --show-current)"
       main_ref="$(printf '%s\n' "$refs" | grep -E '(^|[:/])main$' | head -1)"
       [ -n "$main_ref" ] || exit 0
-      src="${main_ref%%:*}"
-      [ -n "$src" ] || src=HEAD
-      sha="$(git rev-parse --verify -q "$src^{commit}")" || {
-        echo "merge-check hook: couldn't resolve $src for a push to main." >&2; exit 2; }
-      git fetch -q origin main 2>/dev/null || true
-      other="$(git diff --name-only origin/main..."$sha" | grep -v '^planning/' | head -3)"
-      if [ -n "$other" ]; then
-        echo "Blocked: only planning/ changes go straight to main; feature work needs a PR. Outside planning/: $other" >&2
-        exit 2
-      fi
+      echo "Blocked: main takes changes only through PRs (planning-only ones auto-merge; see CLAUDE.md Workflow)." >&2
+      exit 2
     else
       merge_re='(^|[;&|(][[:space:]]*)gh[[:space:]]+pr[[:space:]]+merge([[:space:]]|$)'
       line="$(printf '%s\n' "$cmd" | grep -E "$merge_re" | head -1)"
