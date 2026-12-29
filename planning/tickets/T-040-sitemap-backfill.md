@@ -236,14 +236,14 @@ scores the post-cutoff articles it adds (a few hundred in the first hour; Simon 
 `/qa` runs on a copy of this DB.
 
 ### Walkthrough
-1. [ ] `make dev`, and watch its log for a few minutes. Expected: lines like `feed 8 sitemap backfill: 50 new,
+1. [x] `make dev`, and watch its log for a few minutes. Expected: lines like `feed 8 sitemap backfill: 50 new,
    324 left` within the first tick, and `feed 3: no sitemap, no backfill` for lucumr; refreshes still log as usual.
-2. [ ] Open the Interconnects feed page (`/feeds/8`). Expected: posts from 2023-2025 under the recent ones, newest
+2. [x] Open the Interconnects feed page (`/feeds/8`). Expected: posts from 2023-2025 under the recent ones, newest
    first; nothing dated before November 2022.
-3. [ ] Open one of those older posts. Expected: its title, date and full body, like a feed article.
-4. [ ] After the next tick or two, open Suggestions. Expected: some backfilled posts appear, scored, among the
+3. [x] Open one of those older posts. Expected: its title, date and full body, like a feed article.
+4. [x] After the next tick or two, open Suggestions. Expected: some backfilled posts appear, scored, among the
    others.
-5. [ ] Open the hamel feed page (`/feeds/2`). Expected: older blog posts appear, not his undated "notes" pages.
+5. [x] Open the hamel feed page (`/feeds/2`). Expected: older blog posts appear, not his undated "notes" pages.
 
 ### /qa checks
 /qa run 2026-12-28 at e79c72e (re-run after the QA check 3 fix; QA stack on a fresh copy of the worktree DB, real network; check 6 on a second copy, one poller tick):
