@@ -112,3 +112,5 @@ Your `make dev` DB in this worktree is already migrated. In the main checkout th
    console errors. (QA: no `<iframe` in main text on `/feeds/2` or `/articles/26`; console clean; /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-1/screens/4-hamel-feed.png, 4-article-26.png)
 5. [x] UI on that DB: article 5070 still shows the `<iframe style="max-width: 100%" …` code block as text. (QA: code block renders the `<iframe …>` text; /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-1/screens/5-article-5070-code.png)
 6. [x] Fixture seed on an empty DB (`make seed-fixtures`): no `excerpt` in `GET /api/documents` contains `<`. (QA: 200; 11 documents, 0 excerpts containing `<`)
+
+Explainer: ~/explainers/2026-12-29-T-037-noscript-excerpts.html at 380c8e3
