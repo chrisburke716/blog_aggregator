@@ -71,7 +71,7 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | [T-038](tickets/T-038-feed-fetch-progress.md) | Show background feed fetching after Follow / Add feed | — | todo | — |
 | [T-039](tickets/T-039-relative-links-in-articles.md) | Relative links and images in article bodies point at the app | — | done | — |
 | [T-040](tickets/T-040-sitemap-backfill.md) | Sitemap backfill for feeds that only carry recent posts | — | done | — |
-| [T-041](tickets/T-041-archive-page-backfill.md) | Archive-page backfill for sites without a sitemap | — | todo | — |
+| [T-041](tickets/T-041-archive-page-backfill.md) | Archive-page backfill for sites without a sitemap | — | in-progress | — |
 | [T-042](tickets/T-042-footnote-anchors.md) | Footnote links in article bodies don't jump: ingestion strips ids | — | done | — |
 | [T-043](tickets/T-043-graph-hide-single-link-feeds.md) | Graph view: hide suggested feeds linked only once | — | todo | — |
 
