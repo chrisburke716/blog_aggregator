@@ -17,6 +17,10 @@ and it never changes application code: a code problem is reported, not fixed.
 ## 1. Resolve the target
 
 - Argument is a PR number/URL, or nothing (the current branch's PR).
+- **Direct to main** (no PR): planning-only work (every changed file under
+  `planning/`) may be committed on `main` and pushed without a PR. The target
+  is `origin/main..HEAD` on `main`; skip the PR description item. If anything
+  outside `planning/` changed, stop: that work needs a branch and a PR.
 - `gh pr view <n> --json number,title,body,headRefName,headRefOid,baseRefName`.
 - Check out the PR branch if it isn't checked out. Stop if the working tree
   has uncommitted changes that aren't yours: ask the user.
@@ -78,20 +82,22 @@ user decision and ask once, at the end of this step.
 ## 3. Verify and commit
 
 1. Run `make check`. If it fails, stop: report the failure and do not record
-   a pass.
+   a pass. Direct to main: skip it (nothing it covers changed) and say so.
 2. Commit doc changes on the branch (message: "Merge check: update docs for
-   <id>") and push. Working tree must be clean afterwards.
+   <id>") and push. Working tree must be clean afterwards. Direct to main:
+   commit but don't push; the push is the merge, done after step 4.
 
 ## 4. Record the pass
 
-Only when step 3 succeeded and the tree is clean and pushed:
+Only when step 3 succeeded and the tree is clean and pushed (direct to main:
+clean, not yet pushed):
 
 ```sh
 .claude/hooks/record-merge-check.sh
 ```
 
 This records the current `HEAD` sha. The merge hook allows a merge only when
-the PR's head sha has a record, so any later commit (including this skill's
+the PR's head sha (or, for a push to `main`, the pushed sha) has a record, so any later commit (including this skill's
 own doc commit, which is why it runs after it) needs a new merge check.
 
 ## 5. Report

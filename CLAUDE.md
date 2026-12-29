@@ -93,6 +93,10 @@ test behavior through public methods, every bug fix adds a test. LLM evals are s
    A PreToolUse hook blocks merges of any PR head that hasn't passed it.
 8. The user decides when to merge.
 
+Planning-only work (every changed file under `planning/`: new tickets, tracker edits) can skip the branch and PR:
+commit on `main`, run `/merge-check`, then push. It still needs the merge-check; the hook blocks pushes to `main`
+that touch anything outside `planning/` or haven't passed it. Feature work always goes through a PR.
+
 ## Keeping the tracker honest
 - Ticket status lives in the ticket's front matter and in its `TRACKER.md` row. Keep both in step.
 - A decision made while working (a library swap, a new convention, a design change) gets a dated row in the
