@@ -58,10 +58,14 @@ Build steps (only if open point 1 is settled as "fix"):
      failure.
    - **Recommend: fix.** The ticket's bar isn't met, but the fix is two lines. GitHub's CI runners have fewer
      cores than this machine, and a load flake costs a re-run plus debugging time each time it happens.
+   - *Settled 2026-12-29: fix.*
 2. **Suite-wide or just these two tests?**
    - Suite-wide: `asyncUtilTimeout` in setup, `testTimeout` in the vitest config.
    - Only these two: pass `{ timeout }` to their `findBy` and the test call.
    - **Recommend: suite-wide.** The cause is the first test in any file, not these two. The ticket already
      names it as the smaller honest fix.
+   - *Settled 2026-12-29: suite-wide.*
 
 No architecture exceptions needed.
+
+*Go-ahead 2026-12-29*
