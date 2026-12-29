@@ -128,3 +128,22 @@ Dropped:
 - The mock from real data (one script, ~5 minutes) settled the rule faster than the counts table; worth offering
   at the plan gate for any visual threshold.
 
+## Manual QA
+### Walkthrough
+1. [ ] Open `/graph` (from the app bar) at this worktree's `make dev-fe` URL. Expected: far fewer orange
+   (not followed) dots than before, about 385 on current data, and all 13 followed feeds labelled.
+2. [ ] Hover a few small orange dots. Expected: each is a feed linked to by two or more articles; none with a
+   single link.
+3. [ ] Click an orange dot. Expected: its feed page opens, with Follow.
+4. [ ] Open Suggested feeds in the sidebar ("Show all"). Expected: the full list as before, including feeds cited
+   once that the graph now hides.
+
+### /qa checks
+1. [ ] `curl /api/feeds/graph` on real data: every `candidate` node has `cited` ≥ 2; every edge's `target` is a
+   node; every `active`/`paused` feed is a node.
+2. [ ] `curl /api/feeds/candidates` count matches the DB's candidate feeds (the suggestions list is unchanged).
+3. [ ] With fixture feeds only (`make seed-fixtures`, no links): `/graph` shows "No feed links to show yet: a feed
+   appears here once articles from feeds you follow link to it twice."
+4. [ ] `/graph` on real data: the canvas fits the window, the linked cluster isn't shrunk to a speck by
+   unconnected dots, no console errors.
+
