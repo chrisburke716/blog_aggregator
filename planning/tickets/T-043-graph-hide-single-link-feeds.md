@@ -149,6 +149,10 @@ Dropped:
    unconnected dots, no console errors. (QA: 1400x900, cluster fills about a third of the canvas, all followed feeds labelled and linked, none unconnected on this data; console clean; /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-2/screens/4-graph.png)
 
 
+/qa re-run 2026-12-29 at edf631a (after merging main, with T-036/T-037/T-041): all 4 pass. Real-data copy
+(migrated): 13 followed + 397 candidates (min `cited` 2), 747 edges, all endpoints are nodes; candidates list 1254 =
+DB's 1254; empty-state text shown on fixtures; canvas fits, console clean.
+
 Explainer: ~/explainers/2026-12-29-T-043-graph-hide-single-link-feeds.html at c14636a
 
 ## Carried over
