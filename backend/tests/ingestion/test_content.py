@@ -83,3 +83,29 @@ def test_footnote_targets_keep_their_ids_so_in_page_links_jump() -> None:
     ):
         assert kept in html
     assert "onclick" not in html
+
+
+# Google Tag Manager's no-JS snippet, as it appears in hamel.dev's <description> HTML.
+GTM_NOSCRIPT = (
+    '<noscript><iframe height="0" src="https://www.googletagmanager.com/ns.html?id=GTM-X"'
+    ' style="display:none;visibility:hidden" width="0"></iframe></noscript>'
+)
+
+
+def test_noscript_tracker_snippet_never_shows_as_text_in_full_posts() -> None:
+    result = process(_entry(summary_html=GTM_NOSCRIPT + "<p>Background " + "word " * 150 + "</p>"))
+    assert result.status is ContentStatus.FULL
+    for field in (result.excerpt, result.text, result.html):
+        assert field is not None
+        assert "iframe" not in field and "googletagmanager" not in field
+    assert result.excerpt is not None and result.excerpt.startswith("Background word")
+
+
+def test_noscript_tracker_snippet_never_shows_in_stub_excerpts() -> None:
+    result = process(_entry(summary_html=GTM_NOSCRIPT + "<p>Slides from a talk.</p>"))
+    assert result.excerpt == "Slides from a talk."
+
+
+def test_escaped_markup_in_code_still_shows_as_text() -> None:
+    result = from_html("<pre>&lt;iframe src=&quot;x&quot;&gt;</pre>", ContentStatus.FULL)
+    assert result.text == '<iframe src="x">'

@@ -21,6 +21,9 @@ _ATTRIBUTES = {
     "*": {"id", "lang", "title"},
     "a": nh3.ALLOWED_ATTRIBUTES["a"] | {"name"},
 }
+# nh3 keeps <noscript> content as escaped text, so trackers' no-JS <iframe>s (hamel.dev's Google
+# Tag Manager) would show as literal markup. Drop it with its content, like nh3's script/style.
+_DROP_WITH_CONTENT = {"script", "style", "noscript"}
 
 
 @dataclass(frozen=True)
@@ -58,7 +61,7 @@ def from_html(raw: str, status: ContentStatus, excerpt: str | None = None) -> Pr
 
 
 def clean_html(raw: str) -> str:
-    return nh3.clean(raw, attributes=_ATTRIBUTES)
+    return nh3.clean(raw, attributes=_ATTRIBUTES, clean_content_tags=_DROP_WITH_CONTENT)
 
 
 class _TextExtractor(HTMLParser):
