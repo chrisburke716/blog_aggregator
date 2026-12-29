@@ -211,7 +211,7 @@ backfill (step 4), so the walkthrough uses it as is.
 Run `make dev` and `make dev-fe` in this worktree, and open the frontend URL `make dev-fe` prints.
 1. [x] Feeds → lucumr (Armin Ronacher's Thoughts and Writings): the list now goes back to November 2022 (73 more posts than before), each with a title and date.
 2. [x] Open `/articles/1885` ("Endings and Beginnings"): in its Links list, all four lucumr posts (`the-final-bottleneck`, `the-center-has-a-bias`, `americans-only`, `the-coming-loop`) show as articles you can open, not as skipped links.
-3. [ ] All feeds (`/feeds`, newest first), a few pages in (2024–2023): older lucumr posts appear among the other feeds' posts from the same months.
+3. [x] All feeds (`/feeds`, newest first), a few pages in (2024–2023): older lucumr posts appear among the other feeds' posts from the same months.
 
 ### /qa checks
 /qa run 2026-12-29 at 3db2918:
