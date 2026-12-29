@@ -2,7 +2,7 @@
 id: T-042
 title: "Footnote links in article bodies don't jump: ingestion strips ids"
 milestone: —
-status: in-progress
+status: done
 blocked_by: []
 ---
 
@@ -18,16 +18,11 @@ survive in `content_html`, while `content_raw_html` still has them. Examples: `/
 Clicking a footnote or in-page heading link scrolls to its target, in the same tab (T-039 keeps `#` links
 relative and out of `target="_blank"`), for new and already stored articles.
 
-## Scope (to settle at /plan-ticket)
+## Scope
 - Let nh3 keep `id` (and `name` on `<a>`) in `from_html`.
 - Re-clean stored articles from `content_raw_html` so the existing ones get their targets back.
 - A test that a footnote's `id` survives ingestion.
-5. **Back returns to the reading position.** In the browser (worktree stack), open a footnoted article, scroll
-   to a marker, click it, press Back: the marker is back in view, not the top of the page. If it lands at the
-   top, set `scrollRestoration: true` in `frontend/src/router.ts` and re-check; also check that opening an
-   article from a list still starts at the top. jsdom can't scroll, so this is a Manual QA check, not a unit test.
-
-### Open points (draft, with leans)
+### Draft points (settled in the plan below)
 1. **Id collisions with the app page.** Feed ids land in the app's DOM (`id="root"`, MUI-generated ids).
    (a) keep ids as-is; (b) prefix them (`id="a-fn1"`) and rewrite `#` hrefs to match at render time. Lean (b) if
    any stored id collides with one the app uses, else (a).
@@ -66,6 +61,10 @@ change, pinned by a test). The app bar is `position="static"`, so no `scroll-mar
    pass on first run (DOMPurify defaults); it guards against a sanitizer config change. No component change.
 4. **Verify on real data.** `make migrate` on the worktree DB; `/articles/1386`, `1610`, `1605`, `1900` have
    their targets in `content_html` (sqlite query) and clicking a marker scrolls (Manual QA).
+5. **Back returns to the reading position.** In the browser (worktree stack), open a footnoted article, scroll
+   to a marker, click it, press Back: the marker is back in view, not the top of the page. If it lands at the
+   top, set `scrollRestoration: true` in `frontend/src/router.ts` and re-check; also check that opening an
+   article from a list still starts at the top. jsdom can't scroll, so this is a Manual QA check, not a unit test.
 
 ### Open points
 1. **Backfill as an Alembic data migration that imports `clean_html` from app code.** (a) migration imports
@@ -133,6 +132,9 @@ No architecture exceptions needed.
   override silently removed two attributes, and a test asserting only what was added couldn't see it.
 - When a change makes something work that was dead before (footnote links), ask what new user paths it opens
   (history, Back) at plan time. That would have made open point 2 a plan question instead of an early stop.
+
+## Follow-ups
+- After merge, run `make migrate` in the main checkout so main's DB gets the re-cleaned bodies. No deferred work.
 
 ## Manual QA
 ### Walkthrough
