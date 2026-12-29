@@ -156,6 +156,6 @@ DB's 1254; empty-state text shown on fixtures; canvas fits, console clean.
 Explainer: ~/explainers/2026-12-29-T-043-graph-hide-single-link-feeds.html at 5f49977 (PR diff unchanged by the main merge; content still current)
 
 ## Carried over
-- Graph readability (still crowded at ~400 nodes and growing): brainstorm with a playground on real data,
-  2026-12-29. Follow-up ticket to be filed from the outcome.
+- Graph readability (still crowded at ~400 nodes and growing): T-045 (collision, log sizes, edges by kind,
+  hover highlight, zoomed labels, force tuning for clusters). Followed-only view: T-046.
 
