@@ -101,13 +101,14 @@ Your `make dev` DB in this worktree is already migrated. In the main checkout th
    with no `<iframe …>` line above it.
 
 ### /qa checks
-1. [ ] On a fresh copy of main's DB, migrated: `GET /api/documents?feed_id=2` returns Hamel items, and none has
-   `iframe` or `googletagmanager` in its `excerpt`.
-2. [ ] Same DB: `GET /api/documents/26` has no `googletagmanager` in `content_html`, and its `content_html`
-   starts with the post's content.
-3. [ ] Same DB: Simon Willison's YouTube post (`/api/documents/5070`) still shows the quoted `<iframe` code as
-   text (escaped `&lt;iframe` in `content_html`), so the fix didn't strip real code samples.
-4. [ ] UI on that DB: the Hamel feed page (`/feeds/2`) and article 26 show no `<iframe` text, and there are no
-   console errors.
-5. [ ] UI on that DB: article 5070 still shows the `<iframe style="max-width: 100%" …` code block as text.
-6. [ ] Fixture seed on an empty DB (`make seed-fixtures`): no `excerpt` in `GET /api/documents` contains `<`.
+/qa run 2026-12-29 at cf08c65:
+1. [x] On a fresh copy of main's DB, migrated: `GET /api/documents?feed_id=2` returns Hamel items, and none has
+   `iframe` or `googletagmanager` in its `excerpt`. (QA: 200; 67 Hamel items, 0 with `iframe`/`googletagmanager` in excerpt; id 26 starts "Background Over the past few months")
+2. [x] Same DB: `GET /api/documents/26` has no `googletagmanager` in `content_html`, and its `content_html`
+   starts with the post's content. (QA: 200; no `googletagmanager`; `content_html` opens with `<h2>Background</h2><p>Over the past few months…`)
+3. [x] Same DB: Simon Willison's YouTube post (`/api/documents/5070`) still shows the quoted `<iframe` code as
+   text (escaped `&lt;iframe` in `content_html`), so the fix didn't strip real code samples. (QA: `content_html` still has `<pre>&lt;iframe style="max-width: 100%" width="560"…`)
+4. [x] UI on that DB: the Hamel feed page (`/feeds/2`) and article 26 show no `<iframe` text, and there are no
+   console errors. (QA: no `<iframe` in main text on `/feeds/2` or `/articles/26`; console clean; /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-1/screens/4-hamel-feed.png, 4-article-26.png)
+5. [x] UI on that DB: article 5070 still shows the `<iframe style="max-width: 100%" …` code block as text. (QA: code block renders the `<iframe …>` text; /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-1/screens/5-article-5070-code.png)
+6. [x] Fixture seed on an empty DB (`make seed-fixtures`): no `excerpt` in `GET /api/documents` contains `<`. (QA: 200; 11 documents, 0 excerpts containing `<`)
