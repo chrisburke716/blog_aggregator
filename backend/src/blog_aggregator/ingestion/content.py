@@ -14,6 +14,13 @@ _BLOCK_TAGS = {
     "p", "div", "br", "li", "ul", "ol", "pre", "blockquote", "tr", "table", "section", "article",
     "h1", "h2", "h3", "h4", "h5", "h6", "figure", "hr",
 }  # fmt: skip
+# Footnote and heading links point at ids; nh3's defaults drop them, leaving `#fn1` with no target.
+_ATTRIBUTES = {
+    **nh3.ALLOWED_ATTRIBUTES,
+    # Passing "*" replaces nh3's built-in generic attributes, so they are restated here.
+    "*": {"id", "lang", "title"},
+    "a": nh3.ALLOWED_ATTRIBUTES["a"] | {"name"},
+}
 
 
 @dataclass(frozen=True)
@@ -27,7 +34,7 @@ class ProcessedContent:
 
 
 def process(entry: EntryData) -> ProcessedContent:
-    summary = html_to_text(nh3.clean(entry.summary_html)) if entry.summary_html else None
+    summary = html_to_text(clean_html(entry.summary_html)) if entry.summary_html else None
     excerpt = _shorten(summary) if summary else None
     raw = entry.content_html
     if not raw and summary and len(summary.split()) >= FULL_DESCRIPTION_WORDS:
@@ -38,7 +45,7 @@ def process(entry: EntryData) -> ProcessedContent:
 
 
 def from_html(raw: str, status: ContentStatus, excerpt: str | None = None) -> ProcessedContent:
-    html = nh3.clean(raw)
+    html = clean_html(raw)
     text = html_to_text(html)
     return ProcessedContent(
         status=status,
@@ -48,6 +55,10 @@ def from_html(raw: str, status: ContentStatus, excerpt: str | None = None) -> Pr
         text=text,
         word_count=len(text.split()),
     )
+
+
+def clean_html(raw: str) -> str:
+    return nh3.clean(raw, attributes=_ATTRIBUTES)
 
 
 class _TextExtractor(HTMLParser):

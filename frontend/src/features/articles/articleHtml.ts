@@ -3,11 +3,25 @@ import katex from 'katex';
 const isBlank = (node: Node) => node.nodeType === Node.TEXT_NODE && !node.textContent?.trim();
 const isBreak = (node: Node | null) => node?.nodeName === 'BR';
 
+// Feeds send relative links as written on their site; rendered here they would resolve against the app.
+// `#` links stay relative: they are in-page footnotes, and ArticleContent keeps them in the tab by that prefix.
+// Empty values stay empty: resolved, they would point at the article itself.
+export function resolveUrls(root: ParentNode, baseUrl: string): void {
+  for (const attr of ['href', 'src']) {
+    for (const node of root.querySelectorAll(`[${attr}]`)) {
+      const value = node.getAttribute(attr) ?? '';
+      const url = !value.trim() || value.startsWith('#') ? null : URL.parse(value, baseUrl);
+      if (url) node.setAttribute(attr, url.href);
+    }
+  }
+}
+
 // Blogger pads posts with `<p><br></p>` spacers and runs of `<br>`, which leave large gaps.
 export function tidySpacing(root: ParentNode): void {
   for (const block of root.querySelectorAll('p, div')) {
     const nodes = [...block.childNodes];
-    // Needs a <br>: an empty `<p id="ref1"></p>` can be a footnote anchor.
+    // A block with an id is a link target (footnote), even when it is empty or only a <br>.
+    if (block.id) continue;
     if (nodes.some(isBreak) && nodes.every((node) => isBreak(node) || isBlank(node))) block.remove();
   }
   for (const br of root.querySelectorAll('br')) {

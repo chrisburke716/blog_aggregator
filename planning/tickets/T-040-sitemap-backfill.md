@@ -2,7 +2,7 @@
 id: T-040
 title: "Sitemap backfill for feeds that only carry recent posts"
 milestone: —
-status: in-progress
+status: done
 blocked_by: []
 ---
 

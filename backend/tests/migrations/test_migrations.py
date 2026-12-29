@@ -106,3 +106,30 @@ def test_existing_documents_become_new_with_no_state_timestamps(tmp_path: Path) 
         ).one()
     engine.dispose()
     assert tuple(row) == ("new", None, None, None)
+
+
+def test_stored_articles_are_recleaned_from_raw_html_to_get_footnote_ids(tmp_path: Path) -> None:
+    db_url = f"sqlite:///{tmp_path / 'm.db'}"
+    cfg = Config(BACKEND_DIR / "alembic.ini")
+    cfg.cmd_opts = type("Opts", (), {"x": [f"db_url={db_url}"]})()  # type: ignore[assignment]
+    command.upgrade(cfg, "590e9ed3076d")
+    engine = create_db_engine(db_url)
+    with engine.begin() as conn:
+        for key, raw, html in [
+            ("fn", '<li id="fn1">Note</li>', "<li>Note</li>"),
+            ("no-raw", None, "<p>kept</p>"),
+        ]:
+            conn.execute(
+                text(
+                    "INSERT INTO document (source, dedupe_key, url, content_status,"
+                    " content_raw_html, content_html, extra, created_at, updated_at)"
+                    " VALUES ('feed', :key, 'https://x.example.com/', 'full', :raw, :html, '{}',"
+                    " '2026-12-28', '2026-12-28')"
+                ),
+                {"key": key, "raw": raw, "html": html},
+            )
+    command.upgrade(cfg, "head")
+    with engine.connect() as conn:
+        rows = conn.execute(text("SELECT content_html FROM document ORDER BY id")).scalars().all()
+    engine.dispose()
+    assert rows == ['<li id="fn1">Note</li>', "<p>kept</p>"]

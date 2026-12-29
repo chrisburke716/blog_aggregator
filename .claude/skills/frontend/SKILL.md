@@ -130,14 +130,18 @@ Feed content is untrusted. The backend sanitizes it with nh3, and the frontend s
   that one file. The rule only checks DOM elements (`<Box dangerouslySetInnerHTML>` slips past it), so the HTML
   goes on a plain `<div>` inside the styled `Box`.
 - DOMPurify strips `target`, and feed HTML rarely has `rel` or `loading`. So `ArticleContent` adds them in a
-  DOMPurify `afterSanitizeAttributes` hook: every `<a>` gets `target="_blank" rel="noopener noreferrer"`
-  (overwriting whatever the feed had), every `<img>` gets `loading="lazy"`. Images get `max-width: 100%`
+  DOMPurify `afterSanitizeAttributes` hook: every `<a>` except in-page `#` links gets `target="_blank"
+  rel="noopener noreferrer"` (overwriting whatever the feed had), every `<img>` gets `loading="lazy"`. Images get `max-width: 100%`
   via `sx`.
 - After sanitizing, `ArticleContent` tidies the HTML in an inert `<template>` (`features/articles/articleHtml.ts`):
-  it drops Blogger's empty `<p><br></p>` spacers, cuts `<br>` runs to two, and renders LaTeX with KaTeX
+  it resolves relative `href`/`src` against the article's `url` (feeds send them as written on their site; `#`
+  and empty values stay as they are), drops Blogger's empty `<p><br></p>` spacers (never a block with an `id`: it can be a footnote target), cuts `<br>` runs to two, and renders LaTeX with KaTeX
   (`$$..$$`, `\[..\]`, `\(..\)`, and `$..$` only when the closing `$` isn't followed by a digit and the span isn't plain
   words with no TeX command, so money stays text; code and `pre` are skipped; TeX that fails to parse stays as text). KaTeX's output is safe to add after
   DOMPurify because it escapes its input and `trust` stays off, so `\href` can't make links.
+- Footnote and heading links rely on `id`s surviving both sanitizers (nh3 keeps them since T-042; DOMPurify by
+  default). Leave DOMPurify's `SANITIZE_NAMED_PROPS` off: it prefixes ids without rewriting the `#` links.
+  Each jump is a normal history entry, so browser Back returns to the reading position.
 - Links the app itself renders to external sites also use `target="_blank" rel="noopener noreferrer"`.
 
 ## Accessibility

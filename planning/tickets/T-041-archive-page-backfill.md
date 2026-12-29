@@ -3,7 +3,7 @@ id: T-041
 title: "Archive-page backfill for sites without a sitemap"
 milestone: —
 status: todo
-blocked_by: [T-040]
+blocked_by: []
 ---
 
 ## Problem

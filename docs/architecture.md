@@ -108,7 +108,7 @@ Makefile                        # dev / test / lint / check / migrate / worktree
 | published_at, source_updated_at | datetime | NULL when the feed gives none; a feed date before 1900 (Hugo's year-1 placeholder) is parsed as NULL |
 | excerpt | text | feed-provided summary/description |
 | content_raw_html | text, *deferred* | exactly what we received |
-| content_html | text, *deferred* | sanitized (nh3), for display |
+| content_html | text, *deferred* | sanitized (nh3 defaults plus `id`, and `name` on `<a>`, so in-page links have targets), for display |
 | content_text | text, *deferred* | plain text, for LLM input and future full-text search (FTS5) |
 | content_status | text | `full` \| `stub` \| `extracted` \| `failed` |
 | word_count | int | cheap length signal for the UI and for LLM cost estimates |
@@ -353,7 +353,8 @@ which *database row* came from which prompt, though. So:
   `POST /api/feeds/import` takes `{"opml": "<file text>"}` (JSON, not multipart; 1,000,000 chars max) and
   returns 200 with one `added`/`already_following`/`failed` row per feed, or 422 when the text isn't OPML.
 - Document detail exposes only the sanitized `content_html`; raw HTML and plain text stay internal.
-  The article page sanitizes it again (DOMPurify) and renders math and tidies Blogger spacing at display time
+  The article page sanitizes it again (DOMPurify) and resolves relative links and images against the document `url`, renders math
+  and tidies Blogger spacing at display time
   (frontend skill, "Article HTML"), so stored HTML stays as ingested.
 - The frontend gets a typed client generated from FastAPI's OpenAPI schema (`openapi-typescript` + `openapi-fetch`; see the frontend skill). `make gen-api` regenerates
   `frontend/src/api/schema.d.ts` from `create_app().openapi()` without a running server; the file is committed.
