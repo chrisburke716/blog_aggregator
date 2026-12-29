@@ -164,7 +164,7 @@ def refresh_feed(feed_id: int, service: IngestionServiceDep, response: Response)
         404: {"model": ErrorDetail, "description": "No such feed"},
         409: {
             "model": ErrorDetail,
-            "description": "Feed was removed, or has no sitemap or Blogger archive",
+            "description": "Feed was removed, or has no sitemap, archive page or Blogger archive",
         },
         502: {
             "model": ErrorDetail,
@@ -183,7 +183,7 @@ def backfill_feed(feed_id: int, service: IngestionServiceDep) -> BackfillRespons
         raise HTTPException(status.HTTP_409_CONFLICT, "Feed was removed") from None
     except BackfillUnsupportedError:
         raise HTTPException(
-            status.HTTP_409_CONFLICT, "Feed has no sitemap or Blogger archive"
+            status.HTTP_409_CONFLICT, "Feed has no sitemap, archive page or Blogger archive"
         ) from None
     except BackfillFailedError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from None

@@ -284,7 +284,7 @@ def test_an_unexpected_error_on_one_page_is_recorded_as_failed_and_the_rest_reso
     assert got[POST][0] is LinkStatus.ARTICLE
 
 
-def test_an_own_site_skip_isnt_reused_for_another_blogs_link_to_the_same_url(
+def test_an_own_site_skip_points_at_the_post_once_another_blogs_link_stores_it(
     session: Session, make_feed: Callable[..., Feed], make_document: Callable[..., Document]
 ) -> None:
     linking(make_document, make_feed(), POST, url="https://other.example.org/posts/0")
@@ -293,8 +293,10 @@ def test_an_own_site_skip_isnt_reused_for_another_blogs_link_to_the_same_url(
 
     LinkService(session, web.client).run()
 
-    rows = sorted((r.from_document_id, r.status) for r in session.scalars(select(DocumentLink)))
-    assert [status for _, status in rows] == [LinkStatus.SKIPPED, LinkStatus.ARTICLE]
+    doc = session.scalars(select(Document).where(Document.source == DocumentSource.LINK)).one()
+    rows = session.scalars(select(DocumentLink)).all()
+    assert {(r.status, r.target_document_id) for r in rows} == {(LinkStatus.ARTICLE, doc.id)}
+    assert len(rows) == 2
 
 
 def test_a_redirect_to_a_skipped_page_is_skipped_and_creates_nothing(
