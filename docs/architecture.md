@@ -108,7 +108,7 @@ Makefile                        # dev / test / lint / check / migrate / worktree
 | published_at, source_updated_at | datetime | NULL when the feed gives none; a feed date before 1900 (Hugo's year-1 placeholder) is parsed as NULL |
 | excerpt | text | feed-provided summary/description |
 | content_raw_html | text, *deferred* | exactly what we received |
-| content_html | text, *deferred* | sanitized (nh3 defaults plus `id`, and `name` on `<a>`, so in-page links have targets), for display |
+| content_html | text, *deferred* | sanitized (nh3 defaults plus `id`, and `name` on `<a>`, so in-page links have targets; `<noscript>` dropped with its content, since nh3 would keep it as escaped markup text), for display |
 | content_text | text, *deferred* | plain text, for LLM input and future full-text search (FTS5) |
 | content_status | text | `full` \| `stub` \| `extracted` \| `failed` |
 | word_count | int | cheap length signal for the UI and for LLM cost estimates |

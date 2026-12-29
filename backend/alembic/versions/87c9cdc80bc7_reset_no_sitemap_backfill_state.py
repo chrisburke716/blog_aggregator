@@ -4,7 +4,7 @@ Data only. Feeds marked `no_sitemap` start over so the backfill tries their arch
 non-article links whose URL is now a stored document (not their own) point at it.
 
 Revision ID: 87c9cdc80bc7
-Revises: ade97528fe2a
+Revises: f87666f492bc
 Create Date: 2026-12-29 11:00:38.534652
 
 """
@@ -16,7 +16,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "87c9cdc80bc7"
-down_revision: str | Sequence[str] | None = "ade97528fe2a"
+down_revision: str | Sequence[str] | None = "f87666f492bc"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

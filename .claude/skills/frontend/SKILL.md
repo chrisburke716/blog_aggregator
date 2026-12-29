@@ -169,6 +169,8 @@ states). Specifics:
 - Handlers live in `src/test/handlers.ts`; override per test with `server.use(...)` for error and empty cases.
 - Asserting a loading/pending state: the handler awaits `hold()`'s `wait` (`src/test/hold.ts`), the test calls
   `release()` after the assertion. Never `delay()` for this: under load the state can come and go between polls.
+- Timeouts are suite-wide (`findBy`/`waitFor` 3 s in `src/test/setup.ts`, tests 15 s in `vite.config.ts`). Never pass
+  a per-test `timeout` to fix a load flake: the cold start hits every file's first test.
 - Render with `renderWithProviders` from `src/test/render.tsx`: a fresh `QueryClient` with `retry: false`.
   Both helpers return that `queryClient`, so a test can wait on `getQueryState(key)` when nothing on screen changes.
 - Test pages through the real route tree with `renderRoute(path)` from `src/test/render.tsx` (see
