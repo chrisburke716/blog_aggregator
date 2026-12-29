@@ -69,3 +69,20 @@ Build steps (only if open point 1 is settled as "fix"):
 No architecture exceptions needed.
 
 *Go-ahead 2026-12-29*
+
+## Build log
+**Step 1** Red: 10 frontend suite runs next to 12 `yes` processes on 8 cores (load average ~30–40, other
+sessions were busy too). 4 of 10 runs failed: 1, 42, 11 and 10 tests. That's far more than T-035 saw, and it
+spread across most route-tree test files (feed, article, library, follow, import, refresh), not just the two
+feed button tests. The failures were both kinds: `findBy` hitting 1 s (`Unable to find role="button" and name
+"Remove feed"`), and the 5 s test timeout (52 tests). This confirms it is a suite-wide cold start, not these two
+tests.
+
+**Step 2** `configure({ asyncUtilTimeout: 3000 })` in `src/test/setup.ts` and `testTimeout: 15000` in
+`vite.config.ts`, each with a one-line reason, as planned.
+
+**Step 3** The same 10 loaded runs: 9 passed. One run failed one test (`feed.test.tsx` › "paging keeps the
+feed", `findBy` past 3 s). By then the load average had reached 217 on 8 cores (~27×), well past the ticket's
+2.5×. So: 1 failed test in 10 runs, down from 64. Kept 3 s as planned: a limit that survives 27× would hide real
+waits. `make check` green. Added the rule to `docs/testing.md` Frontend and the frontend skill's Testing
+section.
