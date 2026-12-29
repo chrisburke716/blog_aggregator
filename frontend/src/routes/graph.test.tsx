@@ -86,10 +86,10 @@ test('the graph shows a skeleton while loading', async () => {
   await screen.findByRole('button', { name: 'Metadata' });
 });
 
-test('with no links yet, the graph says where they come from', async () => {
+test('with no links to show, the graph says when feeds appear', async () => {
   server.use(graph({ nodes: [], edges: [] }));
   renderRoute('/graph');
-  expect(await screen.findByText(/No feed links yet/)).toBeInTheDocument();
+  expect(await screen.findByText(/No feed links to show yet/)).toBeInTheDocument();
 });
 
 test('a failed load shows Retry, which loads the graph', async () => {

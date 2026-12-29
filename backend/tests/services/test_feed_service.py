@@ -399,10 +399,10 @@ def test_get_unknown_feed_raises_not_found(session: Session) -> None:
         service(session, {}).get(999)
 
 
-def test_graph_nodes_are_feeds_on_an_edge_sized_by_incoming_linking_articles(
+def test_graph_nodes_are_sized_by_incoming_linking_articles(
     session: Session, make_feed: Callable[..., Feed], make_document: Callable[..., Document]
 ) -> None:
-    murat, hamel, lonely = make_feed(), make_feed(), make_feed()
+    murat, hamel = make_feed(), make_feed()
     other = make_feed(status=FeedStatus.CANDIDATE)
     for source, target_feed in [(murat, other), (murat, other), (hamel, other), (murat, hamel)]:
         link(session, make_document(feed=source), make_document(feed=target_feed))
@@ -410,21 +410,62 @@ def test_graph_nodes_are_feeds_on_an_edge_sized_by_incoming_linking_articles(
 
     graph = service(session, {}).graph()
 
-    cited = {node.feed.id: node.cited for node in graph.nodes}
-    assert cited == {murat.id: 0, hamel.id: 1, other.id: 3}
-    assert lonely.id not in cited
+    assert {node.feed.id: node.cited for node in graph.nodes} == {
+        murat.id: 0,
+        hamel.id: 1,
+        other.id: 3,
+    }
     assert sorted(graph.edges) == sorted(
         [(murat.id, other.id, 2), (hamel.id, other.id, 1), (murat.id, hamel.id, 1)]
     )
 
 
-def test_graph_without_links_is_empty(session: Session, make_feed: Callable[..., Feed]) -> None:
-    make_feed()
+def test_graph_hides_candidates_cited_once_and_their_edges(
+    session: Session, make_feed: Callable[..., Feed], make_document: Callable[..., Document]
+) -> None:
+    murat, hamel = make_feed(), make_feed()
+    once, twice_one_source, two_sources = (make_feed(status=FeedStatus.CANDIDATE) for _ in range(3))
+    for source, target_feed in [
+        (murat, once),
+        (murat, twice_one_source),
+        (murat, twice_one_source),
+        (murat, two_sources),
+        (hamel, two_sources),
+    ]:
+        link(session, make_document(feed=source), make_document(feed=target_feed))
     session.commit()
 
     graph = service(session, {}).graph()
 
-    assert (graph.nodes, graph.edges) == ([], [])
+    cited = {node.feed.id: node.cited for node in graph.nodes}
+    assert cited == {murat.id: 0, hamel.id: 0, twice_one_source.id: 2, two_sources.id: 2}
+    assert sorted(graph.edges) == sorted(
+        [
+            (murat.id, twice_one_source.id, 2),
+            (murat.id, two_sources.id, 1),
+            (hamel.id, two_sources.id, 1),
+        ]
+    )
+
+
+def test_graph_shows_every_followed_feed_linked_or_not(
+    session: Session, make_feed: Callable[..., Feed], make_document: Callable[..., Document]
+) -> None:
+    citing_only_hidden = make_feed()
+    lonely = make_feed(status=FeedStatus.PAUSED)
+    make_feed(status=FeedStatus.REMOVED)
+    make_feed(status=FeedStatus.CANDIDATE)
+    hidden = make_feed(status=FeedStatus.CANDIDATE)
+    link(session, make_document(feed=citing_only_hidden), make_document(feed=hidden))
+    session.commit()
+
+    graph = service(session, {}).graph()
+
+    assert {node.feed.id: node.cited for node in graph.nodes} == {
+        citing_only_hidden.id: 0,
+        lonely.id: 0,
+    }
+    assert graph.edges == []
 
 
 def link(session: Session, source: Document, target: Document) -> None:

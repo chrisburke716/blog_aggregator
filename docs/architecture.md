@@ -357,8 +357,9 @@ which *database row* came from which prompt, though. So:
   idempotent). `GET /api/feeds/candidates` is unpaginated too (hundreds, growing by tens a month): every
   `candidate` feed with `articles`, `saved` (`triage=saved`) and `cited_by` (distinct followed feeds with an article
   linking to one of its), most saved first, then most cited, then most articles. `GET /api/feeds/graph` is
-  unpaginated (~300 nodes): `nodes` are feeds on at least one edge, with `cited` (articles from other feeds linking
-  to theirs); `edges` are (`source`, `target`, `articles`: distinct linking articles), from followed feeds only, no
+  unpaginated (~400 nodes): `nodes` are every followed feed, linked or not, plus `candidate` feeds with `cited` ≥ 2
+  (candidates cited once are most of them and bury the rest), each with `cited` (articles from other feeds linking
+  to theirs); `edges` (only into those nodes) are (`source`, `target`, `articles`: distinct linking articles), from followed feeds only, no
   self-links, removed feeds left out at both ends.
   `POST /api/documents/{id}/{action}` (`save`, `dismiss`, `unsave`, `undismiss`, `done`, `undone`, `opened`)
   returns the updated summary (with `triage`, `triaged_at`, `done_at`); 404 unknown id, 409 a disallowed triage

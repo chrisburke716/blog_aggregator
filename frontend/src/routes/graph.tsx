@@ -48,7 +48,7 @@ function GraphView() {
   if (data.edges.length === 0)
     return (
       <Typography color="text.secondary">
-        No feed links yet: they appear after the link pass resolves articles of feeds you follow.
+        No feed links to show yet: a feed appears here once articles from feeds you follow link to it twice.
       </Typography>
     );
   return (

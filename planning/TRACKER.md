@@ -73,7 +73,7 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | [T-040](tickets/T-040-sitemap-backfill.md) | Sitemap backfill for feeds that only carry recent posts | — | done | — |
 | [T-041](tickets/T-041-archive-page-backfill.md) | Archive-page backfill for sites without a sitemap | — | done | — |
 | [T-042](tickets/T-042-footnote-anchors.md) | Footnote links in article bodies don't jump: ingestion strips ids | — | done | — |
-| [T-043](tickets/T-043-graph-hide-single-link-feeds.md) | Graph view: hide suggested feeds linked only once | — | todo | — |
+| [T-043](tickets/T-043-graph-hide-single-link-feeds.md) | Graph view: hide suggested feeds linked only once | — | done | — |
 | [T-044](tickets/T-044-mermaid-diagrams.md) | Mermaid diagrams in articles show as raw source | — | todo | — |
 | [T-045](tickets/T-045-graph-readability.md) | Graph view: readable at ~400 nodes | — | todo | — |
 | [T-046](tickets/T-046-graph-followed-only.md) | Graph view: followed feeds only | — | todo | T-045 |
@@ -122,6 +122,7 @@ M5 and M4 tickets written 2026-12-19 (T-021..T-024); M6 tickets 2026-12-21 (T-02
 
 | Date | ID | Decision | Notes |
 |------|----|----------|-------|
+| 2026-12-29 | T-043 | Feed graph shows only candidate feeds cited at least twice (sum of linking articles), and every followed feed, linked or not (amends T-034's "only feeds on at least one edge"). Fixed threshold in `FeedService.graph`, no filter control. Suggestions list unchanged | 1213 candidates on 2026-12-29, 385 left; "2+ followed sources" (204 left) was the alternative, revisit if still crowded. [T-043](tickets/T-043-graph-hide-single-link-feeds.md) |
 | 2026-12-28 | T-040 | Sitemap backfill runs automatically for every active feed with a sitemap, new and existing (same poller step as Blogger). It stores only posts dated from 2022-11-01 (Q-13's cutoff): path-dated older URLs aren't fetched, older pages aren't stored. Sites without a sitemap wait for archive-page crawling (T-041) | Older posts (most of Simon Willison's 17k) are noise for now; the focus is LLM-era posts. Blogger backfill stays whole-archive |
 | 2026-12-24 | T-034 | Feed citation graph at `/graph` (app-bar link): only feeds on at least one edge; node size = linking articles into it; followed feeds labelled, candidates on hover. The canvas is mouse-only, an accepted exception to the keyboard rule: every feed on it is reachable from the sidebar | [T-034](tickets/T-034-feed-graph.md) |
 | 2026-12-23 | T-033 | Follow a candidate feed from its feed page: a Follow button in place of Remove, no confirm, the page switches to Remove. Candidate rows read "via <feed> · not followed" with the feed name linking to its page. Sidebar "Suggested feeds" shows the first 10 with a "Show all (N)" toggle and "N saved · cited by M". Removed feeds get no Follow button | [T-033](tickets/T-033-fe-linked-articles.md) |
