@@ -2,7 +2,7 @@
 id: T-036
 title: "Test timeouts under CPU load: feed add/remove tests"
 milestone: —
-status: in-progress
+status: done
 blocked_by: []
 ---
 
