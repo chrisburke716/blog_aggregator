@@ -2,7 +2,7 @@
 id: T-037
 title: "Raw <iframe> markup in Hamel excerpts"
 milestone: —
-status: todo
+status: in-progress
 blocked_by: []
 ---
 
@@ -16,3 +16,37 @@ summary HTML, which survives `nh3.clean` + `html_to_text` in `ingestion/content.
 - Reproduce with a fixture entry carrying the GTM `<noscript><iframe>` snippet; fix the excerpt (and plain text)
   so markup like this never shows as text.
 - Repair the stored excerpts (re-derive, or a one-off migration).
+
+## Plan
+Root cause (checked 2026-12-29): `nh3.clean` treats a `<noscript>` element's content as raw text, so
+`<noscript><iframe …></iframe></noscript>` comes out as the escaped text `&lt;iframe …&gt;`, which
+`html_to_text` turns back into literal `<iframe …>`. Hamel's description HTML carries Google Tag Manager's
+`<noscript>` snippet, so the junk lands in the excerpt, `content_text` and the article body (shown as text).
+In the local DB: 14 documents have `<noscript` in `content_raw_html`, all Hamel's Blog. Simon Willison's
+post about YouTube iframes (id 5070) has a legitimately escaped `&lt;iframe` in a `<pre>` and must stay.
+
+Decided (one clear answer, not an open point): drop `<noscript>` *with its content* in `clean_html`
+(nh3 `clean_content_tags`, alongside its default `script`/`style`). Its content is a no-JS fallback for
+something we already strip (trackers, JS widgets). Feeds that put lazy-load `<img>` in `<noscript>` would lose
+that image, but today it shows as literal markup anyway, and no stored article has one.
+
+1. **Cleaner drops `<noscript>`** (`ingestion/content.py`, `tests/ingestion/test_content.py`). Tests:
+   - a long description (Hamel style) with the GTM `<noscript><iframe>` snippet gives an excerpt, text and
+     html with no `iframe`/`googletagmanager` in them, and the excerpt starts with the post's first words;
+   - a stub summary with the snippet gives a clean excerpt;
+   - escaped markup in a `<pre>` (`&lt;iframe&gt;` as code) still shows as text in `content_text`.
+   Fixture: add the snippet to `tests/fixtures/feeds/hamel_description_rss.xml` if an ingestion test reads
+   it; otherwise inline in the unit test.
+2. **Repair stored documents** (new Alembic data migration, `tests/migrations/test_migrations.py`), same
+   shape as T-042's re-clean: for documents whose `content_raw_html` contains `<noscript`, re-derive
+   `content_html`, `content_text`, `word_count` and `excerpt` with `from_html(raw, status)`. Excerpts of these
+   rows came from the same description HTML, so re-deriving from raw gives what ingestion now would.
+   Downgrade is a no-op. Tests: a row with the snippet gets a clean excerpt/text/html; a row without
+   `<noscript>` (e.g. an escaped `&lt;iframe` in code) is untouched.
+
+User-visible: Hamel excerpts in the Suggestions and feed lists start with the post's text; the Hamel article
+page no longer shows an `<iframe …>` line. Nothing else changes. No `Q-`/`D-` questions touched.
+
+### Open points
+None. No architecture exceptions needed; the data migration follows T-042's precedent (imports the
+ingestion cleaner, raw HTML kept so it is re-derivable).

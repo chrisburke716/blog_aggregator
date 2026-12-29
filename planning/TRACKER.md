@@ -67,7 +67,7 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | [T-034](tickets/T-034-feed-graph.md) | Feed citation graph | M7 | done | — |
 | [T-035](tickets/T-035-flaky-article-retry-test.md) | Flaky test: article load error Retry | — | done | — |
 | [T-036](tickets/T-036-load-timeouts-feed-button-tests.md) | Test timeouts under CPU load: feed add/remove tests | — | todo | — |
-| [T-037](tickets/T-037-iframe-text-in-excerpts.md) | Raw `<iframe>` markup in Hamel excerpts | — | todo | — |
+| [T-037](tickets/T-037-iframe-text-in-excerpts.md) | Raw `<iframe>` markup in Hamel excerpts | — | in-progress | — |
 | [T-038](tickets/T-038-feed-fetch-progress.md) | Show background feed fetching after Follow / Add feed | — | todo | — |
 | [T-039](tickets/T-039-relative-links-in-articles.md) | Relative links and images in article bodies point at the app | — | done | — |
 | [T-040](tickets/T-040-sitemap-backfill.md) | Sitemap backfill for feeds that only carry recent posts | — | done | — |
