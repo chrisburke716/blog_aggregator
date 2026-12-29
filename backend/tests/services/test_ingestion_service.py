@@ -19,7 +19,6 @@ from blog_aggregator.models import (
 from blog_aggregator.services import ingestion
 from blog_aggregator.services.ingestion import (
     BackfillFailedError,
-    BackfillUnsupportedError,
     FeedNotFoundError,
     FeedRemovedError,
     IngestionService,
@@ -574,7 +573,7 @@ def test_backfill_of_a_done_feed_fetches_nothing(
     assert (result.new, seen) == (0, [])
 
 
-def test_backfill_is_refused_for_unknown_removed_and_non_blogger_feeds(
+def test_backfill_is_refused_for_unknown_and_removed_feeds(
     session: Session, make_feed: Callable[..., Feed], blogger_archive: Callable[..., Handler]
 ) -> None:
     svc = service(session, blogger_archive(10))
@@ -582,8 +581,6 @@ def test_backfill_is_refused_for_unknown_removed_and_non_blogger_feeds(
         svc.backfill_by_id(9999)
     with pytest.raises(FeedRemovedError):
         svc.backfill_by_id(make_feed(adapter="blogger", status=FeedStatus.REMOVED).id)
-    with pytest.raises(BackfillUnsupportedError):
-        svc.backfill_by_id(make_feed().id)
 
 
 def test_extraction_that_raises_leaves_the_document_failed_and_the_refresh_ok(

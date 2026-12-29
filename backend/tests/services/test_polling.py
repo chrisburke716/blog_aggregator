@@ -196,7 +196,7 @@ def test_without_a_decision_client_a_tick_refreshes_feeds_and_scores_nothing(
     make_feed: Callable[..., Feed],
     make_document: Callable[..., Document],
 ) -> None:
-    feed = make_feed()
+    feed = make_feed(backfill_state={"done": True})
     doc = make_document(feed=feed, published_at=datetime(2026, 12, 1, tzinfo=UTC))
     session.commit()
     seen: list[str] = []

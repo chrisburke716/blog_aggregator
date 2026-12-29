@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from blog_aggregator.clients.feed import FeedClient, FeedFetchError
 from blog_aggregator.ingestion.content import ProcessedContent, process
 from blog_aggregator.ingestion.dedupe import dedupe_key, normalize_url
-from blog_aggregator.ingestion.extract import extract, page_meta
+from blog_aggregator.ingestion.extract import ARTICLE_MIN_WORDS, extract, page_meta
 from blog_aggregator.ingestion.links import page_links, skip
 from blog_aggregator.ingestion.types import EntryData, FeedData
 from blog_aggregator.models import (
@@ -33,9 +33,6 @@ from blog_aggregator.services.parallel import map_in_sessions
 from blog_aggregator.services.scoring import CUTOFF
 
 log = logging.getLogger(__name__)
-
-# Shorter pages are link lists, product pages and stubs.
-MIN_WORDS = 150
 
 
 class LinkService:
@@ -137,7 +134,7 @@ class LinkService:
                 return LinkStatus.SKIPPED, None
         # Checked before the feed: it costs no requests.
         extracted = extract(page, final)
-        if extracted is None or (extracted.word_count or 0) < MIN_WORDS:
+        if extracted is None or (extracted.word_count or 0) < ARTICLE_MIN_WORDS:
             return LinkStatus.NOT_ARTICLE, None
         found = discover_feed(self._client, fetched, url, site_root=True)
         if found is None:

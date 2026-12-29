@@ -283,7 +283,7 @@ def test_find_by_url_can_require_a_source(
     assert repo.find_by_url("https://x.example.com/p", feed_id=feed_doc.feed_id) is feed_doc
     assert (
         repo.find_by_url(
-            "https://x.example.com/p", feed_id=feed_doc.feed_id, source=DocumentSource.LINK
+            "https://x.example.com/p", feed_id=feed_doc.feed_id, sources=[DocumentSource.LINK]
         )
         is None
     )

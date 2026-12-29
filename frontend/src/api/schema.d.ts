@@ -176,7 +176,8 @@ export interface paths {
     put?: never;
     /**
      * Backfill Feed
-     * @description Loads a Blogger feed's older posts page by page, inside the request (slow for big blogs).
+     * @description Loads older posts inside the request: a Blogger feed's whole archive (slow for big blogs),
+     *     any other feed's next batch of sitemap posts.
      */
     post: operations['backfill_feed_api_feeds__feed_id__backfill_post'];
     delete?: never;
@@ -956,7 +957,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorDetail'];
         };
       };
-      /** @description Feed was removed, or has no backfill */
+      /** @description Feed was removed, or has no sitemap or Blogger archive */
       409: {
         headers: {
           [name: string]: unknown;
@@ -974,7 +975,7 @@ export interface operations {
           'application/json': components['schemas']['HTTPValidationError'];
         };
       };
-      /** @description A page failed; earlier pages are kept and the next call resumes */
+      /** @description A page or sitemap failed; stored posts stay and the next call resumes */
       502: {
         headers: {
           [name: string]: unknown;

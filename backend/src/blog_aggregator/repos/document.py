@@ -1,7 +1,8 @@
+from collections.abc import Collection
 from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import Select, func, select
+from sqlalchemy import Select, func, or_, select
 from sqlalchemy.orm import Session, contains_eager, undefer
 
 from blog_aggregator.models import Document, DocumentSource, Feed, FeedStatus, Triage
@@ -63,7 +64,11 @@ class DocumentRepo:
         )
 
     def find_by_url(
-        self, url: str, *, feed_id: int | None = None, source: DocumentSource | None = None
+        self,
+        url: str,
+        *,
+        feed_id: int | None = None,
+        sources: Collection[DocumentSource] | None = None,
     ) -> Document | None:
         """A document whose URL normalizes to `url` (normalized), in any feed unless `feed_id`."""
         # shortcut: matches only the stored URL with or without a trailing slash, not other
@@ -72,10 +77,24 @@ class DocumentRepo:
         query = select(Document).where(Document.url.in_([url, url + "/"]))
         if feed_id is not None:
             query = query.where(Document.feed_id == feed_id)
-        if source is not None:
-            query = query.where(Document.source == source)
+        if sources is not None:
+            query = query.where(Document.source.in_(sources))
         # url isn't unique within a feed (site-URL stubs): the first match is enough.
         return self._session.scalar(query.order_by(Document.id).limit(1))
+
+    def urls(self, feed_id: int) -> list[str]:
+        return list(self._session.scalars(select(Document.url).where(Document.feed_id == feed_id)))
+
+    def urls_on_host(self, host: str) -> list[str]:
+        """URLs of every document on `host` or `www.host`, in any feed or none."""
+        patterns = [f"%://{h}/%" for h in (host, f"www.{host}")] + [
+            f"%://{h}" for h in (host, f"www.{host}")
+        ]
+        return list(
+            self._session.scalars(
+                select(Document.url).where(or_(*(Document.url.like(p) for p in patterns)))
+            )
+        )
 
     def pending_link_extraction(self, since: datetime) -> list[Document]:
         """Active feeds' articles published on or after `since` whose links aren't extracted yet.

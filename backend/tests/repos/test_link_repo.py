@@ -115,3 +115,36 @@ def test_sources_are_articles_linking_here_newest_first(
     sources = DocumentLinkRepo(session).sources(target.id, exclude_feed_status=FeedStatus.REMOVED)
 
     assert [d.id for d in sources] == [new.id, old.id]
+
+
+def test_link_to_points_every_unresolved_row_with_those_urls_at_the_document(
+    session: Session, make_document: Callable[..., Document]
+) -> None:
+    a, b, other, post = make_document(), make_document(), make_document(), make_document()
+    repo = DocumentLinkRepo(session)
+    rows = [
+        DocumentLink(from_document_id=a.id, url="https://n.com/p", status=LinkStatus.SKIPPED),
+        DocumentLink(from_document_id=b.id, url="https://n.com/final", status=LinkStatus.FAILED),
+        DocumentLink(
+            from_document_id=b.id,
+            url="https://n.com/p",
+            status=LinkStatus.ARTICLE,
+            target_document_id=other.id,
+        ),
+        DocumentLink(from_document_id=b.id, url="https://n.com/q", status=LinkStatus.SKIPPED),
+    ]
+    for row in rows:
+        repo.add(row)
+    session.flush()
+
+    repo.link_to(["https://n.com/p", "https://n.com/final"], post.id)
+    session.flush()
+    for row in rows:
+        session.refresh(row)
+
+    assert [(r.status, r.target_document_id) for r in rows] == [
+        (LinkStatus.ARTICLE, post.id),
+        (LinkStatus.ARTICLE, post.id),
+        (LinkStatus.ARTICLE, other.id),
+        (LinkStatus.SKIPPED, None),
+    ]
