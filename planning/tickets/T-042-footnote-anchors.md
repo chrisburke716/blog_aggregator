@@ -136,14 +136,14 @@ No architecture exceptions needed.
 
 ## Manual QA
 ### Walkthrough
-1. [ ] With `make dev` + `make dev-fe` running in this worktree (its DB already migrated), open `/articles/1386`
+1. [x] With `make dev` + `make dev-fe` running in this worktree (its DB already migrated), open `/articles/1386`
    (Colin Breck, "When Impressive Performance Gains Do Not Matter") and scroll to the first footnote marker.
    Click it. Expected: the page jumps to footnote 1 at the bottom, in the same tab, with `#fn1` in the URL.
-2. [ ] Press the browser's Back. Expected: you are back at the marker, where you were reading, not at the top.
-3. [ ] Open `/articles/1610` ("What Makes Art Great?", Substack footnotes) and click a marker, then the
+2. [x] Press the browser's Back. Expected: you are back at the marker, where you were reading, not at the top.
+3. [x] Open `/articles/1610` ("What Makes Art Great?", Substack footnotes) and click a marker, then the
    footnote's own number to return. Expected: both jumps scroll; one more Back from there steps back through
    them (accepted, open point 2).
-4. [ ] Open `/articles/1900` and click a "details" link in the body. Expected: it scrolls to that section
+4. [x] Open `/articles/1900` and click a "details" link in the body. Expected: it scrolls to that section
    heading (e.g. "Evolution of scope").
 
 ### /qa checks
