@@ -93,9 +93,11 @@ test behavior through public methods, every bug fix adds a test. LLM evals are s
    A PreToolUse hook blocks merges of any PR head that hasn't passed it.
 8. The user decides when to merge.
 
-Planning-only work (every changed file under `planning/`: new tickets, tracker edits) can skip the branch and PR:
-commit on `main`, run `/merge-check`, then push. It still needs the merge-check; the hook blocks pushes to `main`
-that touch anything outside `planning/` or haven't passed it. Feature work always goes through a PR.
+Planning-only work (every changed file under `planning/`: new tickets, tracker edits) skips steps 2-6 and the
+user's merge: commit on a `planning-<slug>` branch (a worktree, not the main checkout), open a PR, run
+`/merge-check`, then turn on auto-merge (`pull_request_merge` with `auto: true`, method `merge`). GitHub merges it
+once CI passes. Nothing pushes to `main` directly: the ruleset requires PRs and the hook blocks the push.
+Feature work keeps the full workflow and the user's merge.
 
 ## Keeping the tracker honest
 - Ticket status lives in the ticket's front matter and in its `TRACKER.md` row. Keep both in step.
