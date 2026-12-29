@@ -215,6 +215,7 @@ Run `make dev` and `make dev-fe` in this worktree, and open the frontend URL `ma
 
 ### /qa checks
 /qa run 2026-12-29 at 3db2918:
+/qa run 2026-12-29 at 920e75d (after merging main, which chained the migration after T-037's): checks 1-4 and 6's API half re-run, same results (50, 45, 0; 409; hamel 17 sitemap; doc 200); main's frontend changes were test setup only, so 5 and 6's UI half were not re-run.
 1. [x] Fresh QA stack: following `https://lucumr.pocoo.org/feed.atom` and calling `POST /api/feeds/{id}/backfill` returns 200 with `new` > 0; repeated calls reach `done: true` with lucumr's 2022-11+ posts stored (real network). (QA: three calls: `new` 50, 45, 0; state `{"pending": [], "done": true, "source": "archive"}`; 95 `archive` posts, 2022-11-14 to 2026-09-12)
 2. [x] Once done, another `POST /api/feeds/{id}/backfill` returns 200 with `new: 0` and returns quickly (no relisting). (QA: 200 `{"feed_id":1,"new":0,"updated":0}` in 0.01 s)
 3. [x] Following `https://thorstenball.com/atom.xml` (no sitemap, no archive) and calling backfill returns 409 with detail "Feed has no sitemap, archive page or Blogger archive" (real network). (QA: `HTTP/1.1 409 Conflict`, `{"detail":"Feed has no sitemap, archive page or Blogger archive"}`)
@@ -222,4 +223,4 @@ Run `make dev` and `make dev-fe` in this worktree, and open the frontend URL `ma
 5. [x] UI on the QA stack: lucumr's feed page lists the backfilled posts with titles and dates, the oldest from November 2022; no console errors or warnings. (QA: page 5 of 5 ends Feb 9, 2023 · Nov 23, 2022 · Nov 14, 2022; console empty; screens/5-feed.png, 5b-feed-last-page.png)
 6. [x] `GET /api/documents/{id}` for a backfilled lucumr post returns 200 with content, and its article page renders the body in the UI. (QA: doc 145 200, "Scaling Mastodon is Impossible", 19,405 chars of HTML; article page renders title, byline Nov 14, 2022 and body; console empty; screens/6-article.png)
 
-Explainer: ~/explainers/2026-12-29-T-041-archive-backfill.html at f34d10e
+Explainer: ~/explainers/2026-12-29-T-041-archive-backfill.html at 920e75d
