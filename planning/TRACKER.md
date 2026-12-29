@@ -66,8 +66,8 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | [T-033](tickets/T-033-fe-linked-articles.md) | FE: linked articles, suggested feeds, follow | M7 | done | — |
 | [T-034](tickets/T-034-feed-graph.md) | Feed citation graph | M7 | done | — |
 | [T-035](tickets/T-035-flaky-article-retry-test.md) | Flaky test: article load error Retry | — | done | — |
-| [T-036](tickets/T-036-load-timeouts-feed-button-tests.md) | Test timeouts under CPU load: feed add/remove tests | — | todo | — |
-| [T-037](tickets/T-037-iframe-text-in-excerpts.md) | Raw `<iframe>` markup in Hamel excerpts | — | in-progress | — |
+| [T-036](tickets/T-036-load-timeouts-feed-button-tests.md) | Test timeouts under CPU load: feed add/remove tests | — | done | — |
+| [T-037](tickets/T-037-iframe-text-in-excerpts.md) | Raw `<iframe>` markup in Hamel excerpts | — | done | — |
 | [T-038](tickets/T-038-feed-fetch-progress.md) | Show background feed fetching after Follow / Add feed | — | todo | — |
 | [T-039](tickets/T-039-relative-links-in-articles.md) | Relative links and images in article bodies point at the app | — | done | — |
 | [T-040](tickets/T-040-sitemap-backfill.md) | Sitemap backfill for feeds that only carry recent posts | — | done | — |
@@ -189,3 +189,5 @@ M5 and M4 tickets written 2026-12-19 (T-021..T-024); M6 tickets 2026-12-21 (T-02
 | 2026-12-28 | T-042 | In-article `#` links (footnotes, headings) keep normal browser history: each jump is a history entry and Back returns to where the reader was. No click interception | Back stepping through `↩` round trips accepted |
 | 2026-12-29 | — | Planning-only changes (all under `planning/`) can be committed on `main` and pushed without a PR, after `/merge-check`. Feature work still needs a PR. The merge-check hook now also guards `git push` to `main` | CLAUDE.md Workflow; merge-check skill "Direct to main" |
 | 2026-12-29 | — | Replaces the row above: the `main` ruleset requires PRs and a green `check`, so planning-only changes go through a PR that auto-merges once CI passes (after `/merge-check`), with no user merge. No ruleset bypass. Repo auto-merge turned on. The hook blocks every `git push` to `main` | CLAUDE.md Workflow; merge-check skill "Planning PR" |
+| 2026-12-29 | T-036 | Frontend tests get suite-wide limits for a slow machine: `asyncUtilTimeout` 3 s in `src/test/setup.ts`, `testTimeout` 15 s in the vitest config. A load flake is fixed there, never by raising one test's timeout | The first test in each file pays the cold start (~1–1.7 s idle, ~3 s under 2.5× load), so per-test bumps would move the flake. docs/testing.md Frontend; frontend skill Testing |
+| 2026-12-29 | T-037 | Ingestion drops `<noscript>` with its content (nh3 `clean_content_tags`, next to `script`/`style`): nh3 kept it as escaped text, so trackers' no-JS iframes showed as literal markup. Stored rows with `<noscript>` re-derived by a data migration that keeps clean excerpts (they may come from an unstored feed summary) | Documented in architecture.md |

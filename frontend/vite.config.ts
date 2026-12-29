@@ -13,5 +13,7 @@ export default defineConfig(({ mode }) => ({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
+    // Cold starts on a loaded machine; a passing test runs no slower for it.
+    testTimeout: 15000,
   },
 }));

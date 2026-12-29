@@ -2,7 +2,7 @@
 id: T-037
 title: "Raw <iframe> markup in Hamel excerpts"
 milestone: —
-status: in-progress
+status: done
 blocked_by: []
 ---
 
@@ -85,8 +85,8 @@ Dropped:
 ### Lessons
 - When a repair re-derives a field, check where that field normally comes from per path (here: summary vs
   body) before assuming "same source". I checked only the affected feed.
-- `make check` under heavy machine load (load avg 60 from other sessions) times out random frontend tests;
-  `vitest --maxWorkers=1/2` or CI is the honest signal. Worth a note in docs/testing.md if it recurs.
+- `make check` under heavy machine load (load avg 60 from other sessions) timed out random frontend tests;
+  CI was the honest signal. T-036 (merged in at merge check) raises suite-wide test timeouts for this.
 
 ## Manual QA
 Your `make dev` DB in this worktree is already migrated. In the main checkout the migration runs at the next

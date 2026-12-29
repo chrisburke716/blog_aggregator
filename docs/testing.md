@@ -96,6 +96,9 @@ across folders.
 - MSW fakes the API at the network layer. Handlers return data shaped like the generated API types.
 - To assert a loading or pending state, hold the response open with `hold()` (`src/test/hold.ts`) and
   release it after the assertion. A `delay()` races the assertion under load.
+- Timeouts are raised for the whole suite: `findBy`/`waitFor` wait 3 s (`src/test/setup.ts`), a test 15 s
+  (`vite.config.ts`), because the first test in a file pays a cold start that takes seconds on a loaded machine.
+  Don't raise one test's timeout to fix a load flake; it moves to the next file's first test.
 - Every data-fetching view gets tests for its loading, error and empty states.
 - Playwright end-to-end tests later, only if needed.
 
