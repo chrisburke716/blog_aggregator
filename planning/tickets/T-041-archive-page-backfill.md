@@ -49,7 +49,7 @@ Technical choices made here (not open points):
 
 ### Steps
 1. **Archive parsing** (`ingestion/archive.py`, pure, built on `links.page_links`). Tests: the home page's
-   archive link is found (`/archive/`, and per open point 1); a home page without one gives none; links to
+   archive link is found (path contains `archive`), then the fixed `/archive/` and `/archives/`; a home page without one gives none; links to
    other hosts are ignored; index pages from an archive page are the same-host links that aren't post-shaped,
    minus the home page, `/2007/` and `/2021/5/` (before the cutoff) dropped and `/2022/` and `/2023/1/` kept.
 2. **Archive backfill in `IngestionService`** (`services/ingestion.py`, `models/document.py`). Tests (fake
@@ -58,9 +58,11 @@ Technical choices made here (not open points):
    a pre-cutoff year page isn't fetched; a post already held isn't refetched; a citing article's skipped link
    to a stored post becomes an article link; no sitemap and no archive link → done, unsupported, 409; a 500
    on the archive page → `BackfillFailedError` and the state stays unlisted; an index page 404 is skipped; a
-   feed with a sitemap still uses only the sitemap.
-3. **Migration** (`alembic/versions/`): feeds whose `backfill_state` has `no_sitemap` are reset to `{}`;
-   others untouched. Test: upgrade on a temp DB with one `no_sitemap` feed and one `done` sitemap feed.
+   feed whose sitemap lists posts still uses only the sitemap; a sitemap with no post-shaped URL falls back to
+   the archive; the home-page archive link is tried before `/archive/` and `/archives/`.
+3. **Migration** (`alembic/versions/`): generic feeds whose `backfill_state` is `no_sitemap` or a done
+   sitemap listing (`pending` key) are reset to `{}`; Blogger state (`next_start`) and unfinished listings are
+   untouched. Test: upgrade on a temp DB with one of each.
 4. **Verify on real data** (worktree DB): run the backfill for lucumr (feed 3), check its 2022-11+ posts load
    and `/articles/1885`'s four lucumr links are articles.
 5. **Docs:** `docs/architecture.md` (backfill section, `archive` source, `unsupported` state), D-10 note,
@@ -92,6 +94,8 @@ Technical choices made here (not open points):
    links on the home page (175 list 10 or more) and 36 link a `page/2`. Followed thorstenball.com is
    unsupported (no sitemap, no archive, no post links on its home page).
    **Revised recommend: (c).** 14 more feeds (24% more) for two extra fetches, once, per sitemap-less feed.
+   *Settled 2026-12-29: (c).* Archive pages are the home page's same-host links whose path contains
+   `archive`, then `/archive/` and `/archives/`; the first that yields posts or index pages is used.
 2. **Which feeds.** (a) Every active feed with no sitemap, existing ones included (the migration resets the
    ones already marked `no_sitemap`), automatically on the poller, like T-040; (b) new feeds automatically,
    existing ones only via the endpoint.
@@ -104,9 +108,15 @@ Technical choices made here (not open points):
    **Recommend: (a).** One condition in the same listing step; the real crawl reads up to 100 sitemaps, so
    it only triggers when the sitemap really has no posts (the probe read 5, so some of its 18 may have
    posts deeper in).
+   *Settled 2026-12-29: (a).* A site whose sitemaps list no post-shaped URL is read from its archive.
 4. **Follow-up for the unsupported (not this ticket).** 246 of the 311 list posts on their home page, 36
    with `page/2` pagination. (a) File a ticket for home-page and pagination backfill; (b) leave it until a
    followed feed needs it (only thorstenball.com does today, and its home page lists no posts).
    **Recommend: (b).** It's suggested feeds only; Suggestions already scores them from their feed entries.
+   *Settled 2026-12-29: (b), documented:* the probe numbers and the home-page/pagination idea go in D-10's
+   row, the decision log and `docs/architecture.md`'s backfill section, so it can be picked up when a
+   followed feed needs it.
 
 No architecture exceptions needed.
+
+*Go-ahead 2026-12-29*
