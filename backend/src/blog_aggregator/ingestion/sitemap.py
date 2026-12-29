@@ -62,17 +62,20 @@ def path_shape(url: str) -> tuple[str, str, int] | None:
     return host(url), first, len(segments)
 
 
-def dated_before(url: str, year: int, month: int) -> bool:
+def dated_before(url: str, year: int, month: int, *, last_is_date: bool = False) -> bool:
     """True when the path dates the post (`/2007/`, `/2007/05/`, `/2007/May/`) before year-month.
 
-    A year counts only before another segment: as the last one it's a slug.
+    A year counts only before another segment: as the last one it's a slug, unless `last_is_date`
+    (an archive's year page, `/2007/`).
     """
     segments = _segments(urlsplit(url).path)
-    for i, segment in enumerate(segments[:-1]):
+    for i, segment in enumerate(segments if last_is_date else segments[:-1]):
         if re.fullmatch(r"(19|20)\d\d", segment):
             found = int(segment)
             if found != year:
                 return found < year
+            if i + 1 == len(segments):
+                return False
             following = segments[i + 1].lower()
             if following.isdigit() and 1 <= int(following) <= 12:
                 return int(following) < month

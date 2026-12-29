@@ -188,7 +188,7 @@ def test_a_site_without_a_sitemap_is_marked_done_and_unsupported(
 
     with pytest.raises(BackfillUnsupportedError):
         backfill(session, web, feed)
-    assert feed.backfill_state == {"done": True, "no_sitemap": True}
+    assert feed.backfill_state == {"done": True, "unsupported": True}
     requested = len(web.requested)
     with pytest.raises(BackfillUnsupportedError):
         backfill(session, web, feed)
@@ -321,3 +321,107 @@ def test_a_link_to_a_backfilled_post_points_at_it(
 
     [target] = links.targets(citing.id, exclude_feed_status=FeedStatus.REMOVED)
     assert target.url == NEW
+
+
+def links_to(*hrefs: str) -> bytes:
+    return "".join(f'<a href="{h}">{h}</a>' for h in hrefs).encode()
+
+
+def archived(session: Session) -> dict[str, Document]:
+    docs = session.scalars(select(Document).where(Document.source == DocumentSource.ARCHIVE))
+    return {d.url: d for d in docs}
+
+
+POST = SITE + "2024/02/01/new-post"
+DIRECT = SITE + "2023/03/09/direct"
+
+
+def test_a_site_without_a_sitemap_backfills_from_its_archive(
+    session: Session, feed: Feed, make_document: Callable[..., Document]
+) -> None:
+    citing = make_document()
+    links = DocumentLinkRepo(session)
+    links.add(DocumentLink(from_document_id=citing.id, url=POST, status=LinkStatus.SKIPPED))
+    session.commit()
+    web = FakeWeb(
+        {
+            SITE: links_to("/about", "/archive/"),
+            SITE + "archive": links_to("/2024/", "/2019/", "/about", DIRECT),
+            SITE + "2024": links_to(POST, HELD),
+            SITE + "about": page(),
+            POST: page("New post"),
+            DIRECT: page("Direct", date="2023-03-09"),
+        }
+    )
+
+    assert backfill(session, web, feed).new == 2
+
+    doc = archived(session)[POST]
+    assert (doc.title, doc.published_at) == ("New post", datetime(2024, 2, 1, 12, tzinfo=UTC))
+    assert DIRECT in archived(session)
+    assert {SITE + "2019", HELD, HELD.rstrip("/"), SITE + "archive/"} & set(web.requested) == set()
+    assert feed.backfill_state["done"] is True
+    [target] = links.targets(citing.id, exclude_feed_status=FeedStatus.REMOVED)
+    assert target.url == POST
+
+
+def test_the_fixed_archive_paths_are_tried_after_the_home_link(
+    session: Session, feed: Feed
+) -> None:
+    web = FakeWeb(
+        {
+            SITE: links_to("/old-archive/"),
+            SITE + "archives/": links_to(POST),
+            POST: page(),
+        }
+    )
+
+    assert backfill(session, web, feed).new == 1
+    assert web.requested.index(SITE + "old-archive") < web.requested.index(SITE + "archive/")
+
+
+def test_a_sitemap_without_posts_falls_back_to_the_archive(session: Session, feed: Feed) -> None:
+    web = FakeWeb(
+        {
+            SITE + "sitemap.xml": urlset(SITE + "about/", SITE + "tag/x/"),
+            SITE + "archive/": links_to(POST),
+            POST: page(),
+        }
+    )
+
+    assert backfill(session, web, feed).new == 1
+    assert list(archived(session)) == [POST]
+
+
+def test_a_sitemap_with_posts_is_used_alone(session: Session, feed: Feed) -> None:
+    web = FakeWeb({SITE + "sitemap.xml": urlset(NEW), NEW: page()})
+
+    backfill(session, web, feed)
+
+    assert SITE + "archive/" not in web.requested
+    assert SITE not in web.requested
+
+
+def test_an_archive_page_that_fails_to_load_is_retried_next_time(
+    session: Session, feed: Feed
+) -> None:
+    def handle(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(503 if request.url.path == "/archive/" else 404)
+
+    client = FeedClient(httpx.Client(transport=httpx.MockTransport(handle)))
+
+    with pytest.raises(BackfillFailedError):
+        IngestionService(session, client).backfill_by_id(feed.id)
+    assert feed.backfill_state == {}
+
+
+def test_an_index_page_that_is_gone_is_skipped(session: Session, feed: Feed) -> None:
+    web = FakeWeb(
+        {
+            SITE + "archive/": links_to("/2023/", "/2024/"),
+            SITE + "2024": links_to(POST),
+            POST: page(),
+        }
+    )
+
+    assert backfill(session, web, feed).new == 1

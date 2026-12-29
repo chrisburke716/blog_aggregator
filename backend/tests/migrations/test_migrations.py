@@ -133,3 +133,27 @@ def test_stored_articles_are_recleaned_from_raw_html_to_get_footnote_ids(tmp_pat
         rows = conn.execute(text("SELECT content_html FROM document ORDER BY id")).scalars().all()
     engine.dispose()
     assert rows == ['<li id="fn1">Note</li>', "<p>kept</p>"]
+
+
+def test_feeds_marked_no_sitemap_are_reset_to_try_the_archive(tmp_path: Path) -> None:
+    db_url = f"sqlite:///{tmp_path / 'm.db'}"
+    cfg = Config(BACKEND_DIR / "alembic.ini")
+    cfg.cmd_opts = type("Opts", (), {"x": [f"db_url={db_url}"]})()  # type: ignore[assignment]
+    command.upgrade(cfg, "ade97528fe2a")
+    engine = create_db_engine(db_url)
+    states = ['{"done": true, "no_sitemap": true}', '{"pending": [], "done": true}']
+    with engine.begin() as conn:
+        for i, state in enumerate(states):
+            conn.execute(
+                text(
+                    "INSERT INTO feed (feed_url, adapter, status, backfill_state, extra,"
+                    " created_at, updated_at) VALUES (:url, 'generic', 'active', :state, '{}',"
+                    " '2026-12-29', '2026-12-29')"
+                ),
+                {"url": f"https://f{i}.example.com/feed", "state": state},
+            )
+    command.upgrade(cfg, "head")
+    with engine.connect() as conn:
+        rows = conn.execute(text("SELECT backfill_state FROM feed ORDER BY id")).scalars().all()
+    engine.dispose()
+    assert rows == ["{}", '{"pending": [], "done": true}']

@@ -271,7 +271,7 @@ def test_backfill_errors_are_404_and_409(
     assert client.post(f"/api/feeds/{removed.id}/backfill").status_code == 409
     response = client.post(f"/api/feeds/{generic.id}/backfill")
     assert response.status_code == 409
-    assert response.json() == {"detail": "Feed has no sitemap or Blogger archive"}
+    assert response.json() == {"detail": "Feed has no sitemap, archive page or Blogger archive"}
 
 
 def opml(*urls: str) -> str:

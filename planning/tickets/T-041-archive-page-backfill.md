@@ -121,3 +121,19 @@ Technical choices made here (not open points):
 No architecture exceptions needed.
 
 *Go-ahead 2026-12-29*
+
+## Build log
+**Step 1** (2026-12-29): `ingestion/archive.py` (`archive_pages`, `index_pages`) and a `last_is_date` flag on
+`sitemap.dated_before` so `/2007/` reads as a year page. Red: `ModuleNotFoundError` for
+`blog_aggregator.ingestion.archive`. Deviation: `page_links` normalizes away trailing slashes, so a home link
+to `/archive/` is listed as `/archive` (the fixed path then isn't repeated).
+
+**Step 2** (2026-12-29): `IngestionService._backfill_urls` / `_archive_urls`, `DocumentSource.ARCHIVE`,
+`{"done": true, "unsupported": true}`, the archive listing stores `"source": "archive"` in `backfill_state`
+so the batch loop tags its posts. Red: the archive tests raised `BackfillUnsupportedError` (no archive path
+yet) and the old no-sitemap test still saw `no_sitemap`. Choices made while building: a sitemap with no
+post-shaped URL and no archive keeps T-040's result (done, empty `pending`), not `unsupported`; the 409
+detail now reads "Feed has no sitemap, archive page or Blogger archive" (`schema.d.ts` regenerated).
+
+**Step 3** (2026-12-29): migration `87c9cdc80bc7` resets `no_sitemap` feeds to `{}`. Red: the migration test
+saw the `no_sitemap` state unchanged before the revision existed.

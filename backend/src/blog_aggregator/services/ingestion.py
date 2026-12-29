@@ -12,10 +12,12 @@ from sqlalchemy.orm import Session
 from blog_aggregator.clients.feed import FeedClient, FeedFetchError
 from blog_aggregator.ingestion.adapters import blogger
 from blog_aggregator.ingestion.adapters.generic import parse
+from blog_aggregator.ingestion.archive import archive_pages, index_pages
 from blog_aggregator.ingestion.content import ProcessedContent, process
 from blog_aggregator.ingestion.dedupe import dedupe_key, normalize_url
 from blog_aggregator.ingestion.discovery import title_links
 from blog_aggregator.ingestion.extract import ARTICLE_MIN_WORDS, extract, page_meta
+from blog_aggregator.ingestion.links import page_links
 from blog_aggregator.ingestion.sitemap import (
     dated_before,
     host,
@@ -40,7 +42,7 @@ feed_locks: defaultdict[int, threading.Lock] = defaultdict(threading.Lock)
 
 # Page fetches per feed per call: keeps a poll tick short, so a big archive loads over many ticks.
 SITEMAP_BATCH = 50
-# Child sitemaps followed from an index, against a self-referencing or runaway one.
+# Child sitemaps followed from an index, or index pages from an archive page, against a runaway one.
 MAX_SITEMAPS = 100
 
 
@@ -105,8 +107,9 @@ class IngestionService:
         """Loads the feed's older posts: a Blogger feed's pages to the end, any other feed's next
         SITEMAP_BATCH sitemap posts.
 
-        Raises BackfillUnsupportedError for a site with no sitemap, BackfillFailedError for a
-        failed Blogger page or sitemap; what was stored stays and the next call resumes.
+        Raises BackfillUnsupportedError for a site with no sitemap or archive, BackfillFailedError
+        for a failed Blogger page, sitemap or archive page; what was stored stays and the next call
+        resumes.
         """
         feed = self._get_not_removed(feed_id)
         if feed.adapter == blogger.NAME:
@@ -149,14 +152,15 @@ class IngestionService:
         return BackfillResult(feed, new, updated)
 
     def _backfill_sitemap(self, feed: Feed, stop: threading.Event | None) -> BackfillResult:
-        """Stores the next batch of the sitemap's posts, from the cutoff on, that the feed lacks.
+        """Stores the next batch of the sitemap's (else the archive's) posts, from the cutoff on,
+        that the feed lacks.
 
         The first call lists them into `backfill_state["pending"]`; a page that fails or isn't a
         dated article is dropped. Only post-shaped URLs (like the feed's own) are listed, so a
         feed with no documents yet waits for its first refresh.
         """
         state = feed.backfill_state
-        if state.get("no_sitemap"):
+        if state.get("unsupported"):
             raise BackfillUnsupportedError(feed.id)
         if state.get("done"):
             return BackfillResult(feed, 0, 0)
@@ -165,18 +169,18 @@ class IngestionService:
             if not own:
                 return BackfillResult(feed, 0, 0)
             base = feed.site_url or feed.feed_url
-            urls = self._sitemap_urls(base)
+            listing = self._backfill_urls(base, own)
             with feed_locks[feed.id]:
                 self._session.refresh(feed)
                 if "pending" not in feed.backfill_state:
-                    feed.backfill_state = (
-                        {"done": True, "no_sitemap": True}
-                        if urls is None
-                        else {
+                    if listing is None:
+                        feed.backfill_state = {"done": True, "unsupported": True}
+                    else:
+                        urls, source = listing
+                        feed.backfill_state = {
                             "pending": _sitemap_posts(urls, own, self._held(base)),
                             "done": False,
-                        }
-                    )
+                        } | ({"source": source.value} if source is DocumentSource.ARCHIVE else {})
                     self._session.commit()
             return self._backfill_sitemap(feed, stop)
         fetched: list[tuple[str, tuple[EntryData, ProcessedContent] | None]] = []
@@ -184,6 +188,7 @@ class IngestionService:
             if stop is not None and stop.is_set():
                 break
             fetched.append((url, self._sitemap_post(url)))
+        source = DocumentSource(state.get("source", DocumentSource.SITEMAP))
         stored: list[tuple[Document, set[str]]] = []
         with feed_locks[feed.id], self._session.no_autoflush:
             self._session.refresh(feed)
@@ -200,7 +205,7 @@ class IngestionService:
                 key = normalize_url(entry.url)
                 if self._documents.get_by_dedupe_key(feed.id, key):
                     continue  # a feed entry whose guid is this URL but whose link differs
-                document = Document(feed_id=feed.id, source=DocumentSource.SITEMAP, dedupe_key=key)
+                document = Document(feed_id=feed.id, source=source, dedupe_key=key)
                 fill(document, entry, content)
                 stored.append((self._documents.add(document), {url, entry.url}))
                 held.add(page_key(entry.url))
@@ -208,7 +213,7 @@ class IngestionService:
             for document, urls in stored:
                 self._links.link_to({normalize_url(u) for u in urls}, document.id)
             rest = pending[len(fetched) :]
-            feed.backfill_state = {"pending": rest, "done": not rest}
+            feed.backfill_state = feed.backfill_state | {"pending": rest, "done": not rest}
             self._session.commit()
         log.info("feed %s sitemap backfill: %d new, %d left", feed.id, len(stored), len(rest))
         return BackfillResult(feed, len(stored), 0)
@@ -216,6 +221,34 @@ class IngestionService:
     def _held(self, base: str) -> set[str]:
         """Page keys of every document on the site, in any feed or none."""
         return {page_key(url) for url in self._documents.urls_on_host(host(base))}
+
+    def _backfill_urls(self, base: str, own: list[str]) -> tuple[list[str], DocumentSource] | None:
+        """The sitemap's page URLs when some are post-shaped, else the archive's, else the
+        post-less sitemap's; None when the site has neither."""
+        urls = self._sitemap_urls(base)
+        if urls and _post_shaped(urls, own):
+            return urls, DocumentSource.SITEMAP
+        archive = self._archive_urls(base, own)
+        if archive is not None:
+            return archive, DocumentSource.ARCHIVE
+        return None if urls is None else (urls, DocumentSource.SITEMAP)
+
+    def _archive_urls(self, base: str, own: list[str]) -> list[str] | None:
+        """Links of the first archive page whose links, or its index pages' links, include a
+        post-shaped one; None when no archive page does."""
+        home = self._fetch_optional(base, "home page") or b""
+        for url in archive_pages(home.decode("utf-8", errors="replace"), base):
+            page = self._fetch_optional(url, "archive page")
+            if page is None:
+                continue
+            links = page_links(page.decode("utf-8", errors="replace"), url)
+            for index in index_pages(links, own, CUTOFF.year, CUTOFF.month)[:MAX_SITEMAPS]:
+                body = self._fetch_optional(index, "archive index page")
+                if body is not None:
+                    links += page_links(body.decode("utf-8", errors="replace"), index)
+            if _post_shaped(links, own):
+                return links
+        return None
 
     def _sitemap_urls(self, base: str) -> list[str] | None:
         """Every page URL the site's sitemaps list; None when it has none."""
@@ -300,7 +333,7 @@ class IngestionService:
         except BackfillFailedError as exc:
             log.warning("feed %s backfill: %s", feed_id, exc)
         except BackfillUnsupportedError:
-            log.info("feed %s: no sitemap, no backfill", feed_id)
+            log.info("feed %s: no sitemap or archive, no backfill", feed_id)
         except Exception:
             session.rollback()
             log.exception("backfill of feed %s failed", feed_id)
@@ -479,6 +512,11 @@ def fill(document: Document, entry: EntryData, content: ProcessedContent) -> Non
     document.content_status = content.status
     document.word_count = content.word_count
     document.fetched_at = utcnow()
+
+
+def _post_shaped(urls: list[str], own: list[str]) -> bool:
+    shapes = {path_shape(url) for url in own} - {None}
+    return any(path_shape(url) in shapes for url in urls)
 
 
 def _sitemap_posts(urls: list[str], own: list[str], held: set[str]) -> list[str]:

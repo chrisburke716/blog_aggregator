@@ -14,6 +14,7 @@ class DocumentSource(StrEnum):
     FEED = "feed"
     LINK = "link"
     SITEMAP = "sitemap"
+    ARCHIVE = "archive"
     WEB = "web"
     MANUAL = "manual"
 
