@@ -130,12 +130,12 @@ Dropped:
 
 ## Manual QA
 ### Walkthrough
-1. [ ] Open `/graph` (from the app bar) at this worktree's `make dev-fe` URL. Expected: far fewer orange
+1. [x] Open `/graph` (from the app bar) at this worktree's `make dev-fe` URL. Expected: far fewer orange
    (not followed) dots than before, about 385 on current data, and all 13 followed feeds labelled.
-2. [ ] Hover a few small orange dots. Expected: each is a feed linked to by two or more articles; none with a
+2. [x] Hover a few small orange dots. Expected: each is a feed linked to by two or more articles; none with a
    single link.
-3. [ ] Click an orange dot. Expected: its feed page opens, with Follow.
-4. [ ] Open Suggested feeds in the sidebar ("Show all"). Expected: the full list as before, including feeds cited
+3. [x] Click an orange dot. Expected: its feed page opens, with Follow.
+4. [x] Open Suggested feeds in the sidebar ("Show all"). Expected: the full list as before, including feeds cited
    once that the graph now hides.
 
 ### /qa checks
