@@ -11,7 +11,7 @@ After T-043 the graph has ~400 nodes and ~750 edges, and it grows by tens of fee
 dots stack on top of each other and are hard to tell apart even on hover. The 35 links between followed feeds
 disappear under the grey links to suggested feeds.
 
-On 2026-12-29 a playground on real data (scratchpad `graph-playground.html`, built in the T-043 session) tried
+On 2026-12-29 a playground on real data (`~/explainers/2026-12-29-graph-playground.html`: real data inlined, outside the repo) tried
 eight ideas. The user kept five and rejected two: grouping suggested feeds into one bubble per set of citing feeds
 (hides the individual feeds) and pinning followed feeds on a ring (too rigid). The followed-only toggle moves to
 T-046.
