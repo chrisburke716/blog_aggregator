@@ -188,7 +188,7 @@ def test_a_site_without_a_sitemap_is_marked_done_and_unsupported(
 
     with pytest.raises(BackfillUnsupportedError):
         backfill(session, web, feed)
-    assert feed.backfill_state == {"done": True, "no_sitemap": True}
+    assert feed.backfill_state == {"done": True, "unsupported": True}
     requested = len(web.requested)
     with pytest.raises(BackfillUnsupportedError):
         backfill(session, web, feed)
@@ -321,3 +321,193 @@ def test_a_link_to_a_backfilled_post_points_at_it(
 
     [target] = links.targets(citing.id, exclude_feed_status=FeedStatus.REMOVED)
     assert target.url == NEW
+
+
+def links_to(*hrefs: str) -> bytes:
+    return "".join(f'<a href="{h}">{h}</a>' for h in hrefs).encode()
+
+
+def archived(session: Session) -> dict[str, Document]:
+    docs = session.scalars(select(Document).where(Document.source == DocumentSource.ARCHIVE))
+    return {d.url: d for d in docs}
+
+
+POST = SITE + "2024/02/01/new-post"
+DIRECT = SITE + "2023/03/09/direct"
+
+
+def test_a_site_without_a_sitemap_backfills_from_its_archive(
+    session: Session, feed: Feed, make_document: Callable[..., Document]
+) -> None:
+    citing = make_document()
+    links = DocumentLinkRepo(session)
+    links.add(DocumentLink(from_document_id=citing.id, url=POST, status=LinkStatus.SKIPPED))
+    session.commit()
+    web = FakeWeb(
+        {
+            SITE: links_to("/about", "/archive/"),
+            SITE + "archive": links_to("/2024/", "/2019/", "/about", DIRECT),
+            SITE + "2024": links_to(POST, HELD),
+            SITE + "about": page(),
+            POST: page("New post"),
+            DIRECT: page("Direct", date="2023-03-09"),
+        }
+    )
+
+    assert backfill(session, web, feed).new == 2
+
+    doc = archived(session)[POST]
+    assert (doc.title, doc.published_at) == ("New post", datetime(2024, 2, 1, 12, tzinfo=UTC))
+    assert DIRECT in archived(session)
+    assert {SITE + "2019", HELD, HELD.rstrip("/"), SITE + "archive/"} & set(web.requested) == set()
+    assert feed.backfill_state["done"] is True
+    [target] = links.targets(citing.id, exclude_feed_status=FeedStatus.REMOVED)
+    assert target.url == POST
+
+
+def test_the_fixed_archive_paths_are_tried_after_the_home_link(
+    session: Session, feed: Feed
+) -> None:
+    web = FakeWeb(
+        {
+            SITE: links_to("/old-archive/"),
+            SITE + "archives/": links_to(POST),
+            POST: page(),
+        }
+    )
+
+    assert backfill(session, web, feed).new == 1
+    assert web.requested.index(SITE + "old-archive") < web.requested.index(SITE + "archive/")
+
+
+def test_a_sitemap_without_posts_falls_back_to_the_archive(session: Session, feed: Feed) -> None:
+    web = FakeWeb(
+        {
+            SITE + "sitemap.xml": urlset(SITE + "about/", SITE + "tag/x/"),
+            SITE + "archive/": links_to(POST),
+            POST: page(),
+        }
+    )
+
+    assert backfill(session, web, feed).new == 1
+    assert list(archived(session)) == [POST]
+
+
+def test_a_sitemap_with_posts_is_used_alone(session: Session, feed: Feed) -> None:
+    web = FakeWeb({SITE + "sitemap.xml": urlset(NEW), NEW: page()})
+
+    backfill(session, web, feed)
+
+    assert SITE + "archive/" not in web.requested
+    assert SITE not in web.requested
+
+
+def test_an_archive_page_that_fails_to_load_is_retried_next_time(
+    session: Session, feed: Feed
+) -> None:
+    def handle(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(503 if request.url.path == "/archive/" else 404)
+
+    client = FeedClient(httpx.Client(transport=httpx.MockTransport(handle)))
+
+    with pytest.raises(BackfillFailedError):
+        IngestionService(session, client).backfill_by_id(feed.id)
+    assert feed.backfill_state == {}
+
+
+def test_an_index_page_that_is_gone_is_skipped(session: Session, feed: Feed) -> None:
+    web = FakeWeb(
+        {
+            SITE + "archive/": links_to("/2023/", "/2024/"),
+            SITE + "2024": links_to(POST),
+            POST: page(),
+        }
+    )
+
+    assert backfill(session, web, feed).new == 1
+
+
+def test_a_failing_home_or_index_page_is_skipped_and_the_rest_still_list(
+    session: Session, feed: Feed
+) -> None:
+    pages = {
+        "/archive/": links_to("/2023/", "/2024/"),
+        "/2024": links_to(POST),
+        POST.removeprefix(SITE.rstrip("/")): page(),
+    }
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.path in {"/", "/2023"}:
+            return httpx.Response(403 if request.url.path == "/" else 500)
+        body = pages.get(request.url.path)
+        return httpx.Response(200, content=body) if body is not None else httpx.Response(404)
+
+    client = FeedClient(httpx.Client(transport=httpx.MockTransport(handle)))
+
+    assert IngestionService(session, client).backfill_by_id(feed.id).new == 1
+
+
+def test_an_archive_path_that_redirects_home_is_not_the_archive(
+    session: Session, feed: Feed
+) -> None:
+    web = FakeWeb(
+        {
+            SITE: links_to(POST),
+            SITE + "archive/": SITE,
+            SITE + "archives/": links_to(DIRECT),
+            DIRECT: page(date="2023-03-09"),
+        }
+    )
+
+    backfill(session, web, feed)
+
+    assert list(archived(session)) == [DIRECT]
+
+
+def test_a_home_link_shaped_like_a_post_is_not_an_archive_candidate(
+    session: Session, feed: Feed
+) -> None:
+    web = FakeWeb({SITE: links_to("/2024/01/09/archive-of-my-thoughts")})
+
+    with pytest.raises(BackfillUnsupportedError):
+        backfill(session, web, feed)
+    assert SITE + "2024/01/09/archive-of-my-thoughts" not in web.requested
+
+
+def test_one_listing_fetches_at_most_max_sitemaps_archive_pages(
+    session: Session, feed: Feed, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(ingestion, "MAX_SITEMAPS", 3)
+    web = FakeWeb(
+        {
+            SITE + "archive/": links_to("/a", "/b", "/c", "/d"),
+            SITE + "archives/": links_to("/e", "/f"),
+        }
+    )
+
+    with pytest.raises(BackfillUnsupportedError):
+        backfill(session, web, feed)
+    assert (
+        len([u for u in web.requested if u.startswith(SITE + "archive")])
+        + len(
+            [u for u in web.requested if u.rstrip("/")[-2:] in {"/a", "/b", "/c", "/d", "/e", "/f"}]
+        )
+        == 3
+    )
+
+
+def test_a_refresh_adopts_an_archive_post_whose_feed_guid_isnt_its_url(
+    session: Session, feed: Feed, make_document: Callable[..., Document]
+) -> None:
+    make_document(feed, source=DocumentSource.ARCHIVE, url=POST, dedupe_key=POST)
+    session.commit()
+    atom = (
+        "<?xml version='1.0'?><feed xmlns='http://www.w3.org/2005/Atom'><title>Blog</title>"
+        f"<entry><id>tag:blog,1</id><title>Post</title><link rel='alternate' href='{POST}'/>"
+        "<content type='html'>&lt;p&gt;Body&lt;/p&gt;</content></entry></feed>"
+    )
+    web = FakeWeb({SITE + "feed.xml": atom.encode()})
+
+    IngestionService(session, web.client).refresh_by_id(feed.id)
+
+    assert len(session.scalars(select(Document).where(Document.url == POST)).all()) == 1

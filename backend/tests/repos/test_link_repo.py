@@ -148,3 +148,19 @@ def test_link_to_points_every_unresolved_row_with_those_urls_at_the_document(
         (LinkStatus.ARTICLE, other.id),
         (LinkStatus.SKIPPED, None),
     ]
+
+
+def test_link_to_leaves_a_documents_link_to_itself(
+    session: Session, make_document: Callable[..., Document]
+) -> None:
+    post = make_document(url="https://n.com/p")
+    repo = DocumentLinkRepo(session)
+    row = DocumentLink(from_document_id=post.id, url="https://n.com/p", status=LinkStatus.SKIPPED)
+    repo.add(row)
+    session.flush()
+
+    repo.link_to(["https://n.com/p"], post.id)
+    session.flush()
+    session.refresh(row)
+
+    assert (row.status, row.target_document_id) == (LinkStatus.SKIPPED, None)

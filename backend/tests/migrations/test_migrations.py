@@ -133,3 +133,114 @@ def test_stored_articles_are_recleaned_from_raw_html_to_get_footnote_ids(tmp_pat
         rows = conn.execute(text("SELECT content_html FROM document ORDER BY id")).scalars().all()
     engine.dispose()
     assert rows == ['<li id="fn1">Note</li>', "<p>kept</p>"]
+
+
+def test_documents_with_noscript_markup_get_their_content_rederived(tmp_path: Path) -> None:
+    db_url = f"sqlite:///{tmp_path / 'm.db'}"
+    cfg = Config(BACKEND_DIR / "alembic.ini")
+    cfg.cmd_opts = type("Opts", (), {"x": [f"db_url={db_url}"]})()  # type: ignore[assignment]
+    command.upgrade(cfg, "ade97528fe2a")
+    engine = create_db_engine(db_url)
+    gtm = '<noscript><iframe src="https://www.googletagmanager.com/ns.html"></iframe></noscript>'
+    code = "<pre>&lt;iframe&gt;</pre>"
+    with engine.begin() as conn:
+        for key, raw, excerpt in [
+            ("gtm", gtm + "<p>Background on evals.</p>", '<iframe src="x"></iframe> Background'),
+            ("code", code, "kept excerpt"),
+            ("summary", gtm + "<p>Body text.</p>", "Summary from the feed."),
+        ]:
+            conn.execute(
+                text(
+                    "INSERT INTO document (source, dedupe_key, url, content_status, excerpt,"
+                    " content_raw_html, content_html, content_text, word_count, extra,"
+                    " created_at, updated_at)"
+                    " VALUES ('feed', :key, 'https://x.example.com/', 'full', :excerpt, :raw,"
+                    " 'old html', 'old text', 99, '{}', '2026-12-29', '2026-12-29')"
+                ),
+                {"key": key, "raw": raw, "excerpt": excerpt},
+            )
+    command.upgrade(cfg, "head")
+    with engine.connect() as conn:
+        rows = conn.execute(
+            text(
+                "SELECT excerpt, content_html, content_text, word_count, content_status"
+                " FROM document ORDER BY id"
+            )
+        ).all()
+    engine.dispose()
+    assert [tuple(r) for r in rows] == [
+        (
+            "Background on evals.",
+            "<p>Background on evals.</p>",
+            "Background on evals.",
+            3,
+            "full",
+        ),
+        ("kept excerpt", "old html", "old text", 99, "full"),
+        ("Summary from the feed.", "<p>Body text.</p>", "Body text.", 2, "full"),
+    ]
+
+
+def test_feeds_marked_no_sitemap_are_reset_to_try_the_archive(tmp_path: Path) -> None:
+    db_url = f"sqlite:///{tmp_path / 'm.db'}"
+    cfg = Config(BACKEND_DIR / "alembic.ini")
+    cfg.cmd_opts = type("Opts", (), {"x": [f"db_url={db_url}"]})()  # type: ignore[assignment]
+    command.upgrade(cfg, "f87666f492bc")
+    engine = create_db_engine(db_url)
+    states = ['{"done": true, "no_sitemap": true}', '{"pending": [], "done": true}']
+    with engine.begin() as conn:
+        for i, state in enumerate(states):
+            conn.execute(
+                text(
+                    "INSERT INTO feed (feed_url, adapter, status, backfill_state, extra,"
+                    " created_at, updated_at) VALUES (:url, 'generic', 'active', :state, '{}',"
+                    " '2026-12-29', '2026-12-29')"
+                ),
+                {"url": f"https://f{i}.example.com/feed", "state": state},
+            )
+    command.upgrade(cfg, "head")
+    with engine.connect() as conn:
+        rows = conn.execute(text("SELECT backfill_state FROM feed ORDER BY id")).scalars().all()
+    engine.dispose()
+    assert rows == ["{}", '{"pending": [], "done": true}']
+
+
+def test_skipped_links_to_stored_documents_are_repointed(tmp_path: Path) -> None:
+    db_url = f"sqlite:///{tmp_path / 'm.db'}"
+    cfg = Config(BACKEND_DIR / "alembic.ini")
+    cfg.cmd_opts = type("Opts", (), {"x": [f"db_url={db_url}"]})()  # type: ignore[assignment]
+    command.upgrade(cfg, "f87666f492bc")
+    engine = create_db_engine(db_url)
+    with engine.begin() as conn:
+        for url in ("https://a.com/p/1/", "https://a.com/p/2"):
+            conn.execute(
+                text(
+                    "INSERT INTO document (url, source, dedupe_key, content_status, extra,"
+                    " created_at, updated_at) VALUES (:url, 'link', :url, 'extracted', '{}',"
+                    " '2026-12-29', '2026-12-29')"
+                ),
+                {"url": url},
+            )
+        for source, url in (
+            (2, "https://a.com/p/1"),
+            (2, "https://a.com/p/2"),
+            (1, "https://a.com/x"),
+        ):
+            conn.execute(
+                text(
+                    "INSERT INTO document_link (from_document_id, url, status, created_at,"
+                    " updated_at) VALUES (:source, :url, 'skipped', '2026-12-29', '2026-12-29')"
+                ),
+                {"source": source, "url": url},
+            )
+    command.upgrade(cfg, "head")
+    with engine.connect() as conn:
+        rows = conn.execute(
+            text("SELECT url, status, target_document_id FROM document_link ORDER BY id")
+        ).all()
+    engine.dispose()
+    assert [tuple(r) for r in rows] == [
+        ("https://a.com/p/1", "article", 1),
+        ("https://a.com/p/2", "skipped", None),
+        ("https://a.com/x", "skipped", None),
+    ]

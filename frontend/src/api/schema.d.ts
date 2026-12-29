@@ -957,7 +957,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorDetail'];
         };
       };
-      /** @description Feed was removed, or has no sitemap or Blogger archive */
+      /** @description Feed was removed, or has no sitemap, archive page or Blogger archive */
       409: {
         headers: {
           [name: string]: unknown;
