@@ -139,11 +139,12 @@ Dropped:
    once that the graph now hides.
 
 ### /qa checks
-1. [ ] `curl /api/feeds/graph` on real data: every `candidate` node has `cited` ≥ 2; every edge's `target` is a
-   node; every `active`/`paused` feed is a node.
-2. [ ] `curl /api/feeds/candidates` count matches the DB's candidate feeds (the suggestions list is unchanged).
-3. [ ] With fixture feeds only (`make seed-fixtures`, no links): `/graph` shows "No feed links to show yet: a feed
-   appears here once articles from feeds you follow link to it twice."
-4. [ ] `/graph` on real data: the canvas fits the window, the linked cluster isn't shrunk to a speck by
-   unconnected dots, no console errors.
+/qa run 2026-12-29 at 49c8942:
+1. [x] `curl /api/feeds/graph` on real data: every `candidate` node has `cited` ≥ 2; every edge's `target` is a
+   node; every `active`/`paused` feed is a node. (QA: on a copy of the worktree DB, 200 with 398 nodes = 13 followed + 385 candidates, min candidate `cited` 2, 722 edges, every source and target a node, all 13 active/paused feeds present)
+2. [x] `curl /api/feeds/candidates` count matches the DB's candidate feeds (the suggestions list is unchanged). (QA: 1213 items, DB has 1213 `candidate` feeds)
+3. [x] With fixture feeds only (`make seed-fixtures`, no links): `/graph` shows "No feed links to show yet: a feed
+   appears here once articles from feeds you follow link to it twice." (QA: API returned 3 paused nodes, 0 edges; page shows the sentence, console clean; /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-2/screens/3-empty.png)
+4. [x] `/graph` on real data: the canvas fits the window, the linked cluster isn't shrunk to a speck by
+   unconnected dots, no console errors. (QA: 1400x900, cluster fills about a third of the canvas, all followed feeds labelled and linked, none unconnected on this data; console clean; /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-2/screens/4-graph.png)
 
