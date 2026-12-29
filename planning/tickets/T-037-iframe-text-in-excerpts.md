@@ -50,3 +50,16 @@ page no longer shows an `<iframe …>` line. Nothing else changes. No `Q-`/`D-` 
 ### Open points
 None. No architecture exceptions needed; the data migration follows T-042's precedent (imports the
 ingestion cleaner, raw HTML kept so it is re-derivable).
+
+*Go-ahead 2026-12-29*
+
+## Build log
+**Step 1** (2026-12-29) Red: the full-post and stub tests failed with the excerpt starting
+`<iframe height="0" src="https://www.googletagmanager.com/…`; the `<pre>` escaped-markup test passed before and
+after (guard). Fixed with `clean_content_tags={"script", "style", "noscript"}` in `clean_html` (nh3's default
+set is script/style, so both stay). Tests inline in `test_content.py`; the hamel fixture wasn't needed.
+
+**Step 2** (2026-12-29) Red: the new migration test failed while the generated revision was empty. Migration
+`f87666f492bc` re-derives excerpt, html, text and word count via `from_html` for rows whose raw HTML contains
+`<noscript`. On the worktree's DB copy: 14 Hamel rows fixed, no `googletagmanager` left in any html or text;
+the only remaining `<iframe` excerpt is Simon Willison's post (id 5070), where it's quoted code, as intended.

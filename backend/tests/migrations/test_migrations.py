@@ -133,3 +133,47 @@ def test_stored_articles_are_recleaned_from_raw_html_to_get_footnote_ids(tmp_pat
         rows = conn.execute(text("SELECT content_html FROM document ORDER BY id")).scalars().all()
     engine.dispose()
     assert rows == ['<li id="fn1">Note</li>', "<p>kept</p>"]
+
+
+def test_documents_with_noscript_markup_get_their_content_rederived(tmp_path: Path) -> None:
+    db_url = f"sqlite:///{tmp_path / 'm.db'}"
+    cfg = Config(BACKEND_DIR / "alembic.ini")
+    cfg.cmd_opts = type("Opts", (), {"x": [f"db_url={db_url}"]})()  # type: ignore[assignment]
+    command.upgrade(cfg, "ade97528fe2a")
+    engine = create_db_engine(db_url)
+    gtm = '<noscript><iframe src="https://www.googletagmanager.com/ns.html"></iframe></noscript>'
+    code = "<pre>&lt;iframe&gt;</pre>"
+    with engine.begin() as conn:
+        for key, raw, excerpt in [
+            ("gtm", gtm + "<p>Background on evals.</p>", '<iframe src="x"></iframe> Background'),
+            ("code", code, "kept excerpt"),
+        ]:
+            conn.execute(
+                text(
+                    "INSERT INTO document (source, dedupe_key, url, content_status, excerpt,"
+                    " content_raw_html, content_html, content_text, word_count, extra,"
+                    " created_at, updated_at)"
+                    " VALUES ('feed', :key, 'https://x.example.com/', 'full', :excerpt, :raw,"
+                    " 'old html', 'old text', 99, '{}', '2026-12-29', '2026-12-29')"
+                ),
+                {"key": key, "raw": raw, "excerpt": excerpt},
+            )
+    command.upgrade(cfg, "head")
+    with engine.connect() as conn:
+        rows = conn.execute(
+            text(
+                "SELECT excerpt, content_html, content_text, word_count, content_status"
+                " FROM document ORDER BY id"
+            )
+        ).all()
+    engine.dispose()
+    assert [tuple(r) for r in rows] == [
+        (
+            "Background on evals.",
+            "<p>Background on evals.</p>",
+            "Background on evals.",
+            3,
+            "full",
+        ),
+        ("kept excerpt", "old html", "old text", 99, "full"),
+    ]
