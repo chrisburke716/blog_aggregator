@@ -64,6 +64,10 @@ Technical choices made here (not open points):
    the archive; the home-page archive link is tried before `/archive/` and `/archives/`.
 3. **Migration** (`alembic/versions/`): feeds whose `backfill_state` has `no_sitemap` are reset to `{}`;
    others untouched. Test: upgrade on a temp DB with one `no_sitemap` feed and one done sitemap feed.
+3b. **Link service re-matches settled rows** (`services/links.py`, the step 3 migration). Tests: when a
+   pending URL resolves to a newly stored article, another article's own-site `skipped` row for that URL
+   becomes an article link to it; the migration points an existing `skipped` row whose URL (or URL + `/`)
+   is a stored document at it, and leaves a row whose only match is its own document alone.
 4. **Verify on real data** (worktree DB): run the backfill for lucumr (feed 3), check its 2022-11+ posts load
    and `/articles/1885`'s four lucumr links are articles.
 5. **Docs:** `docs/architecture.md` (backfill section, `archive` source, `unsupported` state), D-10 note,
@@ -130,9 +134,12 @@ Technical choices made here (not open points):
    **Recommend: (a).** One call in `_settle` and one `UPDATE`; it makes the two link paths follow the same
    rule (T-040's), and without it the ticket's acceptance (1885's four links) can't be met. It changes
    `set_status`'s documented rule for own-site skips, hence asking.
+   *Settled 2026-12-29: (a).* Step 3b below.
 
 No architecture exceptions needed.
 
+
+*Go-ahead 2026-12-29*
 
 ## Build log
 **Step 1** (2026-12-29): `ingestion/archive.py` (`archive_pages`, `index_pages`) and a `last_is_date` flag on
@@ -154,3 +161,16 @@ saw the `no_sitemap` state unchanged before the revision existed.
 2022-11-14 to 2026-09-05, all `archive`, none under 150 words, state `{"done": true, "source": "archive"}`.
 thorstenball.com (217) raises `BackfillUnsupportedError`. `/articles/1885`: 2 of 4 lucumr links now
 articles; the other 2 blocked on open point 5 (early stop).
+
+**Step 3b** (2026-12-29): `LinkService._settle` calls `link_to` when a URL resolves to an article; the step 3
+migration also repoints non-article rows whose URL (or URL + `/`) is another stored document. Red: the
+rewritten `test_an_own_site_skip_points_at_the_post_once_another_blogs_link_stores_it` (was
+`..._isnt_reused_...`, which pinned the old rule) still saw `skipped`; the migration test saw `skipped`.
+
+**Step 4** (2026-12-29, completed): migration rerun on the worktree DB (downgrade one, upgrade): all four of
+`/articles/1885`'s skipped lucumr links are articles (two via backfill, two via the repair); no non-article
+row left whose URL is another stored document (was 110).
+
+**Step 5** (2026-12-29): `docs/architecture.md` (feed `backfill_state`, `archive` source, adapters, backfill
+section with the probe numbers and the home-page/pagination follow-up, link resolution rule), D-10, two
+decision-log rows.

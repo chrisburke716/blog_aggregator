@@ -91,7 +91,7 @@ Makefile                        # dev / test / lint / check / migrate / worktree
 | etag, last_modified | text | HTTP caching for cheap polling |
 | last_fetched_at | datetime | drives catch-up-on-startup |
 | last_fetch_status, last_fetch_error | text | shown in UI for broken feeds |
-| backfill_state | JSON | backfill cursor (Blogger: `next_start`; sitemap: `pending` URLs, or `no_sitemap`) and a `done` flag |
+| backfill_state | JSON | backfill cursor (Blogger: `next_start`; sitemap/archive: `pending` URLs, `source: archive` for an archive listing, or `unsupported`) and a `done` flag |
 | extra | JSON | anything else |
 | created_at, updated_at | datetime | |
 
@@ -100,7 +100,7 @@ Makefile                        # dev / test / lint / check / migrate / worktree
 |---|---|---|
 | id | int pk | |
 | feed_id | fk → feed, **nullable**, `ON DELETE RESTRICT` | the feed this article belongs to, if known. For link/web documents this may point at a `candidate` feed, or be null if no feed was found |
-| source | text | `feed` \| `link` \| `sitemap` \| `web` \| `manual`: **how we found it**, independent of `feed_id` |
+| source | text | `feed` \| `link` \| `sitemap` \| `archive` \| `web` \| `manual`: **how we found it**, independent of `feed_id` |
 | dedupe_key | text | unique together with `feed_id` (see below) |
 | guid | text | as given by the feed, may be junk |
 | url | text, indexed, **not unique** | hamel's link-out stubs all share `https://hamel.dev/` |
@@ -235,7 +235,7 @@ poller tick (if stale) / POST /feeds/{id}/refresh / POST /feeds/refresh (all act
   links included; the dedupe key stays the feed's, so nothing duplicates.
 - **Adapters:** parsing is `generic` (feedparser, any RSS/Atom) for every feed. A refresh sets
   `feed.adapter = "blogger"` when the feed's `<generator>` says Blogger (custom domains included); that enables
-  Blogger pagination backfill. Every other feed backfills from its site's sitemap (T-040).
+  Blogger pagination backfill. Every other feed backfills from its site's sitemap (T-040), else its archive page (T-041).
 - **Backfill** is a separate, resumable operation that never runs inside a normal refresh:
   `POST /api/feeds/{id}/backfill`. A Blogger feed fetches `start-index`/`max-results=150` pages from
   `backfill_state.next_start` until a page adds no new documents (or the feed is removed) (the end, or a server ignoring `start-index`), upserting like a refresh and committing the cursor after each
@@ -247,11 +247,19 @@ poller tick (if stale) / POST /feeds/{id}/refresh / POST /feeds/refresh (all act
   `/` ignored), and aren't dated by their path before the 2022-11-01 cutoff. Each call then fetches the next
   `SITEMAP_BATCH` (50) and stores, as `source=sitemap`, the pages that extract as an article (150+ words) with
   a trafilatura date from the cutoff on; the rest are dropped, one try each. `lastmod` is ignored (often the
-  site's build date). A stored post also points every non-`article` link row for its URL at itself. No sitemap
-  (404/410) is `{"done": true, "no_sitemap": true}` and a 409; any other sitemap failure is a 502 and retried. A
+  site's build date). A stored post also points every non-`article` link row for its URL at itself. When no
+  sitemap URL is post-shaped (or there is no sitemap), the listing comes from the archive page instead
+  (`ingestion/archive.py`, T-041): the home page's same-host links whose path contains `archive`, then
+  `/archive/` and `/archives/`; the first whose links, plus those of its index pages (same-host, not
+  post-shaped, not path-dated before the cutoff, a trailing year included: `/2007/`; at most 100), include a
+  post-shaped one. Its posts are stored as `source=archive` by the same batch loop. Neither is
+  `{"done": true, "unsupported": true}` and a 409; a 404 archive or index page is skipped; any other sitemap or
+  archive failure is a 502 and retried. No home-page or `page/2` crawl: a 2026-12-29 probe found 311 of 1,226
+  feeds with neither (246 list posts on their home page, 36 paginate), all suggested except thorstenball.com
+  (whose home page lists none); revisit when a followed feed needs it. A
   feed with no documents yet waits for its first refresh (no shapes to match). The poller continues every
   unfinished `active` feed's backfill each tick (after its refreshes), so new and existing feeds load their
-  archive in the background and a failure is retried on the next tick. Sites with no sitemap: T-041.
+  archive in the background and a failure is retried on the next tick.
 - **Scheduling (T-019):** `poll_feeds` (`services/polling.py`), a daemon thread started by the app (`BLOG_AGG_POLL_FEEDS`, off in tests
   and on the QA stack), ticks every 5 min (`TICK`), first at startup: it refreshes `active` feeds not fetched
   within `BLOG_AGG_POLL_INTERVAL_MINUTES` (default 60), then continues backfills. A plain thread, not APScheduler:
@@ -303,6 +311,8 @@ poller tick (if stale) / POST /feeds/{id}/refresh / POST /feeds/refresh (all act
   `source=link` document: the feed's entry for that URL (the feed's dedupe key and content) or, when the URL
   isn't in the feed, the extract with trafilatura's title, author and date (else undated), keyed by the URL. An
   existing feed is reused whatever its status. Any unexpected error on a page is `failed`, so it isn't retried.
+  A URL resolved to an article also points every other non-`article` row for it (own-site skips included) at
+  the document, the same rule as backfill (T-041).
   Following a candidate: a refresh whose entry misses on dedupe key adopts the feed's `source=link` (or
   `sitemap`) document with that URL (its key becomes the feed's), so nothing duplicates.
 - **HTTP:** one `FeedClient` over `httpx2` per app (also Starlette's TestClient dependency, so one HTTP

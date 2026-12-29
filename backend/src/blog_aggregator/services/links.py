@@ -115,6 +115,8 @@ class LinkService:
             log.exception("link %s failed", url)
             status, target_id = LinkStatus.FAILED, None
         self._links.set_status(url, status, target_id)
+        if target_id is not None:
+            self._links.link_to({url}, target_id)
         self._session.commit()
 
     def _resolve(self, url: str) -> tuple[LinkStatus, int | None]:

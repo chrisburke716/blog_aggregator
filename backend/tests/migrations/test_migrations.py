@@ -157,3 +157,44 @@ def test_feeds_marked_no_sitemap_are_reset_to_try_the_archive(tmp_path: Path) ->
         rows = conn.execute(text("SELECT backfill_state FROM feed ORDER BY id")).scalars().all()
     engine.dispose()
     assert rows == ["{}", '{"pending": [], "done": true}']
+
+
+def test_skipped_links_to_stored_documents_are_repointed(tmp_path: Path) -> None:
+    db_url = f"sqlite:///{tmp_path / 'm.db'}"
+    cfg = Config(BACKEND_DIR / "alembic.ini")
+    cfg.cmd_opts = type("Opts", (), {"x": [f"db_url={db_url}"]})()  # type: ignore[assignment]
+    command.upgrade(cfg, "ade97528fe2a")
+    engine = create_db_engine(db_url)
+    with engine.begin() as conn:
+        for url in ("https://a.com/p/1/", "https://a.com/p/2"):
+            conn.execute(
+                text(
+                    "INSERT INTO document (url, source, dedupe_key, content_status, extra,"
+                    " created_at, updated_at) VALUES (:url, 'link', :url, 'extracted', '{}',"
+                    " '2026-12-29', '2026-12-29')"
+                ),
+                {"url": url},
+            )
+        for source, url in (
+            (2, "https://a.com/p/1"),
+            (2, "https://a.com/p/2"),
+            (1, "https://a.com/x"),
+        ):
+            conn.execute(
+                text(
+                    "INSERT INTO document_link (from_document_id, url, status, created_at,"
+                    " updated_at) VALUES (:source, :url, 'skipped', '2026-12-29', '2026-12-29')"
+                ),
+                {"source": source, "url": url},
+            )
+    command.upgrade(cfg, "head")
+    with engine.connect() as conn:
+        rows = conn.execute(
+            text("SELECT url, status, target_document_id FROM document_link ORDER BY id")
+        ).all()
+    engine.dispose()
+    assert [tuple(r) for r in rows] == [
+        ("https://a.com/p/1", "article", 1),
+        ("https://a.com/p/2", "skipped", None),
+        ("https://a.com/x", "skipped", None),
+    ]

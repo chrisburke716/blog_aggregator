@@ -43,8 +43,7 @@ class DocumentLinkRepo:
         return list(self._session.scalars(query))
 
     def set_status(self, url: str, status: LinkStatus, target_document_id: int | None) -> None:
-        # Only pending rows: a settled row for the same URL (an own-site skip, a known article)
-        # was decided by its linking article and stays.
+        # Only pending rows; a URL that became an article repoints the rest through link_to.
         self._session.execute(
             update(DocumentLink)
             .where(DocumentLink.url == url, DocumentLink.status == LinkStatus.PENDING)
