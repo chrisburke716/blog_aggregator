@@ -2,7 +2,7 @@
 id: T-036
 title: "Test timeouts under CPU load: feed add/remove tests"
 milestone: —
-status: todo
+status: in-progress
 blocked_by: []
 ---
 
@@ -22,3 +22,46 @@ them has failed in a normal `make check`.
 - If so: find what makes these two tests slow (each renders the full route tree and does several round trips),
   and either trim the work or raise the timeout for them alone (or for everything, with
   `configure({ asyncUtilTimeout })` in `src/test/setup.ts`), whichever is the smaller honest fix.
+
+## Plan
+Findings while planning (2026-12-29):
+- CI has never failed on these tests. Its only three failed runs were T-014's CI setup and a stale
+  `schema.d.ts` on T-027. A normal `make check` has never failed on them either. The ticket's "only if CI shows
+  it" bar is not met.
+- The two tests that failed are the **first test in their file**: 1.1 s (Remove) and 1.7 s (Add) on an idle
+  machine, against 0.3–0.5 s for the tests after them. The first test pays the cold start (the route tree, MUI
+  and the first render). Under 2.5× load that is about 3 s, which is past the 1 s `findBy` default (Remove) and
+  close to the 5 s test timeout (Add). Every other test file that renders through `renderRoute` has the same
+  cold start, so raising the timeout for these two tests alone would just move the flake to another file.
+- Trimming the work isn't worth it: the cold start is module loading and the first MUI render, not something
+  these tests do too much of.
+
+Nothing here is user-visible. It is test config only.
+
+Build steps (only if open point 1 is settled as "fix"):
+1. **Reproduce (red).** Run the frontend suite 10 times next to 12 `yes` processes, as T-035 did. Log the
+   failures in `## Build log`. If none of the 10 runs fails, log that too and go on: the change is still sized
+   by the numbers above.
+2. **Raise the timeouts for the whole suite.** In `frontend/src/test/setup.ts`, add
+   `configure({ asyncUtilTimeout: 3000 })` from `@testing-library/react`. In `frontend/vite.config.ts` `test`,
+   add `testTimeout: 15000`. Both get a one-line comment giving the reason (cold start under load). A passing
+   test runs exactly as fast as before: the limits only matter to a test that is already failing, which now
+   takes 3 s instead of 1 s to report.
+3. **Verify.** Run the same 10 loaded runs again: no timeouts. `make check` green. Add a line to
+   `docs/testing.md` Frontend and the frontend skill's Testing section: the suite-wide limits are raised for
+   cold starts under load, so don't raise a single test's timeout to fix a load flake.
+
+### Open points
+1. **Fix it, or close it as won't-fix?**
+   - Fix: steps 1–3 above. Two config lines. Cost: a broken `findBy` takes 3 s to fail instead of 1 s.
+   - Won't-fix: set the ticket to `done` with this finding and change nothing. Reopen if CI ever shows the
+     failure.
+   - **Recommend: fix.** The ticket's bar isn't met, but the fix is two lines. GitHub's CI runners have fewer
+     cores than this machine, and a load flake costs a re-run plus debugging time each time it happens.
+2. **Suite-wide or just these two tests?**
+   - Suite-wide: `asyncUtilTimeout` in setup, `testTimeout` in the vitest config.
+   - Only these two: pass `{ timeout }` to their `findBy` and the test call.
+   - **Recommend: suite-wide.** The cause is the first test in any file, not these two. The ticket already
+     names it as the smaller honest fix.
+
+No architecture exceptions needed.
