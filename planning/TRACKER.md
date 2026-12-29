@@ -73,7 +73,7 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 | [T-040](tickets/T-040-sitemap-backfill.md) | Sitemap backfill for feeds that only carry recent posts | — | done | — |
 | [T-041](tickets/T-041-archive-page-backfill.md) | Archive-page backfill for sites without a sitemap | — | done | — |
 | [T-042](tickets/T-042-footnote-anchors.md) | Footnote links in article bodies don't jump: ingestion strips ids | — | done | — |
-| [T-043](tickets/T-043-graph-hide-single-link-feeds.md) | Graph view: hide suggested feeds linked only once | — | in-progress | — |
+| [T-043](tickets/T-043-graph-hide-single-link-feeds.md) | Graph view: hide suggested feeds linked only once | — | done | — |
 
 M5 and M4 tickets written 2026-12-19 (T-021..T-024); M6 tickets 2026-12-21 (T-027..T-029); M7 tickets 2026-12-23 (T-030..T-034, plus T-035 flaky test); M8+ still to write.
 

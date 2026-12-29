@@ -2,7 +2,7 @@
 id: T-043
 title: "Graph view: hide suggested feeds linked only once"
 milestone: —
-status: in-progress
+status: done
 blocked_by: []
 ---
 
@@ -150,3 +150,8 @@ Dropped:
 
 
 Explainer: ~/explainers/2026-12-29-T-043-graph-hide-single-link-feeds.html at c14636a
+
+## Carried over
+- Graph readability (still crowded at ~400 nodes and growing): brainstorm with a playground on real data,
+  2026-12-29. Follow-up ticket to be filed from the outcome.
+
