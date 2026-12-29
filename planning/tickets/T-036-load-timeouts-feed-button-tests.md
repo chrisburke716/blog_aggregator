@@ -86,3 +86,23 @@ feed", `findBy` past 3 s). By then the load average had reached 217 on 8 cores (
 2.5×. So: 1 failed test in 10 runs, down from 64. Kept 3 s as planned: a limit that survives 27× would hide real
 waits. `make check` green. Added the rule to `docs/testing.md` Frontend and the frontend skill's Testing
 section.
+
+## Review
+`/multi-review` on PR #44 (bugs, ponytail, spec, frontend). No fix-before-merge findings.
+- Fixed: the `setup.ts` comment gave the loaded cold start as "~3 s", the same as the limit, which reads as no
+  headroom. Reworded to the reason: it blows past the 1 s default, and 3 s covers it without hiding real waits.
+  (bugs, spec, frontend)
+- Dropped: raise `asyncUtilTimeout` to 5 s (bugs). That would undo the settled 3 s. The one miss left happened at
+  ~27× load, not the ticket's 2.5×.
+- Dropped: a test that hangs outside the async utils now takes 15 s to fail, not 5 s (bugs, nit). That's the
+  accepted trade.
+- Verified by the frontend reviewer: only one copy of `@testing-library/dom` is installed, so `configure` reaches
+  every query. No test passes its own `timeout`. No test uses `waitFor` to prove something never appears, so no
+  passing test gets slower.
+
+### Lessons
+- The red run showed far more than the ticket described (64 failed tests in many files, not 2), but the machine
+  was also loaded by other sessions. A load test on a shared dev machine isn't controlled. Next time, record the
+  load average next to each run, as was done here for the "after" runs.
+- The ticket framed the problem around two tests. The fix was suite-wide config. Planning-time timing (the first
+  test in each file being 3–5× slower) found the real cause before any code. Measure first, then size the fix.
