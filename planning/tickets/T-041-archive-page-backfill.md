@@ -43,7 +43,9 @@ Technical choices made here (not open points):
   tellable apart; `str_enum` needs no migration for it.
 - **State:** no sitemap and no archive page → `{"done": true, "unsupported": true}` (was `no_sitemap`), still
   a 409 from the endpoint. A data migration resets feeds stored as `no_sitemap` to `{}` so they try the
-  archive on the next tick (see open point 2).
+  archive on the next tick (open point 2). Finished sitemap feeds aren't reset: a relist would refetch every
+  page they dropped (undated, short), and no followed feed has a sitemap without posts (probe), so point 3's
+  fallback covers feeds listed from now on.
 - An archive or index page that 404s is skipped; other fetch failures raise `BackfillFailedError` and retry
   next tick, as sitemaps do (`_fetch_optional`).
 
@@ -60,9 +62,8 @@ Technical choices made here (not open points):
    on the archive page → `BackfillFailedError` and the state stays unlisted; an index page 404 is skipped; a
    feed whose sitemap lists posts still uses only the sitemap; a sitemap with no post-shaped URL falls back to
    the archive; the home-page archive link is tried before `/archive/` and `/archives/`.
-3. **Migration** (`alembic/versions/`): generic feeds whose `backfill_state` is `no_sitemap` or a done
-   sitemap listing (`pending` key) are reset to `{}`; Blogger state (`next_start`) and unfinished listings are
-   untouched. Test: upgrade on a temp DB with one of each.
+3. **Migration** (`alembic/versions/`): feeds whose `backfill_state` has `no_sitemap` are reset to `{}`;
+   others untouched. Test: upgrade on a temp DB with one `no_sitemap` feed and one done sitemap feed.
 4. **Verify on real data** (worktree DB): run the backfill for lucumr (feed 3), check its 2022-11+ posts load
    and `/articles/1885`'s four lucumr links are articles.
 5. **Docs:** `docs/architecture.md` (backfill section, `archive` source, `unsupported` state), D-10 note,
