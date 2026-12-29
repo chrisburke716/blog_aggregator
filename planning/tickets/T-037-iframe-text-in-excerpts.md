@@ -87,3 +87,27 @@ Dropped:
   body) before assuming "same source". I checked only the affected feed.
 - `make check` under heavy machine load (load avg 60 from other sessions) times out random frontend tests;
   `vitest --maxWorkers=1/2` or CI is the honest signal. Worth a note in docs/testing.md if it recurs.
+
+## Manual QA
+Your `make dev` DB in this worktree is already migrated. In the main checkout the migration runs at the next
+`make migrate` after merge.
+
+### Walkthrough
+1. [ ] Run `make migrate`, `make dev` and `make dev-fe` in this worktree, open the printed frontend URL and go to
+   Hamel's Blog in the sidebar (`/feeds/2`). Expected: every excerpt starts with the post's own words, and none
+   starts with `<iframe height="0" src="https://www.googletagmanager.com/…`.
+2. [ ] Open the Suggestions page (`/`). Expected: no Hamel item shows `<iframe …>` text.
+3. [ ] Open a Hamel article, e.g. `/articles/26`. Expected: the body starts with the post (here "Background"),
+   with no `<iframe …>` line above it.
+
+### /qa checks
+1. [ ] On a fresh copy of main's DB, migrated: `GET /api/documents?feed_id=2` returns Hamel items, and none has
+   `iframe` or `googletagmanager` in its `excerpt`.
+2. [ ] Same DB: `GET /api/documents/26` has no `googletagmanager` in `content_html`, and its `content_html`
+   starts with the post's content.
+3. [ ] Same DB: Simon Willison's YouTube post (`/api/documents/5070`) still shows the quoted `<iframe` code as
+   text (escaped `&lt;iframe` in `content_html`), so the fix didn't strip real code samples.
+4. [ ] UI on that DB: the Hamel feed page (`/feeds/2`) and article 26 show no `<iframe` text, and there are no
+   console errors.
+5. [ ] UI on that DB: article 5070 still shows the `<iframe style="max-width: 100%" …` code block as text.
+6. [ ] Fixture seed on an empty DB (`make seed-fixtures`): no `excerpt` in `GET /api/documents` contains `<`.
