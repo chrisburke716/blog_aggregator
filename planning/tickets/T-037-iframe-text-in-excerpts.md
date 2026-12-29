@@ -93,12 +93,13 @@ Your `make dev` DB in this worktree is already migrated. In the main checkout th
 `make migrate` after merge.
 
 ### Walkthrough
-1. [ ] Run `make migrate`, `make dev` and `make dev-fe` in this worktree, open the printed frontend URL and go to
+1. [x] Run `make migrate`, `make dev` and `make dev-fe` in this worktree, open the printed frontend URL and go to
    Hamel's Blog in the sidebar (`/feeds/2`). Expected: every excerpt starts with the post's own words, and none
    starts with `<iframe height="0" src="https://www.googletagmanager.com/…`.
-2. [ ] Open the Suggestions page (`/`). Expected: no Hamel item shows `<iframe …>` text.
-3. [ ] Open a Hamel article, e.g. `/articles/26`. Expected: the body starts with the post (here "Background"),
+2. [x] Open the Suggestions page (`/`). Expected: no Hamel item shows `<iframe …>` text.
+3. [x] Open a Hamel article, e.g. `/articles/26`. Expected: the body starts with the post (here "Background"),
    with no `<iframe …>` line above it.
+(User: "lgtm", 2026-12-29.)
 
 ### /qa checks
 /qa run 2026-12-29 at cf08c65:
