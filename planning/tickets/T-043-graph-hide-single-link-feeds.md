@@ -2,7 +2,7 @@
 id: T-043
 title: "Graph view: hide suggested feeds linked only once"
 milestone: —
-status: todo
+status: in-progress
 blocked_by: []
 ---
 
@@ -49,3 +49,37 @@ The graph shows only candidate feeds cited more than once. Followed feeds always
 ## Out of scope
 - Graph filter controls, time ranges, clustering.
 - Changing the suggestions list or the ranking.
+
+## Plan
+Backend only; no schema, API shape or frontend change. User-visible: the `/graph` page shows fewer suggested
+feeds (~310 instead of ~1040 on local data) and the edges to the hidden ones are gone.
+
+1. **Filter in `FeedService.graph`** (`services/feed.py`), fixed threshold, no query param (draft point 2a).
+   After summing `cited` from `citation_edges`, drop `candidate` feeds with `cited < 2` and every edge into them.
+   Followed (`active`/`paused`) feeds already on the graph stay whatever their `cited` (point 3 below). The repo
+   is untouched. Tests (`tests/services/test_feed_service.py`), written first:
+   - a candidate cited once is not a node and its edge is gone;
+   - a candidate cited twice by the same followed feed is kept, with its edge;
+   - a candidate cited once each by two followed feeds is kept (pins that a 2-source feed can't be dropped);
+   - a followed feed that cites only a dropped candidate, and nothing cites, is still a node with `cited` 0.
+   The existing T-034 tests (service and API) stay as they are: their candidates are cited 2+ times.
+2. **Docs.** `docs/architecture.md` graph paragraph: nodes rule gains "candidates cited at least twice". Decision
+   log row for the rule.
+
+Resolves no `Q-`/`D-`. Suggestions list (`/api/feeds/candidates`) unchanged (draft point 3).
+
+### Open points
+1. **Rule.** (a) times cited ≥ 2 (310 candidates left); (b) 2+ distinct followed sources (152 left).
+   **Recommend: (a)**, as the ticket leans: keeps feeds one blog keeps coming back to; revisit (b) if still crowded.
+2. **Where.** (a) fixed threshold in `FeedService.graph`; (b) `min_cited` query param + UI control.
+   **Recommend: (a)**: the page has no filter controls and T-034 kept filtering out of scope.
+3. **Which followed feeds show.** T-034 decided "only feeds on at least one edge", so a followed feed with no links
+   at all is not on the graph. Options: (a) a followed feed on the graph before filtering stays, even if all its
+   edges went to dropped candidates (it then shows as an isolated dot); lonely followed feeds stay hidden as in
+   T-034; (b) apply "on at least one edge" after filtering, so such a feed disappears too; (c) show every followed
+   feed, lonely ones included (changes T-034's decision and its tests).
+   **Recommend: (a)**: matches "followed feeds stay even when nothing cites them" without reopening T-034; the
+   empty state ("No feed links yet") still shows only when there are no links at all.
+
+No architecture exceptions needed.
+
