@@ -153,7 +153,7 @@ Dropped:
 (migrated): 13 followed + 397 candidates (min `cited` 2), 747 edges, all endpoints are nodes; candidates list 1254 =
 DB's 1254; empty-state text shown on fixtures; canvas fits, console clean.
 
-Explainer: ~/explainers/2026-12-29-T-043-graph-hide-single-link-feeds.html at c14636a
+Explainer: ~/explainers/2026-12-29-T-043-graph-hide-single-link-feeds.html at 5f49977 (PR diff unchanged by the main merge; content still current)
 
 ## Carried over
 - Graph readability (still crowded at ~400 nodes and growing): brainstorm with a playground on real data,
