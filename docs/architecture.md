@@ -47,7 +47,9 @@ backend/
       discovery.py              # feed links from a page's <link rel="alternate"> (adding feeds)
       links.py                  # a page's <a href> links and the skip rules (link resolution)
       opml.py                   # feed URLs from an OPML export (stdlib ElementTree; importing feeds)
-      adapters/                 # generic.py (feedparser); blogger.py (detection, page URLs); sitemap.py later
+      adapters/                 # generic.py (feedparser); blogger.py (detection, page URLs)
+      sitemap.py                # sitemap and robots.txt parsing, path shapes, path dates (backfill)
+      archive.py                # archive page candidates and index pages (backfill without a sitemap)
       types.py                  # EntryData, FeedData: what adapters return
       dedupe.py                 # dedupe key: guid -> normalized link -> hash
       content.py                # sanitize (nh3), plain text, stub detection
