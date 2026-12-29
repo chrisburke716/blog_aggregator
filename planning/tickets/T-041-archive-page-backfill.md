@@ -174,3 +174,31 @@ row left whose URL is another stored document (was 110).
 **Step 5** (2026-12-29): `docs/architecture.md` (feed `backfill_state`, `archive` source, adapters, backfill
 section with the probe numbers and the home-page/pagination follow-up, link resolution rule), D-10, two
 decision-log rows.
+
+## Review
+`/multi-review` of PR #46 (2026-12-29): bugs, ponytail, spec reviewers (no frontend changes).
+
+Fixed:
+1. A failing home or index page (403 bot wall, 5xx) raised `BackfillFailedError` and refetched the whole
+   listing every tick. Now `_page` skips them; only the archive page itself retries (as sitemaps do).
+2. The 100-page cap was per archive candidate; now 100 archive and index fetches per listing in all.
+3. A refresh didn't adopt `source=archive` documents, so a feed whose guid isn't the URL would duplicate them.
+4. The `archive` substring matched post URLs (`/archives/000123.html`); home links shaped like the feed's
+   posts aren't candidates now.
+5. An archive path redirecting to (or serving) the home page passed as the archive; it's skipped now, and
+   links resolve against the URL after redirects.
+6. `link_to` could point a document's link to its own URL at itself; it now skips the document's own rows,
+   like the migration.
+
+Dropped: a blog's own links counting as citations if one host ever had two feeds (unlikely, low
+confidence); the migration also turning `pending` rows into `article` (`link_to`'s rule, intended) and its
+correlated subquery (one-off); reading index pages when the archive page already lists posts (the budget
+bounds it).
+
+### Lessons
+- The probe was worth it: it changed the archive-discovery answer and surfaced the post-less-sitemap case.
+  It should have also counted failure modes (bot walls, soft 404s, redirects), which the review then found.
+- Step 4's real-data check caught a pre-existing rule conflict (own-site skips) that tests couldn't: keep a
+  real-data verification step in backfill/link tickets.
+- Fetching arbitrary same-host pages needs a total budget and a skip-on-failure policy from the start; reuse
+  of `_fetch_optional` carried a retry rule sized for a handful of sitemaps.

@@ -56,7 +56,11 @@ class DocumentLinkRepo:
         # before, and a skip-list URL can't be one.
         self._session.execute(
             update(DocumentLink)
-            .where(DocumentLink.url.in_(urls), DocumentLink.status != LinkStatus.ARTICLE)
+            .where(
+                DocumentLink.url.in_(urls),
+                DocumentLink.status != LinkStatus.ARTICLE,
+                DocumentLink.from_document_id != document_id,
+            )
             .values(status=LinkStatus.ARTICLE, target_document_id=document_id)
         )
 

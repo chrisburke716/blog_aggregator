@@ -252,8 +252,9 @@ poller tick (if stale) / POST /feeds/{id}/refresh / POST /feeds/refresh (all act
   (`ingestion/archive.py`, T-041): the home page's same-host links whose path contains `archive`, then
   `/archive/` and `/archives/`; the first whose links, plus those of its index pages (same-host, not
   post-shaped, not path-dated before the cutoff, a trailing year included: `/2007/`; at most 100), include a
-  post-shaped one. Its posts are stored as `source=archive` by the same batch loop. Neither is
-  `{"done": true, "unsupported": true}` and a 409; a 404 archive or index page is skipped; any other sitemap or
+  post-shaped one (a home link shaped like a post isn't a candidate; one that lands on the home page
+  is skipped; 100 archive and index fetches per listing in all). Its posts are stored as `source=archive` by the same batch loop. Neither is
+  `{"done": true, "unsupported": true}` and a 409; a 404 archive page, and any failed home or index page, is skipped; any other sitemap or
   archive failure is a 502 and retried. No home-page or `page/2` crawl: a 2026-12-29 probe found 311 of 1,226
   feeds with neither (246 list posts on their home page, 36 paginate), all suggested except thorstenball.com
   (whose home page lists none); revisit when a followed feed needs it. A
@@ -314,7 +315,7 @@ poller tick (if stale) / POST /feeds/{id}/refresh / POST /feeds/refresh (all act
   A URL resolved to an article also points every other non-`article` row for it (own-site skips included) at
   the document, the same rule as backfill (T-041).
   Following a candidate: a refresh whose entry misses on dedupe key adopts the feed's `source=link` (or
-  `sitemap`) document with that URL (its key becomes the feed's), so nothing duplicates.
+  `sitemap`, `archive`) document with that URL (its key becomes the feed's), so nothing duplicates.
 - **HTTP:** one `FeedClient` over `httpx2` per app (also Starlette's TestClient dependency, so one HTTP
   library), with conditional GET (ETag / Last-Modified).
 

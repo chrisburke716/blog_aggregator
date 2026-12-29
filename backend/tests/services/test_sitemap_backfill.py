@@ -425,3 +425,89 @@ def test_an_index_page_that_is_gone_is_skipped(session: Session, feed: Feed) -> 
     )
 
     assert backfill(session, web, feed).new == 1
+
+
+def test_a_failing_home_or_index_page_is_skipped_and_the_rest_still_list(
+    session: Session, feed: Feed
+) -> None:
+    pages = {
+        "/archive/": links_to("/2023/", "/2024/"),
+        "/2024": links_to(POST),
+        POST.removeprefix(SITE.rstrip("/")): page(),
+    }
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.path in {"/", "/2023"}:
+            return httpx.Response(403 if request.url.path == "/" else 500)
+        body = pages.get(request.url.path)
+        return httpx.Response(200, content=body) if body is not None else httpx.Response(404)
+
+    client = FeedClient(httpx.Client(transport=httpx.MockTransport(handle)))
+
+    assert IngestionService(session, client).backfill_by_id(feed.id).new == 1
+
+
+def test_an_archive_path_that_redirects_home_is_not_the_archive(
+    session: Session, feed: Feed
+) -> None:
+    web = FakeWeb(
+        {
+            SITE: links_to(POST),
+            SITE + "archive/": SITE,
+            SITE + "archives/": links_to(DIRECT),
+            DIRECT: page(date="2023-03-09"),
+        }
+    )
+
+    backfill(session, web, feed)
+
+    assert list(archived(session)) == [DIRECT]
+
+
+def test_a_home_link_shaped_like_a_post_is_not_an_archive_candidate(
+    session: Session, feed: Feed
+) -> None:
+    web = FakeWeb({SITE: links_to("/2024/01/09/archive-of-my-thoughts")})
+
+    with pytest.raises(BackfillUnsupportedError):
+        backfill(session, web, feed)
+    assert SITE + "2024/01/09/archive-of-my-thoughts" not in web.requested
+
+
+def test_one_listing_fetches_at_most_max_sitemaps_archive_pages(
+    session: Session, feed: Feed, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(ingestion, "MAX_SITEMAPS", 3)
+    web = FakeWeb(
+        {
+            SITE + "archive/": links_to("/a", "/b", "/c", "/d"),
+            SITE + "archives/": links_to("/e", "/f"),
+        }
+    )
+
+    with pytest.raises(BackfillUnsupportedError):
+        backfill(session, web, feed)
+    assert (
+        len([u for u in web.requested if u.startswith(SITE + "archive")])
+        + len(
+            [u for u in web.requested if u.rstrip("/")[-2:] in {"/a", "/b", "/c", "/d", "/e", "/f"}]
+        )
+        == 3
+    )
+
+
+def test_a_refresh_adopts_an_archive_post_whose_feed_guid_isnt_its_url(
+    session: Session, feed: Feed, make_document: Callable[..., Document]
+) -> None:
+    make_document(feed, source=DocumentSource.ARCHIVE, url=POST, dedupe_key=POST)
+    session.commit()
+    atom = (
+        "<?xml version='1.0'?><feed xmlns='http://www.w3.org/2005/Atom'><title>Blog</title>"
+        f"<entry><id>tag:blog,1</id><title>Post</title><link rel='alternate' href='{POST}'/>"
+        "<content type='html'>&lt;p&gt;Body&lt;/p&gt;</content></entry></feed>"
+    )
+    web = FakeWeb({SITE + "feed.xml": atom.encode()})
+
+    IngestionService(session, web.client).refresh_by_id(feed.id)
+
+    assert len(session.scalars(select(Document).where(Document.url == POST)).all()) == 1

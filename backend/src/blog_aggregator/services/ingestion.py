@@ -235,20 +235,43 @@ class IngestionService:
 
     def _archive_urls(self, base: str, own: list[str]) -> list[str] | None:
         """Links of the first archive page whose links, or its index pages' links, include a
-        post-shaped one; None when no archive page does."""
-        home = self._fetch_optional(base, "home page") or b""
-        for url in archive_pages(home.decode("utf-8", errors="replace"), base):
-            page = self._fetch_optional(url, "archive page")
-            if page is None:
+        post-shaped one; None when no archive page does. At most MAX_SITEMAPS archive and index
+        page fetches in all."""
+        html, home = self._page(base, "home page") or ("", base)
+        homes = {normalize_url(base), normalize_url(home)}
+        fetches = 0
+        for url in archive_pages(html, home, own):
+            if fetches >= MAX_SITEMAPS:
+                break
+            fetches += 1
+            archive = self._page(url, "archive page", required=True)
+            # A missing archive often redirects to (or serves) the home page, whose recent posts
+            # would pass for a whole archive.
+            if archive is None or normalize_url(archive[1]) in homes:
                 continue
-            links = page_links(page.decode("utf-8", errors="replace"), url)
-            for index in index_pages(links, own, CUTOFF.year, CUTOFF.month)[:MAX_SITEMAPS]:
-                body = self._fetch_optional(index, "archive index page")
-                if body is not None:
-                    links += page_links(body.decode("utf-8", errors="replace"), index)
+            links = page_links(*archive)
+            for index in index_pages(links, own, CUTOFF.year, CUTOFF.month):
+                if fetches >= MAX_SITEMAPS:
+                    break
+                fetches += 1
+                if (body := self._page(index, "archive index page")) is not None:
+                    links += page_links(*body)
             if _post_shaped(links, own):
                 return links
         return None
+
+    def _page(self, url: str, what: str, *, required: bool = False) -> tuple[str, str] | None:
+        """(HTML, URL after redirects), or None when it fails. Only a `required` page's failure
+        other than 404/410 raises BackfillFailedError: a home or index page behind a bot wall
+        shouldn't fail the listing every tick."""
+        try:
+            fetched = self._client.fetch(url)
+        except FeedFetchError as exc:
+            if required and exc.status not in {404, 410}:
+                raise BackfillFailedError(f"{what} {url}: {exc}") from exc
+            log.info("%s %s: %s", what, url, exc)
+            return None
+        return (fetched.content or b"").decode("utf-8", errors="replace"), fetched.url or url
 
     def _sitemap_urls(self, base: str) -> list[str] | None:
         """Every page URL the site's sitemaps list; None when it has none."""
@@ -413,12 +436,12 @@ class IngestionService:
             key = dedupe_key(feed.id, feed.site_url, entry)
             existing = added.get(key) or self._documents.get_by_dedupe_key(feed.id, key)
             if existing is None:
-                # A linked article stored before this feed was followed, or a sitemap backfill's,
-                # is keyed by its URL, not the guid: adopt it rather than add a duplicate.
+                # A linked article stored before this feed was followed, or a backfilled one, is
+                # keyed by its URL, not the guid: adopt it rather than add a duplicate.
                 existing = self._documents.find_by_url(
                     normalize_url(entry.url),
                     feed_id=feed.id,
-                    sources=(DocumentSource.LINK, DocumentSource.SITEMAP),
+                    sources=(DocumentSource.LINK, DocumentSource.SITEMAP, DocumentSource.ARCHIVE),
                 )
                 if existing is not None:
                     existing.dedupe_key = key
