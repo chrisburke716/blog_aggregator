@@ -202,3 +202,21 @@ bounds it).
   real-data verification step in backfill/link tickets.
 - Fetching arbitrary same-host pages needs a total budget and a skip-on-failure policy from the start; reuse
   of `_fetch_optional` carried a retry rule sized for a handful of sitemaps.
+
+## Manual QA
+Backend only: no frontend code changed. The worktree's `data/app.db` already has the migration and lucumr's
+backfill (step 4), so the walkthrough uses it as is.
+
+### Walkthrough
+Run `make dev` and `make dev-fe` in this worktree, and open the frontend URL `make dev-fe` prints.
+1. [ ] Feeds → lucumr (Armin Ronacher's Thoughts and Writings): the list now goes back to November 2022 (73 more posts than before), each with a title and date.
+2. [ ] Open `/articles/1885` ("Endings and Beginnings"): in its Links list, all four lucumr posts (`the-final-bottleneck`, `the-center-has-a-bias`, `americans-only`, `the-coming-loop`) show as articles you can open, not as skipped links.
+3. [ ] Library, sorted by date: older lucumr posts (e.g. from 2023) appear among the other feeds' posts.
+
+### /qa checks
+1. [ ] Fresh QA stack: following `https://lucumr.pocoo.org/feed.atom` and calling `POST /api/feeds/{id}/backfill` returns 200 with `new` > 0; repeated calls reach `done: true` with lucumr's 2022-11+ posts stored (real network).
+2. [ ] Once done, another `POST /api/feeds/{id}/backfill` returns 200 with `new: 0` and returns quickly (no relisting).
+3. [ ] Following `https://thorstenball.com/atom.xml` (no sitemap, no archive) and calling backfill returns 409 with detail "Feed has no sitemap, archive page or Blogger archive" (real network).
+4. [ ] A feed with a sitemap (`https://hamel.dev/index.xml`) still backfills from its sitemap: 200, `new` > 0 (real network).
+5. [ ] UI on the QA stack: lucumr's feed page lists the backfilled posts with titles and dates, the oldest from November 2022; no console errors or warnings.
+6. [ ] `GET /api/documents/{id}` for a backfilled lucumr post returns 200 with content, and its article page renders the body in the UI.
