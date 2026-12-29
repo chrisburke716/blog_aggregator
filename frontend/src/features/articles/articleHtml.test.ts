@@ -41,6 +41,10 @@ describe('tidySpacing', () => {
     expect(tidy('<p id="ref1"></p><div></div>')).toBe('<p id="ref1"></p><div></div>');
   });
 
+  test('keeps a spacer that carries an id: it is a link target', () => {
+    expect(tidy('<p id="fn1"><br></p>')).toBe('<p id="fn1"><br></p>');
+  });
+
   test('keeps single and double breaks', () => {
     expect(tidy('a<br>b<br><br>c')).toBe('a<br>b<br><br>c');
   });
