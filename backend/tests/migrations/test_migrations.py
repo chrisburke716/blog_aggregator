@@ -147,6 +147,7 @@ def test_documents_with_noscript_markup_get_their_content_rederived(tmp_path: Pa
         for key, raw, excerpt in [
             ("gtm", gtm + "<p>Background on evals.</p>", '<iframe src="x"></iframe> Background'),
             ("code", code, "kept excerpt"),
+            ("summary", gtm + "<p>Body text.</p>", "Summary from the feed."),
         ]:
             conn.execute(
                 text(
@@ -176,4 +177,5 @@ def test_documents_with_noscript_markup_get_their_content_rederived(tmp_path: Pa
             "full",
         ),
         ("kept excerpt", "old html", "old text", 99, "full"),
+        ("Summary from the feed.", "<p>Body text.</p>", "Body text.", 2, "full"),
     ]

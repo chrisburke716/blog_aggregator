@@ -22,7 +22,8 @@ Root cause (checked 2026-12-29): `nh3.clean` treats a `<noscript>` element's con
 `<noscript><iframe …></iframe></noscript>` comes out as the escaped text `&lt;iframe …&gt;`, which
 `html_to_text` turns back into literal `<iframe …>`. Hamel's description HTML carries Google Tag Manager's
 `<noscript>` snippet, so the junk lands in the excerpt, `content_text` and the article body (shown as text).
-In the local DB: 14 documents have `<noscript` in `content_raw_html`, all Hamel's Blog. Simon Willison's
+In the local DB: 14 documents have `<noscript` in `content_raw_html`: 13 Hamel's Blog, 1 Amp News
+(id 2210, a `<noscript><video>` fallback, also shown as literal markup). Simon Willison's
 post about YouTube iframes (id 5070) has a legitimately escaped `&lt;iframe` in a `<pre>` and must stay.
 
 Decided (one clear answer, not an open point): drop `<noscript>` *with its content* in `clean_html`
@@ -63,3 +64,26 @@ set is script/style, so both stay). Tests inline in `test_content.py`; the hamel
 `f87666f492bc` re-derives excerpt, html, text and word count via `from_html` for rows whose raw HTML contains
 `<noscript`. On the worktree's DB copy: 14 Hamel rows fixed, no `googletagmanager` left in any html or text;
 the only remaining `<iframe` excerpt is Simon Willison's post (id 5070), where it's quoted code, as intended.
+
+## Review
+`/multi-review` (bugs, ponytail, spec; no frontend changes), 2026-12-29.
+
+Fixed:
+- All three: the migration rebuilt every `<noscript>` row's excerpt from the body, so a row whose excerpt came
+  from a separate feed summary (`content:encoded` bodies, extracted pages) would lose it. Now a stored excerpt
+  is kept unless it contains `<`; a migration test row covers it. Checked on a fresh copy of main's DB: no
+  `googletagmanager` left anywhere, Amp News' excerpt (id 2210) unchanged.
+- Spec: plan said all 14 rows are Hamel's; one is Amp News. Corrected above.
+
+Dropped:
+- Bugs (gap): stubs with a leaked excerpt aren't repaired. Stubs don't store their summary HTML, so there is
+  nothing to re-derive from, and no such row exists. A re-poll doesn't fix them either (existing rows keep
+  their excerpt), so this is accepted, not deferred.
+- Bugs (risk): the migration imports live `from_html`, so replaying it later uses a newer cleaner. Same
+  accepted trade-off as T-042's `ade97528fe2a`; a newer cleaner is what we'd want anyway.
+
+### Lessons
+- When a repair re-derives a field, check where that field normally comes from per path (here: summary vs
+  body) before assuming "same source". I checked only the affected feed.
+- `make check` under heavy machine load (load avg 60 from other sessions) times out random frontend tests;
+  `vitest --maxWorkers=1/2` or CI is the honest signal. Worth a note in docs/testing.md if it recurs.

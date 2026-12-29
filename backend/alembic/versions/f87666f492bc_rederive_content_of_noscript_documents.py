@@ -28,14 +28,16 @@ def upgrade() -> None:
     conn = op.get_bind()
     rows = conn.execute(
         sa.text(
-            "SELECT id, content_raw_html, content_status FROM document"
+            "SELECT id, content_raw_html, content_status, excerpt FROM document"
             " WHERE content_raw_html LIKE '%<noscript%'"
         )
     ).all()
     updates = []
-    for id_, raw, status in rows:
-        # Excerpts of these rows came from the same description HTML as the body (hamel.dev).
-        content = from_html(raw, ContentStatus(status))
+    for id_, raw, status, excerpt in rows:
+        # A clean excerpt may come from a feed summary we no longer store; keep it. A leaked one
+        # came from the body itself (hamel.dev puts the whole post in <description>): re-derive it.
+        kept = None if excerpt and "<" in excerpt else excerpt
+        content = from_html(raw, ContentStatus(status), kept)
         updates.append(
             {
                 "id": id_,
