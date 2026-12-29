@@ -214,9 +214,10 @@ Run `make dev` and `make dev-fe` in this worktree, and open the frontend URL `ma
 3. [ ] Library, sorted by date: older lucumr posts (e.g. from 2023) appear among the other feeds' posts.
 
 ### /qa checks
-1. [ ] Fresh QA stack: following `https://lucumr.pocoo.org/feed.atom` and calling `POST /api/feeds/{id}/backfill` returns 200 with `new` > 0; repeated calls reach `done: true` with lucumr's 2022-11+ posts stored (real network).
-2. [ ] Once done, another `POST /api/feeds/{id}/backfill` returns 200 with `new: 0` and returns quickly (no relisting).
-3. [ ] Following `https://thorstenball.com/atom.xml` (no sitemap, no archive) and calling backfill returns 409 with detail "Feed has no sitemap, archive page or Blogger archive" (real network).
-4. [ ] A feed with a sitemap (`https://hamel.dev/index.xml`) still backfills from its sitemap: 200, `new` > 0 (real network).
-5. [ ] UI on the QA stack: lucumr's feed page lists the backfilled posts with titles and dates, the oldest from November 2022; no console errors or warnings.
-6. [ ] `GET /api/documents/{id}` for a backfilled lucumr post returns 200 with content, and its article page renders the body in the UI.
+/qa run 2026-12-29 at 3db2918:
+1. [x] Fresh QA stack: following `https://lucumr.pocoo.org/feed.atom` and calling `POST /api/feeds/{id}/backfill` returns 200 with `new` > 0; repeated calls reach `done: true` with lucumr's 2022-11+ posts stored (real network). (QA: three calls: `new` 50, 45, 0; state `{"pending": [], "done": true, "source": "archive"}`; 95 `archive` posts, 2022-11-14 to 2026-09-12)
+2. [x] Once done, another `POST /api/feeds/{id}/backfill` returns 200 with `new: 0` and returns quickly (no relisting). (QA: 200 `{"feed_id":1,"new":0,"updated":0}` in 0.01 s)
+3. [x] Following `https://thorstenball.com/atom.xml` (no sitemap, no archive) and calling backfill returns 409 with detail "Feed has no sitemap, archive page or Blogger archive" (real network). (QA: `HTTP/1.1 409 Conflict`, `{"detail":"Feed has no sitemap, archive page or Blogger archive"}`)
+4. [x] A feed with a sitemap (`https://hamel.dev/index.xml`) still backfills from its sitemap: 200, `new` > 0 (real network). (QA: 200 `new` 17, all `source=sitemap`)
+5. [x] UI on the QA stack: lucumr's feed page lists the backfilled posts with titles and dates, the oldest from November 2022; no console errors or warnings. (QA: page 5 of 5 ends Feb 9, 2023 · Nov 23, 2022 · Nov 14, 2022; console empty; screens/5-feed.png, 5b-feed-last-page.png)
+6. [x] `GET /api/documents/{id}` for a backfilled lucumr post returns 200 with content, and its article page renders the body in the UI. (QA: doc 145 200, "Scaling Mastodon is Impossible", 19,405 chars of HTML; article page renders title, byline Nov 14, 2022 and body; console empty; screens/6-article.png)
