@@ -93,3 +93,13 @@ No architecture exceptions needed.
 
 *Go-ahead 2026-12-29*
 
+## Build log
+**Step 1** Tests first in `tests/services/test_feed_service.py`: red run 2 failed for the right reason (the
+candidate cited once was still a node; the unlinked paused feed was missing). T-034's "lonely feed is not a node"
+and "no links is empty" tests folded into `test_graph_shows_every_followed_feed_linked_or_not`. `FeedService.graph`
+now takes followed feeds from `list_excluding` plus candidates with `cited >= 2` from `list_by_ids`, and drops edges
+into hidden candidates. The API graph test failed next, as expected: its unlinked "Quiet" feed is now a node;
+updated it.
+
+**Step 2** `docs/architecture.md` graph paragraph: the new node rule. Decision log row written at the plan gate.
+

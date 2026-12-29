@@ -131,11 +131,15 @@ class FeedService:
     def graph(self) -> FeedGraph:
         edges = self._feeds.citation_edges()
         cited: Counter[int] = Counter()
-        for src, dst, n in edges:
-            cited.setdefault(src, 0)
+        for _, dst, n in edges:
             cited[dst] += n
-        nodes = [GraphNode(f, cited[f.id]) for f in self._feeds.list_by_ids(cited.keys())]
-        return FeedGraph(nodes, edges)
+        followed = self._feeds.list_excluding([FeedStatus.CANDIDATE, FeedStatus.REMOVED])
+        followed_ids = {f.id for f in followed}
+        # candidates cited once are most of them and bury the rest
+        kept = {dst for dst, n in cited.items() if dst not in followed_ids and n >= 2}
+        feeds = sorted([*followed, *self._feeds.list_by_ids(kept)], key=lambda f: f.id)
+        nodes = [GraphNode(f, cited[f.id]) for f in feeds]
+        return FeedGraph(nodes, [e for e in edges if e[1] in followed_ids or e[1] in kept])
 
     def remove(self, feed_id: int) -> None:
         feed = self.get(feed_id)

@@ -393,7 +393,7 @@ def test_following_a_candidate_moves_it_and_its_linked_article_to_followed(
     assert [d["id"] for d in followed["items"]] == [linked.id]
 
 
-def test_graph_returns_linked_feeds_and_their_citation_edges(
+def test_graph_returns_followed_and_cited_feeds_and_their_citation_edges(
     client: TestClient,
     session: Session,
     make_feed: Callable[..., Feed],
@@ -401,7 +401,7 @@ def test_graph_returns_linked_feeds_and_their_citation_edges(
 ) -> None:
     followed = make_feed(title="Murat", site_url="https://murat.example.com/")
     candidate = make_feed(title="Other blog", status=FeedStatus.CANDIDATE)
-    make_feed(title="Quiet")
+    quiet = make_feed(title="Quiet")
     linked = make_document(feed=candidate, source=DocumentSource.LINK)
     for _ in range(2):
         session.add(
@@ -432,6 +432,13 @@ def test_graph_returns_linked_feeds_and_their_citation_edges(
             "site_url": candidate.site_url,
             "status": "candidate",
             "cited": 2,
+        },
+        {
+            "id": quiet.id,
+            "title": "Quiet",
+            "site_url": quiet.site_url,
+            "status": "active",
+            "cited": 0,
         },
     ]
     assert body["edges"] == [{"source": followed.id, "target": candidate.id, "articles": 2}]
