@@ -221,3 +221,5 @@ Run `make dev` and `make dev-fe` in this worktree, and open the frontend URL `ma
 4. [x] A feed with a sitemap (`https://hamel.dev/index.xml`) still backfills from its sitemap: 200, `new` > 0 (real network). (QA: 200 `new` 17, all `source=sitemap`)
 5. [x] UI on the QA stack: lucumr's feed page lists the backfilled posts with titles and dates, the oldest from November 2022; no console errors or warnings. (QA: page 5 of 5 ends Feb 9, 2023 · Nov 23, 2022 · Nov 14, 2022; console empty; screens/5-feed.png, 5b-feed-last-page.png)
 6. [x] `GET /api/documents/{id}` for a backfilled lucumr post returns 200 with content, and its article page renders the body in the UI. (QA: doc 145 200, "Scaling Mastodon is Impossible", 19,405 chars of HTML; article page renders title, byline Nov 14, 2022 and body; console empty; screens/6-article.png)
+
+Explainer: ~/explainers/2026-12-29-T-041-archive-backfill.html at f34d10e
