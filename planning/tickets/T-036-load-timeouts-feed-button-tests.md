@@ -106,3 +106,8 @@ section.
   load average next to each run, as was done here for the "after" runs.
 - The ticket framed the problem around two tests. The fix was suite-wide config. Planning-time timing (the first
   test in each file being 3–5× slower) found the real cause before any code. Measure first, then size the fix.
+
+## Manual QA
+Nothing to run in the app: the change is frontend test config and docs only, and the app behaves the same. Its
+proof is the 10-run loaded comparison in `## Build log` (64 failed tests before, 1 after at ~27× load) and a green
+`make check`. No walkthrough, no `/qa` checks, no explainer.
