@@ -133,7 +133,7 @@ class FeedService:
         cited: Counter[int] = Counter()
         for _, dst, n in edges:
             cited[dst] += n
-        followed = self._feeds.list_excluding([FeedStatus.CANDIDATE, FeedStatus.REMOVED])
+        followed = self.list_followed()
         followed_ids = {f.id for f in followed}
         # candidates cited once are most of them and bury the rest
         kept = {dst for dst, n in cited.items() if dst not in followed_ids and n >= 2}

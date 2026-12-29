@@ -103,3 +103,28 @@ updated it.
 
 **Step 2** `docs/architecture.md` graph paragraph: the new node rule. Decision log row written at the plan gate.
 
+## Review
+`/multi-review` of PR #45 (bugs, ponytail, spec; no frontend reviewer: no `frontend/` changes at review time).
+Spec: no findings.
+
+Fixed:
+- `routes/graph.tsx` empty state (bugs, ponytail): it keys on `edges`, which are now filtered, so with only
+  cited-once links it said "No feed links yet" when links exist. Reworded to "No feed links to show yet: a feed
+  appears here once articles from feeds you follow link to it twice", which is true in both cases. Kept the
+  `edges` check: keying on `nodes` would draw a canvas of unconnected followed feeds and no explanation.
+- `FeedService.graph` (bugs, ponytail): rewrote the followed statuses inline; now `self.list_followed()`.
+
+Dropped:
+- Filter edges on both ends (bugs, low): `citation_edges` already limits sources to active/paused feeds, which
+  are all nodes, inside one session.
+- `kept` treats any non-followed target as a candidate (bugs, nit): `citation_edges` excludes removed targets,
+  and `test_graph_shows_every_followed_feed_linked_or_not` pins removed feeds as non-nodes.
+- Unconnected followed feeds may drift and shrink `zoomToFit` (bugs, low, unverified): all 13 local followed
+  feeds have links today; left to `/qa`'s layout check.
+
+### Lessons
+- Changing which nodes or edges the API returns reaches the page's empty state: grep the frontend for checks
+  on the response before calling a change "backend only" in the plan.
+- The mock from real data (one script, ~5 minutes) settled the rule faster than the counts table; worth offering
+  at the plan gate for any visual threshold.
+
