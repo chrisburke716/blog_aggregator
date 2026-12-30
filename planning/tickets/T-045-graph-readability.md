@@ -141,3 +141,22 @@ otherwise followed feeds always, suggested past 2.5x zoom. 3 tests.
 
 **Step 7** Legend moved to `GraphLegend.tsx` (keeps `FeedGraph.tsx` under 150 lines): node swatches, two line
 swatches, "Size: times cited · Hover a feed to see its links · click to pin · double-click to open".
+
+**Step 5** Forces tuned on the worktree's copy of main's DB (461 feeds, 843 links; 202 of 448 suggested feeds
+have one citing feed), headless screenshots after 25 s:
+- Playground start (charge −30, `distanceMax` 300, links 30/15, radius 4 + 2·log2): one even ball, no clusters.
+- Charge −60 / 200, links 80/15: still a ball; dots too big for the link length, so collision packs them.
+- Charge −40 / 150, links 120/10, radius 3 + 1.5·log2 (cap 12): ball with clusters only at the edges.
+- **Kept:** charge −80, `distanceMax` 400, link distance 120 between followed feeds and 8 to suggested ones,
+  collision radius + 1, radius 3 + 1.5·log2(1 + cited) capped at 12. Each followed feed gathers its own
+  cluster (Lil'Log, Armin Ronacher, Metadata, Simon Willison's weblog); suggested feeds cited by several sit
+  between them.
+Found on real data, not in the plan: the Simon Willison TIL → weblog edge carries hundreds of articles and
+drew as a wide band, so widths are capped (`linkWidth`: followed 1 + log2(articles) up to 4, suggested
+√articles / 2 up to 1.5; one test). And labelling every neighbour of a pinned hub at fit zoom piled ~100
+names on top of each other, so step 6 changed: with a highlight, the highlighted feed is always labelled,
+faded feeds never, and its neighbours follow the normal rule (followed always, suggested past 2.5x). Hover,
+pin (survives the mouse leaving), double-click to open (`/feeds/8`) checked in a headless browser; no
+console errors.
+
+**Step 8** `make check` green (frontend 223 tests). `/graph` checked on real data as above.

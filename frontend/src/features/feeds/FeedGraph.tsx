@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import ForceGraph2D, { type ForceGraphMethods, type NodeObject } from 'react-force-graph-2d';
 import type { Schemas } from '../../api/client';
 import { GraphLegend } from './GraphLegend';
-import { describeFeed, neighbours, radius, showsLabel } from './graphStyle';
+import { describeFeed, linkWidth, neighbours, radius, showsLabel } from './graphStyle';
 
 type Node = Schemas['FeedGraphNode'];
 // `from`/`to` keep the ids: the library replaces `source`/`target` with node objects once it starts.
@@ -67,8 +67,8 @@ export function FeedGraph({ graph, onOpenFeed }: Props) {
       'collide',
       forceCollide<Node>((n) => radius(n.cited) + 1),
     );
-    fg.d3Force('charge')?.strength(-30).distanceMax(300);
-    fg.d3Force('link')?.distance((l: Edge) => (l.toFollowed ? 30 : 15));
+    fg.d3Force('charge')?.strength(-80).distanceMax(400);
+    fg.d3Force('link')?.distance((l: Edge) => (l.toFollowed ? 120 : 8));
     fg.d3ReheatSimulation();
   }, [data]);
 
@@ -87,7 +87,7 @@ export function FeedGraph({ graph, onOpenFeed }: Props) {
     ctx.arc(x, y, r, 0, 2 * Math.PI);
     ctx.fillStyle = focus && !focus.has(node.id) ? fadedColor : colorOf(node);
     ctx.fill();
-    if (!showsLabel(node, scale, focus)) return;
+    if (!showsLabel(node, scale, highlighted, focus)) return;
     ctx.font = `${12 / scale}px ${theme.typography.fontFamily}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
@@ -129,7 +129,7 @@ export function FeedGraph({ graph, onOpenFeed }: Props) {
             ctx.fill();
           }}
           linkColor={(l) => (linkFaded(l) ? fadedColor : l.toFollowed ? followedColor : lineColor)}
-          linkWidth={(l) => (l.toFollowed ? 1 + Math.sqrt(l.articles) : Math.sqrt(l.articles) / 2)}
+          linkWidth={(l) => linkWidth(l.articles, l.toFollowed)}
           linkDirectionalArrowLength={(l) => (l.toFollowed ? 4 : 0)}
           linkDirectionalArrowRelPos={1}
           onNodeHover={(node) => setHovered(node?.id ?? null)}

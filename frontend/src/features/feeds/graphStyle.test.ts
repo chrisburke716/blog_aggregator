@@ -1,5 +1,13 @@
 import type { Schemas } from '../../api/client';
-import { describeFeed, MAX_RADIUS, MIN_RADIUS, neighbours, radius, showsLabel } from './graphStyle';
+import {
+  describeFeed,
+  linkWidth,
+  MAX_RADIUS,
+  MIN_RADIUS,
+  neighbours,
+  radius,
+  showsLabel,
+} from './graphStyle';
 
 type Node = Schemas['FeedGraphNode'];
 
@@ -34,13 +42,23 @@ test('the hover card says whether a feed is followed, how often it is cited and 
 });
 
 test('followed feeds are always labelled, suggested ones only when zoomed in', () => {
-  expect(showsLabel(followed, 1, null)).toBe(true);
-  expect(showsLabel(candidate, 1, null)).toBe(false);
-  expect(showsLabel(candidate, 3, null)).toBe(true);
+  expect(showsLabel(followed, 1, null, null)).toBe(true);
+  expect(showsLabel(candidate, 1, null, null)).toBe(false);
+  expect(showsLabel(candidate, 3, null, null)).toBe(true);
 });
 
-test('while a feed is highlighted, its neighbours are labelled and faded feeds are not', () => {
-  const focus = new Set([9]);
-  expect(showsLabel(candidate, 1, focus)).toBe(true);
-  expect(showsLabel(followed, 1, focus)).toBe(false);
+// Labelling every neighbour of a hub at fit zoom piles a hundred names on top of each other.
+test('while a feed is highlighted, it is labelled, faded feeds are not, and neighbours follow the zoom rule', () => {
+  const focus = new Set([1, 9]);
+  expect(showsLabel(candidate, 1, 9, focus)).toBe(true);
+  expect(showsLabel(candidate, 1, 1, focus)).toBe(false);
+  expect(showsLabel(followed, 1, 9, focus)).toBe(true);
+  expect(showsLabel(followed, 1, 2, new Set([2, 9]))).toBe(false);
+});
+
+test('link width grows with linking articles up to a cap, wider between followed feeds', () => {
+  expect(linkWidth(4, true)).toBeGreaterThan(linkWidth(1, true));
+  expect(linkWidth(500, true)).toBe(linkWidth(5000, true));
+  expect(linkWidth(500, false)).toBe(linkWidth(5000, false));
+  expect(linkWidth(4, true)).toBeGreaterThan(linkWidth(4, false));
 });
