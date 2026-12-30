@@ -2,7 +2,7 @@
 id: T-045
 title: "Graph view: readable at ~400 nodes"
 milestone: —
-status: todo
+status: in-progress
 blocked_by: []
 ---
 
@@ -42,3 +42,62 @@ All in `frontend/src/components/FeedGraph.tsx` (no API change):
    proves needed: it keeps T-034's behavior and the canvas stays mouse-only either way.
 3. **Hover card.** The playground's card showed "suggested · cited N · M sources". Keep the native tooltip
    (name only) or add the counts? Lean add the counts: they explain why a feed is on the graph.
+
+## Plan
+Frontend only: `frontend/src/features/feeds/FeedGraph.tsx`, plus a new `graphStyle.ts` beside it for the pure
+sizing/styling helpers (keeps the component under ~150 lines and testable without a canvas). No API change:
+"M sources" is counted from the edges on the client. Collision uses `forceCollide` from `d3-force-3d`, which
+`react-force-graph-2d` already ships and types; it becomes a direct dependency (`^3`, the version already
+installed) instead of a hand-written O(n²) loop. Everything below is user-visible on `/graph`; jsdom can't see
+the canvas, so tests cover the helpers and what the route-test stub can read from the library's props
+(colors, widths, arrows, link order, labels, hover and click handlers), and Manual QA covers the drawing.
+
+1. **Sizes** (`graphStyle.ts`, `graphStyle.test.ts`): one `radius(node)` for drawing, pointer area and
+   collision: grows with the log of times cited, capped.
+   Tests: a feed cited more is bigger; a feed cited 1000 times is no bigger than the cap; a never-cited
+   followed feed still gets the minimum size.
+2. **Edges by kind** (`graphStyle.ts`, `FeedGraph.tsx`, `routes/graph.test.tsx`): an edge into a followed
+   feed is drawn in the followed colour (theme primary), thicker, with an arrow, after all others (on top); an
+   edge into a suggested feed is faint grey, width by articles, no arrow.
+   Tests (stub extended to list links with their colour/width/arrow): a followed→followed link gets a
+   different colour from a followed→suggested one and an arrow, the other none; followed→followed links come
+   last in the data the graph gets.
+3. **Hover highlights neighbours** (`graphStyle.ts` `neighbours(graph)`, `FeedGraph.tsx`): hovering a feed
+   keeps it, its neighbours and its own edges at full strength and fades the rest; leaving clears it. Nodes
+   are drawn fully by us (`nodeCanvasObjectMode` 'replace' + `nodePointerAreaPaint` with the same radius) so
+   faded ones can be dimmed. Click behaviour per open point 2.
+   Tests: `neighbours` maps each feed to itself plus both ends of its edges; in the route test, hovering a feed
+   fades links that don't touch it and leaves its own links coloured; clicking still opens the page (if 2b).
+4. **Hover card** (open point 3): the tooltip shows the name and "followed|suggested · cited N · M sources"
+   (M = distinct feeds linking to it), title still HTML-escaped.
+   Tests: the stub's label for the fixture's candidate reads "suggested · cited 4 · 1 source"; the markup
+   title test still passes.
+5. **No overlap + clusters** (`FeedGraph.tsx`): collision force sized to `radius + padding`; charge,
+   `distanceMax` and link distances (shorter for followed→suggested) tuned per open point 1, set through the
+   graph ref in an effect (syncing a third-party widget). Not testable in jsdom; checked in the browser on real
+   data (the worktree's copy of main's DB) and in Manual QA.
+6. **Labels when zoomed** (`graphStyle.ts` `showsLabel(node, scale, focused)`): followed feeds always; suggested
+   feeds past 2.5x zoom, and the hovered feed's neighbours; never faded ones.
+   Tests: the three cases of `showsLabel`.
+7. **Legend** (`FeedGraph.tsx`): "Size: times cited · Line: linking articles" becomes a line that matches:
+   size by times cited, a followed-colour swatch "Between followed feeds", a grey one "To suggested feeds",
+   "Hover a feed to see its links".
+   Tests: the legend text in the route test.
+8. **Verify**: `make check`; look at `/graph` on real data in the browser.
+
+### Open points
+1. **Clustering vs even spacing.** Options: (a) extend the playground (outside the repo) with sliders for
+   charge, link distances and collision padding, and you pick values before I build; (b) I start from the
+   playground's settings with a shorter followed→suggested link (charge −30, `distanceMax` ~300, link 30 /
+   15, padding 1), tune on real data during the build, record the values in the build log, and you judge the
+   clusters in the walkthrough, re-tuning there if they're weak.
+   **Recommend (b):** the numbers are cheap to change after the walkthrough, and the real app is a better
+   judge than a second playground.
+2. **Click: pin or open.** (a) click pins the highlight, double-click opens the page; (b) click opens the
+   page as T-034 made it, highlight is hover-only, no pin.
+   **Recommend (b):** keeps T-034's behaviour; at ~400 nodes hover is enough to read a feed's links, and
+   pinning can come later if you miss it.
+3. **Hover card.** (a) name only, as now; (b) name plus "suggested · cited N · M sources" in the same native
+   tooltip. **Recommend (b):** the counts say why a feed is on the graph, and they come from data already loaded.
+
+No architecture exceptions needed. No `Q-`/`D-` questions touched; `blocked_by` is empty.
