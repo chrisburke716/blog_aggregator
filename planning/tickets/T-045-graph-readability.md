@@ -65,9 +65,11 @@ the canvas, so tests cover the helpers and what the route-test stub can read fro
 3. **Hover highlights neighbours** (`graphStyle.ts` `neighbours(graph)`, `FeedGraph.tsx`): hovering a feed
    keeps it, its neighbours and its own edges at full strength and fades the rest; leaving clears it. Nodes
    are drawn fully by us (`nodeCanvasObjectMode` 'replace' + `nodePointerAreaPaint` with the same radius) so
-   faded ones can be dimmed. Click behaviour per open point 2.
+   faded ones can be dimmed. Click pins, double-click opens (open point 2).
    Tests: `neighbours` maps each feed to itself plus both ends of its edges; in the route test, hovering a feed
-   fades links that don't touch it and leaves its own links coloured; clicking still opens the page (if 2b).
+   fades links that don't touch it and leaves its own links coloured, and leaving clears it; a click pins (the
+   fade stays after the mouse leaves and doesn't follow hover elsewhere) and doesn't navigate; clicking the
+   pinned feed again or the background unpins; a double-click opens the feed's page.
 4. **Hover card** (open point 3): the tooltip shows the name and "followed|suggested · cited N · M sources"
    (M = distinct feeds linking to it), title still HTML-escaped.
    Tests: the stub's label for the fixture's candidate reads "suggested · cited 4 · 1 source"; the markup
@@ -81,7 +83,7 @@ the canvas, so tests cover the helpers and what the route-test stub can read fro
    Tests: the three cases of `showsLabel`.
 7. **Legend** (`FeedGraph.tsx`): "Size: times cited · Line: linking articles" becomes a line that matches:
    size by times cited, a followed-colour swatch "Between followed feeds", a grey one "To suggested feeds",
-   "Hover a feed to see its links".
+   "Hover a feed to see its links · click to pin · double-click to open".
    Tests: the legend text in the route test.
 8. **Verify**: `make check`; look at `/graph` on real data in the browser.
 
@@ -93,11 +95,19 @@ the canvas, so tests cover the helpers and what the route-test stub can read fro
    clusters in the walkthrough, re-tuning there if they're weak.
    **Recommend (b):** the numbers are cheap to change after the walkthrough, and the real app is a better
    judge than a second playground.
+   *Settled 2026-12-29: (b).* Start from the playground's settings, tune on real data, log the values; the
+   user judges the clusters in the walkthrough.
 2. **Click: pin or open.** (a) click pins the highlight, double-click opens the page; (b) click opens the
    page as T-034 made it, highlight is hover-only, no pin.
    **Recommend (b):** keeps T-034's behaviour; at ~400 nodes hover is enough to read a feed's links, and
    pinning can come later if you miss it.
+   *Settled 2026-12-29: (a), click pins.* Click a feed: its highlight stays after the mouse leaves (hover
+   on other feeds doesn't move it). Click it again or the background: unpinned. Click another feed: that one
+   is pinned. Double-click a feed: opens its page. The library has no double-click callback and fires clicks
+   on `pointerup` (no `detail` count), so a second click on the same feed within 400 ms counts as a
+   double-click. The legend says so ("Hover a feed to see its links · click to pin · double-click to open").
 3. **Hover card.** (a) name only, as now; (b) name plus "suggested · cited N · M sources" in the same native
    tooltip. **Recommend (b):** the counts say why a feed is on the graph, and they come from data already loaded.
+   *Settled 2026-12-29: (b).*
 
 No architecture exceptions needed. No `Q-`/`D-` questions touched; `blocked_by` is empty.
