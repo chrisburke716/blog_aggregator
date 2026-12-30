@@ -111,3 +111,33 @@ the canvas, so tests cover the helpers and what the route-test stub can read fro
    *Settled 2026-12-29: (b).*
 
 No architecture exceptions needed. No `Q-`/`D-` questions touched; `blocked_by` is empty.
+
+*Go-ahead 2026-12-29*
+
+## Build log
+Red run (tests written first for steps 1-4, 6, 7): `graphStyle.test.ts` failed to load (no `graphStyle.ts`);
+`routes/graph.test.tsx` 13 of 14 failed: feeds not found by the new `name<br>counts` label, no legend text,
+no link colours/arrows (only "shows Retry" passed, by not reaching the graph).
+
+**Step 1** `radius(cited)` in `graphStyle.ts`: 4 + 2·log2(1 + cited), capped at 14; used for drawing, the
+pointer area and collision. 3 tests.
+
+**Step 2** Edges into followed feeds: primary colour, width 1 + √articles, arrow 4, sorted last. Edges into
+suggested feeds: grey at 35% alpha, width √articles / 2, no arrow. The library replaces `source`/`target` with
+node objects once it starts, so each link copy keeps `from`/`to` ids and a `toFollowed` flag.
+
+**Step 3** Hover and pin: `neighbours(edges)` in `graphStyle.ts`; nodes drawn in `replace` mode with a matching
+`nodePointerAreaPaint`. Faded nodes and links use grey at 8% alpha. Click pins (toggles), background click
+unpins, a second click on the same feed within 400 ms opens it. Route-test stub now lists links with their
+colour/width/arrow and wires hover and background click. Deviation: the stub doesn't fire mouseleave when the
+pointer moves to its background button, so the unpin test unhovers first (on the canvas a background click is
+never over a feed).
+
+**Step 4** Tooltip: `name<br>followed|suggested · cited N · M sources`, M = distinct linking feeds, counted from
+the edges in the component's memo.
+
+**Step 6** `showsLabel(node, scale, focus)`: with a highlight, exactly the highlighted feed and its neighbours;
+otherwise followed feeds always, suggested past 2.5x zoom. 3 tests.
+
+**Step 7** Legend moved to `GraphLegend.tsx` (keeps `FeedGraph.tsx` under 150 lines): node swatches, two line
+swatches, "Size: times cited · Hover a feed to see its links · click to pin · double-click to open".
