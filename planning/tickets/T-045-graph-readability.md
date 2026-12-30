@@ -221,3 +221,5 @@ Dropped: none.
 8. [x] No console errors or warnings on `/graph` through checks 1-7. (QA: none from the app. Seen and excluded: 502s while the API was stopped, a 404 for /api/feeds/9 because the injected real graph's ids aren't in the QA DB, and Chrome's getImageData hint caused by the QA script's own pixel reads)
 9. [ ] On the ~460-feed real graph, the settled layout has no stacked dots and visible clusters (judged on the
    screenshot). (needs you: whether the clusters read well is taste; no dots overlap in the screenshot, and Lil'Log, Metadata, Armin Ronacher and Simon Willison's weblog each have a cluster; /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-4/screens/9-layout.png)
+
+Explainer: ~/explainers/2026-12-29-T-045-graph-readability.html at 9eeb14a
