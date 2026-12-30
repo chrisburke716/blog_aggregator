@@ -8,7 +8,7 @@ export function GraphLegend({ followedColor, candidateColor, lineColor }: Props)
   return (
     <Stack direction="row" spacing={3} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
       <Swatch color={followedColor} label="Followed" round />
-      <Swatch color={candidateColor} label="Not followed" round />
+      <Swatch color={candidateColor} label="Suggested" round />
       <Swatch color={followedColor} label="Between followed feeds" />
       <Swatch color={lineColor} label="To suggested feeds" />
       <Typography variant="body2" color="text.secondary">

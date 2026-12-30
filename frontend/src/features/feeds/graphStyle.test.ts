@@ -61,4 +61,5 @@ test('link width grows with linking articles up to a cap, wider between followed
   expect(linkWidth(500, true)).toBe(linkWidth(5000, true));
   expect(linkWidth(500, false)).toBe(linkWidth(5000, false));
   expect(linkWidth(4, true)).toBeGreaterThan(linkWidth(4, false));
+  expect(linkWidth(0, true)).toBeGreaterThan(0);
 });

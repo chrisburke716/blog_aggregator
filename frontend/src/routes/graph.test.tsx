@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import type { ComponentProps } from 'react';
@@ -144,6 +144,27 @@ test('hovering a feed fades links that do not touch it until the mouse leaves', 
   expect(link(2, 1).dataset.color).toBe(before);
 });
 
+test('hovering a feed fades the feeds it does not link to', async () => {
+  server.use(graph(twoFollowed));
+  renderRoute('/graph');
+  const suggested = await feed('Linked Blog');
+  const other = await feed('Other');
+  const before = other.dataset.color;
+  await userEvent.hover(suggested);
+  expect(other.dataset.color).not.toBe(before);
+});
+
+// The library keeps hit-testing the last pointer position, so leaving the canvas from a feed never unhovers it.
+test('moving the mouse off the graph clears the hover highlight', async () => {
+  server.use(graph(twoFollowed));
+  renderRoute('/graph');
+  const suggested = await feed('Linked Blog');
+  const before = link(2, 1).dataset.color;
+  await userEvent.hover(suggested);
+  fireEvent.pointerLeave(screen.getByRole('img', { name: /Feed citation graph/ }));
+  expect(link(2, 1).dataset.color).toBe(before);
+});
+
 describe('pinning', () => {
   // Clicks seconds apart, so two clicks never count as a double-click.
   beforeEach(() => {
@@ -176,6 +197,24 @@ describe('pinning', () => {
     await userEvent.click(suggested);
     await userEvent.unhover(suggested);
     await userEvent.click(screen.getByRole('button', { name: 'background' }));
+    expect(link(2, 1).dataset.color).toBe(unfaded);
+  });
+
+  test('a pinned feed that drops out of the graph stops fading the rest', async () => {
+    server.use(graph(twoFollowed));
+    const { queryClient } = renderRoute('/graph');
+    const suggested = await feed('Linked Blog');
+    const unfaded = link(2, 1).dataset.color;
+    await userEvent.click(suggested);
+    await userEvent.unhover(suggested);
+    server.use(
+      graph({
+        nodes: twoFollowed.nodes.filter((n) => n.id !== 9),
+        edges: [{ source: 2, target: 1, articles: 2 }],
+      }),
+    );
+    await queryClient.invalidateQueries();
+    await waitFor(() => expect(screen.queryByText('1->9')).not.toBeInTheDocument());
     expect(link(2, 1).dataset.color).toBe(unfaded);
   });
 });

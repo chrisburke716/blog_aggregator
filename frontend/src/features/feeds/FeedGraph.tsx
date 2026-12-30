@@ -13,6 +13,7 @@ type Node = Schemas['FeedGraphNode'];
 type Edge = Schemas['FeedGraphEdge'] & { from: number; to: number; toFollowed: boolean };
 type Props = { graph: Schemas['FeedGraphResponse']; onOpenFeed: (id: number) => void };
 
+// The library has no double-click callback and fires clicks on pointerup with no click count (`detail`).
 const DOUBLE_CLICK_MS = 400;
 
 const name = (node: Node) => node.title || node.site_url || `Feed ${node.id}`;
@@ -32,7 +33,7 @@ export function FeedGraph({ graph, onOpenFeed }: Props) {
 
   // Copied and memoized: the library mutates its data (positions, links to node objects) and restarts the
   // layout whenever the object changes, so a resize or hover must not hand it a new one.
-  const { data, nbrs, sources } = useMemo(() => {
+  const { data, ids, nbrs, sources } = useMemo(() => {
     const followed = new Set(graph.nodes.filter((n) => n.status !== 'candidate').map((n) => n.id));
     const links = graph.edges
       .map((e) => ({ ...e, from: e.source, to: e.target, toFollowed: followed.has(e.target) }))
@@ -42,6 +43,7 @@ export function FeedGraph({ graph, onOpenFeed }: Props) {
     for (const e of graph.edges) sources.set(e.target, (sources.get(e.target) ?? new Set()).add(e.source));
     return {
       data: { nodes: graph.nodes.map((n) => ({ ...n })), links },
+      ids: new Set(graph.nodes.map((n) => n.id)),
       nbrs: neighbours(graph.edges),
       sources,
     };
@@ -59,7 +61,8 @@ export function FeedGraph({ graph, onOpenFeed }: Props) {
   }, []);
 
   // Configures the library's d3 forces (a third-party widget): no overlap, and suggested feeds pulled close
-  // to the feeds that cite them so each followed feed gathers its own cluster.
+  // to the feeds that cite them so each followed feed gathers its own cluster. Values tuned by eye on ~460
+  // real feeds; T-045's build log has the settings that failed.
   useEffect(() => {
     const fg = graphRef.current;
     if (!fg) return;
@@ -72,20 +75,22 @@ export function FeedGraph({ graph, onOpenFeed }: Props) {
     fg.d3ReheatSimulation();
   }, [data]);
 
-  const highlighted = pinned ?? hovered;
+  // A refetch can drop the pinned or hovered feed; a missing id would fade everything.
+  const highlighted = [pinned, hovered].find((id) => id !== null && ids.has(id)) ?? null;
   const focus = highlighted === null ? null : (nbrs.get(highlighted) ?? new Set([highlighted]));
   const followedColor = theme.palette.primary.main;
   const candidateColor = theme.palette.secondary.main;
   const lineColor = alpha(theme.palette.grey[500], 0.35);
   const fadedColor = alpha(theme.palette.grey[400], 0.08);
-  const colorOf = (node: Node) => (node.status === 'candidate' ? candidateColor : followedColor);
+  const fillOf = (node: Node) =>
+    focus && !focus.has(node.id) ? fadedColor : node.status === 'candidate' ? candidateColor : followedColor;
   const linkFaded = (l: Edge) => highlighted !== null && l.from !== highlighted && l.to !== highlighted;
 
   const drawNode = (node: NodeObject<Node>, ctx: CanvasRenderingContext2D, scale: number) => {
     const [x, y, r] = [node.x ?? 0, node.y ?? 0, radius(node.cited)];
     ctx.beginPath();
     ctx.arc(x, y, r, 0, 2 * Math.PI);
-    ctx.fillStyle = focus && !focus.has(node.id) ? fadedColor : colorOf(node);
+    ctx.fillStyle = fillOf(node);
     ctx.fill();
     if (!showsLabel(node, scale, highlighted, focus)) return;
     ctx.font = `${12 / scale}px ${theme.typography.fontFamily}`;
@@ -105,12 +110,18 @@ export function FeedGraph({ graph, onOpenFeed }: Props) {
 
   return (
     <Stack spacing={1}>
-      <GraphLegend followedColor={followedColor} candidateColor={candidateColor} lineColor={lineColor} />
+      <GraphLegend
+        followedColor={followedColor}
+        candidateColor={candidateColor}
+        lineColor={theme.palette.grey[500]}
+      />
       <Box
         ref={box}
         role="img"
         aria-label="Feed citation graph (mouse only; the same feeds are in the Feeds sidebar)"
         sx={{ height: '70vh', bgcolor: 'background.paper', borderRadius: 1 }}
+        // The library keeps hit-testing the last pointer position after the mouse leaves the canvas.
+        onPointerLeave={() => setHovered(null)}
       >
         <ForceGraph2D<Node, Edge>
           ref={graphRef}
@@ -118,16 +129,13 @@ export function FeedGraph({ graph, onOpenFeed }: Props) {
           width={size.width}
           height={size.height}
           nodeId="id"
-          nodeColor={colorOf}
+          nodeColor={fillOf}
+          // The library sizes arrowheads and the hover area from nodeVal: keep it in step with drawNode.
+          nodeRelSize={1}
+          nodeVal={(n) => radius(n.cited) ** 2}
           nodeLabel={(n) => `${escapeHtml(name(n))}<br>${describeFeed(n, sources.get(n.id)?.size ?? 0)}`}
           nodeCanvasObjectMode={() => 'replace'}
           nodeCanvasObject={drawNode}
-          nodePointerAreaPaint={(node, color, ctx) => {
-            ctx.beginPath();
-            ctx.arc(node.x ?? 0, node.y ?? 0, radius(node.cited), 0, 2 * Math.PI);
-            ctx.fillStyle = color;
-            ctx.fill();
-          }}
           linkColor={(l) => (linkFaded(l) ? fadedColor : l.toFollowed ? followedColor : lineColor)}
           linkWidth={(l) => linkWidth(l.articles, l.toFollowed)}
           linkDirectionalArrowLength={(l) => (l.toFollowed ? 4 : 0)}
@@ -135,6 +143,7 @@ export function FeedGraph({ graph, onOpenFeed }: Props) {
           onNodeHover={(node) => setHovered(node?.id ?? null)}
           onNodeClick={onNodeClick}
           onBackgroundClick={() => setPinned(null)}
+          showPointerCursor={(obj) => obj !== undefined}
           // Only the first settle: later ones follow a drag, and refitting would undo the user's zoom.
           onEngineStop={() => {
             if (fitted.current) return;

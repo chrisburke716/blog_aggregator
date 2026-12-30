@@ -160,3 +160,35 @@ pin (survives the mouse leaving), double-click to open (`/feeds/8`) checked in a
 console errors.
 
 **Step 8** `make check` green (frontend 223 tests). `/graph` checked on real data as above.
+
+## Review
+`/multi-review` on PR #49 (bugs, ponytail, spec, frontend). Verdict: ready after fixes. Red run for the new
+tests: 3 route tests failed (no fade on nodes in the stub's colour, highlight kept after pointer leave, all
+faded after the pinned feed dropped out) and `linkWidth(0, true)` was −Infinity.
+
+Fixed:
+- Arrowheads hidden under big dots (ponytail, frontend): the library sizes arrows and the hover area from
+  `nodeVal`, which the build had dropped. Now `nodeRelSize={1}`, `nodeVal = radius²`; the custom
+  `nodePointerAreaPaint` is gone.
+- Highlight stuck after the mouse leaves the canvas (bugs): the library keeps hit-testing the last pointer
+  position. `onPointerLeave` on the box clears the hover. Test added.
+- A pinned or hovered feed dropped by a refetch faded everything (bugs, ponytail, frontend): an id not in
+  the graph now counts as no highlight. Test added.
+- `nodeColor` and the drawn fill disagreed (bugs): one `fillOf` (status + fade) feeds both, so the route test
+  sees fading. Test added.
+- `linkWidth(0)` was −Infinity (bugs): log of at least 1. Test extended.
+- Pointer cursor over empty background (bugs): `showPointerCursor` only over feeds.
+- Guard comments (spec): why the double-click is hand-rolled; that the force values were tuned on real data.
+- Legend: "Not followed" → "Suggested" to match the tooltip and line label (ponytail, frontend); the legend's
+  grey line swatch is solid grey (the 35% line was ~1.4:1 against the paper; the canvas lines stay faint).
+
+Dropped: none.
+
+### Lessons
+- Taking over drawing from a canvas library (`replace` mode) means re-checking everything else that library
+  derives from the props removed (here arrow placement and hit area from `nodeVal`). Read the library's draw
+  code before dropping a sizing prop.
+- The route-test stub reads props, so a prop the canvas ignores (`nodeColor` under `replace`) can pass tests
+  while the drawing is wrong. Feed the stub and the drawing from one function.
+- Force tuning took four screenshot rounds; a headless script that waits for the settle and scans for a
+  tooltip (kept in the scratchpad) made hover/pin checkable without a human. Worth folding into `/qa`'s notes.

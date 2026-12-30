@@ -12,7 +12,7 @@ export const radius = (cited: number) => Math.min(MIN_RADIUS + 1.5 * Math.log2(1
 
 // Capped: one feed reposting another (a blog and its TIL) can link hundreds of times.
 export const linkWidth = (articles: number, toFollowed: boolean) =>
-  toFollowed ? Math.min(1 + Math.log2(articles), 4) : Math.min(Math.sqrt(articles) / 2, 1.5);
+  toFollowed ? Math.min(1 + Math.log2(Math.max(1, articles)), 4) : Math.min(Math.sqrt(articles) / 2, 1.5);
 
 /** Each feed id mapped to itself and every feed it shares an edge with. */
 export function neighbours(edges: Edge[]) {
