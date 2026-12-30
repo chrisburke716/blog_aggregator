@@ -192,3 +192,32 @@ Dropped: none.
   while the drawing is wrong. Feed the stub and the drawing from one function.
 - Force tuning took four screenshot rounds; a headless script that waits for the settle and scans for a
   tooltip (kept in the scratchpad) made hover/pin checkable without a human. Worth folding into `/qa`'s notes.
+
+## Manual QA
+### Walkthrough
+1. [ ] With `make dev` + `make dev-fe` running, open `/graph` and wait for it to settle. Expected: no dots on top
+   of each other; teal lines with arrows between followed feeds, drawn over the faint grey ones; suggested
+   feeds gathered in clusters around the followed feeds that cite them.
+2. [ ] Hover a followed feed. Expected: it, its neighbours and its links stay; everything else fades; the tooltip
+   reads "<name> / followed · cited N · M sources".
+3. [ ] Click that feed, then move the mouse away and over other feeds. Expected: the highlight stays on the clicked
+   feed. Click the background: everything is back to normal.
+4. [ ] Double-click a feed. Expected: its feed page opens.
+5. [ ] Zoom in (scroll) past about 2.5x. Expected: suggested feeds get their names.
+
+### /qa checks
+/qa run 2026-12-29 at 34c1421 (isolated stack; canvas checks on the real 461-feed graph from the worktree's DB copy, served to the page by Playwright interception, since the fixture feeds have no links):
+1. [x] The legend reads Followed, Suggested, Between followed feeds, To suggested feeds and "Size: times cited ·
+   Hover a feed to see its links · click to pin · double-click to open"; its text has at least 4.5:1 contrast. (QA: all five texts found; text.secondary on the page background is about 5:1; 1-legend.png)
+2. [x] Hovering a feed shows the tooltip "<name>" over "followed|suggested · cited N · M source(s)". (QA: "Lil'Log\nfollowed · cited 12 · 5 sources"; 2-hover.png)
+3. [x] Hovering a feed changes the canvas (the rest fades); moving the mouse off the canvas restores it. (QA: canvas pixel signature changed on hover and matched the baseline after pointer left; 3-left.png)
+4. [x] A click pins: the canvas stays highlighted after the mouse leaves, and the URL stays `/graph`. A background
+   click restores the unhighlighted canvas. (QA: signature stayed changed after the mouse left, URL /graph; background click restored the baseline; 4a-pinned.png, 4b-unpinned.png)
+5. [x] A double-click on a feed opens `/feeds/<id>`. (QA: opened /feeds/9)
+6. [x] Arrowheads on followed→followed links show at the edge of the target dot, not hidden under it (zoomed
+   screenshot). (QA: zoomed on Lil'Log, arrow tips meet the dot's edge; 6-arrows.png)
+7. [x] Empty graph (empty DB): the "No feed links to show yet" message, no canvas. API down: the error Alert with
+   Retry. (QA: fixture DB with no links shows the message, 0 canvases; API stopped: "Couldn't load the feed graph (502)" with Retry; 7a-empty.png, 7b-api-down.png)
+8. [x] No console errors or warnings on `/graph` through checks 1-7. (QA: none from the app. Seen and excluded: 502s while the API was stopped, a 404 for /api/feeds/9 because the injected real graph's ids aren't in the QA DB, and Chrome's getImageData hint caused by the QA script's own pixel reads)
+9. [ ] On the ~460-feed real graph, the settled layout has no stacked dots and visible clusters (judged on the
+   screenshot). (needs you: whether the clusters read well is taste; no dots overlap in the screenshot, and Lil'Log, Metadata, Armin Ronacher and Simon Willison's weblog each have a cluster; /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-4/screens/9-layout.png)
