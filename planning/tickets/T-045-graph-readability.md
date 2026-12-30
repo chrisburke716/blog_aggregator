@@ -195,15 +195,15 @@ Dropped: none.
 
 ## Manual QA
 ### Walkthrough
-1. [ ] With `make dev` + `make dev-fe` running, open `/graph` and wait for it to settle. Expected: no dots on top
+1. [x] With `make dev` + `make dev-fe` running, open `/graph` and wait for it to settle. Expected: no dots on top
    of each other; teal lines with arrows between followed feeds, drawn over the faint grey ones; suggested
    feeds gathered in clusters around the followed feeds that cite them.
-2. [ ] Hover a followed feed. Expected: it, its neighbours and its links stay; everything else fades; the tooltip
+2. [x] Hover a followed feed. Expected: it, its neighbours and its links stay; everything else fades; the tooltip
    reads "<name> / followed · cited N · M sources".
-3. [ ] Click that feed, then move the mouse away and over other feeds. Expected: the highlight stays on the clicked
+3. [x] Click that feed, then move the mouse away and over other feeds. Expected: the highlight stays on the clicked
    feed. Click the background: everything is back to normal.
-4. [ ] Double-click a feed. Expected: its feed page opens.
-5. [ ] Zoom in (scroll) past about 2.5x. Expected: suggested feeds get their names.
+4. [x] Double-click a feed. Expected: its feed page opens.
+5. [x] Zoom in (scroll) past about 2.5x. Expected: suggested feeds get their names.
 
 ### /qa checks
 /qa run 2026-12-29 at 34c1421 (isolated stack; canvas checks on the real 461-feed graph from the worktree's DB copy, served to the page by Playwright interception, since the fixture feeds have no links):
@@ -219,7 +219,7 @@ Dropped: none.
 7. [x] Empty graph (empty DB): the "No feed links to show yet" message, no canvas. API down: the error Alert with
    Retry. (QA: fixture DB with no links shows the message, 0 canvases; API stopped: "Couldn't load the feed graph (502)" with Retry; 7a-empty.png, 7b-api-down.png)
 8. [x] No console errors or warnings on `/graph` through checks 1-7. (QA: none from the app. Seen and excluded: 502s while the API was stopped, a 404 for /api/feeds/9 because the injected real graph's ids aren't in the QA DB, and Chrome's getImageData hint caused by the QA script's own pixel reads)
-9. [ ] On the ~460-feed real graph, the settled layout has no stacked dots and visible clusters (judged on the
+9. [x] On the ~460-feed real graph, the settled layout has no stacked dots and visible clusters (judged on the
    screenshot). (needs you: whether the clusters read well is taste; no dots overlap in the screenshot, and Lil'Log, Metadata, Armin Ronacher and Simon Willison's weblog each have a cluster; /var/folders/83/tn08bvyn0x9glbps3h6q64y00000gq/T/blog-agg-qa-4/screens/9-layout.png)
 
 Explainer: ~/explainers/2026-12-29-T-045-graph-readability.html at 9eeb14a
