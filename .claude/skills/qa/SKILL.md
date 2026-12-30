@@ -53,6 +53,10 @@ DB covers the empty states.
   - Transient states (a "Retrying…" label, a spinner) usually flash by too fast to see. Slow the request
     first: `page.route('**/api/<path>', async (r) => { await new Promise((ok) => setTimeout(ok, 1500)); await
     r.continue(); })`, then `unrouteAll()`. Same trick with `r.fulfill({ status: 500 })` for one-off errors.
+  - Canvas (`/graph`): the fixture feeds have no links, so serve a real graph with `page.route('**/api/feeds/graph',
+    (r) => r.fulfill({ json }))` (JSON saved from the worktree's dev API). Wait ~25 s for the layout to settle. Find a
+    node by moving the mouse over a grid with a ~25 ms wait per point and reading `.float-tooltip-kap` (the library
+    hit-tests on its next frame). Compare a hash of `getImageData` before and after to tell that hover/pin changed it.
   - Screenshot every check: `page.screenshot({ path: '$QA_DIR/screens/<n>-<slug>.png' })`.
   - Print one line per check (`PASS|FAIL <n> <what you saw>`) and the collected console at the end.
 - **Look at the screenshots** (Read the PNG). Computed styles can pass while the page looks wrong.

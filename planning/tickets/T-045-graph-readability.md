@@ -2,7 +2,7 @@
 id: T-045
 title: "Graph view: readable at ~400 nodes"
 milestone: —
-status: in-progress
+status: done
 blocked_by: []
 ---
 
@@ -22,7 +22,7 @@ hovering a feed shows what it connects to. The visual clusters (suggested feeds 
 feeds that cite them) stay visible.
 
 ## Scope
-All in `frontend/src/components/FeedGraph.tsx` (no API change):
+All in `frontend/src/features/feeds/FeedGraph.tsx` (no API change):
 - **No overlap:** a collision force sized to each dot's drawn radius.
 - **Smaller big dots:** size by the log of times cited, capped, for followed and suggested feeds.
 - **Edges by kind:** followed→followed teal, thicker, drawn on top; followed→suggested faint grey, no arrow.

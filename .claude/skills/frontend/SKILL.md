@@ -175,6 +175,11 @@ states). Specifics:
   Both helpers return that `queryClient`, so a test can wait on `getQueryState(key)` when nothing on screen changes.
 - Test pages through the real route tree with `renderRoute(path)` from `src/test/render.tsx` (see
   `routes/allFeeds.test.tsx`); components without router hooks render directly with `renderWithProviders`.
+- A canvas widget (`/graph`): keep its rules in pure helpers (`features/feeds/graphStyle.ts`) with unit tests, and
+  have the route test's library stub render what the props say (nodes as buttons, links as list items with
+  their colour/width). Feed the drawing callback and the prop the stub reads from one function, or tests pass
+  while the canvas draws something else. When drawing nodes yourself (`nodeCanvasObjectMode="replace"`), still
+  pass `nodeVal`/`nodeRelSize` matching the drawn radius: the library places arrowheads and hit areas from them.
 - A list whose rows change on action: `fakeDocumentsApi()` from `src/test/fakeDocumentsApi.ts` applies moves and
   honours the list filters and paging, and returns the posted actions.
 
