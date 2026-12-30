@@ -21,3 +21,8 @@ A way to see only followed feeds and the links between them, laid out so who cit
 ### Draft points
 1. **When.** Lean: wait until there are noticeably more followed feeds (around 25+), then decide whether it is
    still worth it.
+
+## Carried over
+- From T-045: the radius and link-width rules are in `frontend/src/features/feeds/graphStyle.ts`, the force values
+  (charge −80 / `distanceMax` 400, link 120 between followed feeds, 8 to suggested, collision radius + 1) in
+  `FeedGraph.tsx`'s force effect. They were tuned for ~460 nodes; the followed-only view needs its own.
