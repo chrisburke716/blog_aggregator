@@ -65,7 +65,7 @@ frontend/                       # Vite + React + TS (layout and conventions: `.c
 docs/
 planning/                       # tracker, tickets; spikes/ holds throwaway scripts (outside lint, tests, CI)
 data/                           # SQLite file + logs live here (gitignored)
-scripts/                        # ports.sh (per-worktree ports), worktree-init.sh (new-worktree setup)
+scripts/                        # ports.sh (per-worktree ports), worktree-init.sh (new-worktree setup), tickets.py (`make tickets`)
 Makefile                        # dev / test / lint / check / migrate / worktree-init
 ```
 
