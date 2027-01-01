@@ -34,7 +34,8 @@ A Notes button on the article page opens the article's note in Obsidian, creatin
 1. **Finding the note again.** (a) Store the note's path on the article. (b) Store nothing: put the article's ID
    in the note's front matter and search the folder for it. **Lean (b)** if T-047 shows nothing against it: it
    survives renames and moves within the folder, and needs no migration.
-2. **File name.** **Lean:** the cleaned, shortened title, adding the feed name only when that name is taken.
+2. **File name.** *Settled 2027-01-01:* the cleaned, shortened title, then the article's ID:
+   `How to build an agent (1234).md`. Easy to browse, and always unique. Without a title: `Untitled (1234).md`.
 3. **Starting text.** **Lean:** properties only, no headings, so the note starts blank.
 4. **Showing which articles have notes** (in Library, say). **Lean:** not in this ticket.
 
