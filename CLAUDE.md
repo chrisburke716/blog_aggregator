@@ -21,6 +21,7 @@ make seed      # add the murat feed (make seed-fixtures: fixture feeds offline, 
 make dev       # API on :8000 (single worker: the scheduler must not run twice)
 make dev-fe    # frontend on :5173, proxies /api to make dev's port
 make worktree-init  # new worktree: link backend/.env, install deps, snapshot main's data/app.db, migrate
+make tickets   # open tickets: in progress (any worktree), ready, blocked
 make gen-api   # regenerate frontend/src/api/schema.d.ts after changing API schemas; commit it (CI fails if stale)
 make check     # lint + typecheck + tests (backend + frontend); must pass before merge; CI runs it on every PR
 make format    # ruff + prettier/eslint fixes
