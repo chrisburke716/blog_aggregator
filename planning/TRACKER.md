@@ -32,7 +32,7 @@ organized to take notes.
 | M10 | Suggestions from web search | todo | Blocked on Q-10 |
 | M11 | Notes on articles (Obsidian) | todo | **Next.** From an article, one click creates its note in my Obsidian vault and opens it; the note links back to the article page. Written in Obsidian, not in the app (Q-15). Spike on the real vault (T-047), then the feature (T-048). No AI features read the notes yet |
 | M12 | Feeds: categories, better suggestions, summaries | todo | Fourth in the order. (1) Category per feed, shown as color on the graph and on the feed page (Q-16; T-053, T-054). (2) Suggested feeds ranked by what they publish, not only by links (Q-11; T-055). (3) Feed summaries: low priority, after M4 (Q-11; T-056) |
-| M13 | Filters and design | todo | Fifth and sixth in the order. Filters (T-057): by topic (score ≥ 0.8) on Suggestions and Library, in the URL; decide whether my own labels filter too once M8 exists. Design (T-058): I choose the colors, starting from a playground on real pages. Also the graph's settling time (T-059): it stops after 15 s and has cooled well before that, so slow the cooling (`d3AlphaDecay`, `cooldownTime`) |
+| M13 | Filters and design | todo | Fifth and sixth in the order. Filters (T-057): by topic (score ≥ 0.8) on Suggestions and Library, in the URL; my own labels filter too. Design (T-058): I choose the colors, starting from a playground on real pages. Also the graph's settling time (T-059): it stops after 15 s and has cooled well before that, so slow the cooling (`d3AlphaDecay`, `cooldownTime`) |
 
 ## Tickets
 
@@ -94,7 +94,7 @@ organized to take notes.
 | [T-054](tickets/T-054-fe-feed-categories.md) | FE: feed categories on the graph and feed page | M12 | todo | T-053 |
 | [T-055](tickets/T-055-suggested-feeds-by-content.md) | Suggested feeds: rank by what they publish | M12 | todo | — |
 | [T-056](tickets/T-056-feed-summaries.md) | Feed summaries: what is this feed about? | M12 | todo | T-024 |
-| [T-057](tickets/T-057-topic-filter.md) | Filter Suggestions and Library by topic | M13 | todo | — |
+| [T-057](tickets/T-057-topic-filter.md) | Filter Suggestions and Library by topic | M13 | todo | T-049 |
 | [T-058](tickets/T-058-color-design.md) | Design: choose the app's colors | M13 | todo | — |
 | [T-059](tickets/T-059-graph-settling.md) | Graph view: settle without having to drag a node | M13 | todo | — |
 
@@ -145,6 +145,7 @@ M5 and M4 tickets written 2026-12-19 (T-021..T-024); M6 tickets 2026-12-21 (T-02
 
 | Date | ID | Decision | Notes |
 |------|----|----------|-------|
+| 2027-01-01 | T-057 | The topic filter uses my labels as well as the LLM scores | The one place labels have an effect; priority and shown scores still ignore them (row below). Which wins on a disagreement is open in [T-057](tickets/T-057-topic-filter.md) |
 | 2027-01-01 | M8 | My labels and "wrong topic" marks are data only: each is a second rating (rater=`user`, score 1 or 0) beside the LLM's, which stays as it was. They don't change priority or the scores shown | Keeps LLM and user scores comparable for M9. Resolves Q-06. Score queries must keep the two raters apart |
 | 2026-12-30 | Roadmap | Next up, in order: notes (M11, new), feedback (M8), summaries (M4), feed categories (M12, new), filters then design (M13, new). Criteria scores (T-023) parked | Suggestions already surface relevant articles; the gap is reading and capturing what I got from it |
 | 2026-12-30 | M11 | Notes are written in Obsidian, not in an editor in the app; the app creates and opens the note. Notes and feedback stay separate: notes are what I gained from the article, feedback is how the system could do better | How: Q-15 |
