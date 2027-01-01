@@ -2,7 +2,7 @@
 id: T-047
 title: "Spike: create and open an Obsidian note from outside"
 milestone: M11
-status: todo
+status: in-progress
 blocked_by: []
 ---
 
@@ -25,3 +25,47 @@ A few throwaway notes in the notes folder, made by hand or a script, and deleted
 
 ## Output
 `## Findings` here, Q-15 updated in the tracker, and T-048's open points adjusted.
+
+## Plan
+Nothing here is user-visible: no app code, migration, setting or stored data. The output is `## Findings`, which
+T-048 builds on. No tests, so no red run: each step's evidence (the command, what happened) goes in the Build log.
+The throwaway script and test page stay in the session scratchpad, uncommitted; the real vault path is written
+nowhere in this repo, which is public.
+
+Who does what: Claude writes the files, fires the links and reads the results; the user reports what only they can
+see (browser prompts, leftover tabs, how properties look). Claude creates only files named `T-047 spike ...`, touches
+no existing note, and deletes exactly the files it created.
+
+1. **Write and open** (checks 1, 2). Write a note from Python into the notes folder and at once run
+   `open "obsidian://open?path=<encoded path>"`. Cases: Obsidian running; Obsidian quit first; a file name shaped like
+   T-048's, with parentheses, an apostrophe, `&` and a non-ASCII letter. If a note doesn't open right after the
+   write, retry with growing delays to find how long indexing takes.
+2. **Open from a browser page** (check 3). A static page on `localhost` with three ways to open the link: a plain
+   `<a href>`, `window.location.assign` after a one-second `fetch` (what T-048's button needs: create the note,
+   then open it), and `target="_blank"`. For each: is there a permission prompt, does "always allow" stick, is an
+   empty tab left behind?
+3. **Back to the article** (check 4). The note carries `http://localhost:5173/articles/<id>` as a property and as a
+   link in the body; click both. Main's dev server must be running to see the article itself.
+4. **Properties** (check 6). YAML front matter with title, author, published date, original URL, app link and
+   article ID, including a title with `: " #`. Check how each shows, then edit one property in Obsidian and re-read the
+   file: is the article ID still there and still easy to parse after Obsidian rewrites the YAML?
+5. **Rename and move** (check 5). Rename the note in Obsidian, fire the old link; move it to a subfolder, fire it
+   again. Record error or new empty note, and check that no stray file appears.
+6. **Finding a note by ID** (T-048 open point 1, lean b). Read only: time a scan of the front matter of every note in
+   the notes folder, and count notes that iCloud has offloaded, which a scan would have to download.
+7. **Write up and clean up.** Delete the spike notes and confirm the folder is as it was. Write `## Findings`, tick the
+   checks, update Q-15 in the tracker, and adjust T-048's open points.
+
+Resolves the mechanics part of Q-15; finding a note after a rename is decided in T-048. `## Manual QA` will say there
+is nothing to run: the user's checks happen during steps 2-5.
+
+### Open points
+1. **Which folder.** Obsidian knows three vaults; the one in use is the iCloud one, and it already has a folder for
+   blog notes. (a) Use that folder. (b) Another folder or vault. **Recommend (a):** the spike should run where
+   T-048 will write.
+2. **Quitting Obsidian.** The "Obsidian closed" case needs it quit once; it is running now. (a) Claude quits it
+   normally (not a force quit) and the link reopens it. (b) The user quits it when asked. **Recommend (a).**
+3. **Which browser.** The default is Zen (Firefox-based), and prompts differ per browser. (a) Zen only. (b) Also
+   Chrome or Safari. **Recommend (a)** if that is where the app is read.
+
+No architecture exceptions needed: no app code.

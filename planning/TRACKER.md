@@ -30,7 +30,7 @@ organized to take notes.
 | M8 | Feedback: my labels, comments, ratings | todo | Second in the order. (1) Labels on an article (T-049 backend, T-050 FE): one click to confirm or add an existing topic, or add a label of my own, picked from the ones I've used so there are no near-duplicates (Q-14). (2) Freeform feedback on the article or the recommendation, separate from notes, and (3) a one-click "great" rating (replaces favorites, Q-03), both T-051. Collect first: the analysis happens outside the app with Claude (M9). T-049 starts by making the score queries LLM-only, or a user rating would replace the LLM score |
 | M9 | Using feedback: profile, prompt tuning, evals | todo | Wait for real feedback data, not synthetic. Starts outside the app: Claude looks for patterns in labels, comments and notes, which suggest new topics and a first interest profile. Goal: suggestions less rigidly tied to the fixed topic scores (Q-04). Includes comparing the relevance model (OpenAI Decisions, T-021) against Jev and Haiku on that data |
 | M10 | Suggestions from web search | todo | Blocked on Q-10 |
-| M11 | Notes on articles (Obsidian) | todo | **Next.** From an article, one click creates its note in my Obsidian vault and opens it; the note links back to the article page. Written in Obsidian, not in the app (Q-15). Spike on the real vault (T-047), then the feature (T-048). No AI features read the notes yet |
+| M11 | Notes on articles (Obsidian) | in-progress | **Next.** From an article, one click creates its note in my Obsidian vault and opens it; the note links back to the article page. Written in Obsidian, not in the app (Q-15). Spike on the real vault (T-047), then the feature (T-048). No AI features read the notes yet |
 | M12 | Feeds: categories, better suggestions, summaries | todo | Fourth in the order. (1) Category per feed, shown as color on the graph and on the feed page (Q-16; T-053, T-054). (2) Suggested feeds ranked by what they publish, not only by links (Q-11; T-055). (3) Feed summaries: low priority, after M4 (Q-11; T-056) |
 | M13 | Filters and design | todo | Fifth and sixth in the order. Filters (T-057): by topic (score ≥ 0.8) on Suggestions and Library, in the URL; my own labels filter too. Design (T-058): I choose the colors, starting from a playground on real pages. Also the graph's settling time (T-059): it stops after 15 s and has cooled well before that, so slow the cooling (`d3AlphaDecay`, `cooldownTime`) |
 
@@ -84,7 +84,7 @@ organized to take notes.
 | [T-044](tickets/T-044-mermaid-diagrams.md) | Mermaid diagrams in articles show as raw source | — | todo | — |
 | [T-045](tickets/T-045-graph-readability.md) | Graph view: readable at ~400 nodes | — | done | — |
 | [T-046](tickets/T-046-graph-followed-only.md) | Graph view: followed feeds only | — | todo | — |
-| [T-047](tickets/T-047-obsidian-link-spike.md) | Spike: create and open an Obsidian note from outside | M11 | todo | — |
+| [T-047](tickets/T-047-obsidian-link-spike.md) | Spike: create and open an Obsidian note from outside | M11 | in-progress | — |
 | [T-048](tickets/T-048-article-notes.md) | Notes: create and open an article's Obsidian note | M11 | todo | T-047 |
 | [T-049](tickets/T-049-labels-api.md) | Labels: my own topic ratings (backend) | M8 | todo | — |
 | [T-050](tickets/T-050-fe-labels.md) | FE: label an article's topics | M8 | todo | T-049 |
