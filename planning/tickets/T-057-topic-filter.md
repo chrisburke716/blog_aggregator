@@ -11,7 +11,7 @@ Show only articles on one topic, for example "LLM evals", in Suggestions and Lib
 
 ## Scope
 - Backend: a `topic` filter on `GET /api/documents`: the article's latest LLM score for that topic is 0.8 or more, or
-  I labelled it (see open point 2 for when the two disagree). It combines with the other filters, and paging and
+  I labelled it (open point 2 says what happens when the two disagree). It combines with the other filters, and paging and
   totals stay right.
 - My own labels can be chosen too, not only the scored topics.
 - Frontend: a topic control on Suggestions and Library (both tabs). The choice is in the URL, and changing it goes back
@@ -23,7 +23,7 @@ Show only articles on one topic, for example "LLM evals", in Suggestions and Lib
 
 ## Open points (settle in /plan-ticket)
 1. **One topic or several at once?** Lean: one.
-2. **When the LLM and I disagree.** My labels count in the filter (*settled 2027-01-01*). Lean: mine wins where I gave
+2. **When the LLM and I disagree.** *Settled 2027-01-01:* my labels count in the filter, and mine wins where I gave
    one. LLM high, I said "wrong topic": hidden. LLM low, I confirmed: shown. No label from me: the LLM score
    decides. Only the filter does this: the scores shown, priority and the order stay the LLM's.
 3. **All feeds and feed pages too?** My notes name only Suggestions and Library. Lean: those two.

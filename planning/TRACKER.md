@@ -145,7 +145,8 @@ M5 and M4 tickets written 2026-12-19 (T-021..T-024); M6 tickets 2026-12-21 (T-02
 
 | Date | ID | Decision | Notes |
 |------|----|----------|-------|
-| 2027-01-01 | T-057 | The topic filter uses my labels as well as the LLM scores | The one place labels have an effect; priority and shown scores still ignore them (row below). Which wins on a disagreement is open in [T-057](tickets/T-057-topic-filter.md) |
+| 2027-01-01 | T-057 | The topic filter uses my labels as well as the LLM scores, and my label wins where I gave one ("wrong topic" hides, a confirmed topic or my own label shows) | The one place labels have an effect; priority, order and shown scores still ignore them (M8 row below). [T-057](tickets/T-057-topic-filter.md) |
+| 2027-01-01 | T-051 | Commenting on a dismiss: a "Say why" button next to Undo in the message after dismissing opens a comment dialog; the row still leaves the list at once | No always-visible comment box. [T-051](tickets/T-051-article-feedback.md) |
 | 2027-01-01 | M8 | My labels and "wrong topic" marks are data only: each is a second rating (rater=`user`, score 1 or 0) beside the LLM's, which stays as it was. They don't change priority or the scores shown | Keeps LLM and user scores comparable for M9. Resolves Q-06. Score queries must keep the two raters apart |
 | 2026-12-30 | Roadmap | Next up, in order: notes (M11, new), feedback (M8), summaries (M4), feed categories (M12, new), filters then design (M13, new). Criteria scores (T-023) parked | Suggestions already surface relevant articles; the gap is reading and capturing what I got from it |
 | 2026-12-30 | M11 | Notes are written in Obsidian, not in an editor in the app; the app creates and opens the note. Notes and feedback stay separate: notes are what I gained from the article, feedback is how the system could do better | How: Q-15 |
