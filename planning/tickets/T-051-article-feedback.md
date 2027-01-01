@@ -25,6 +25,6 @@ outside the app (M9).
    an existing topic: confirm the topic (T-050). No topic covers it yet: add a new label (T-050), which also shows
    which topics to add later. A comment is optional in both. Articles the app never stored are out of scope.
 3. **Commenting when dismissing.** That is when I know why something is irrelevant, but the row leaves the list at once.
-   The user is interested, without an always-visible comment box. Lean: add a "Say why" button next to Undo in the
+   *Settled 2027-01-01:* add a "Say why" button next to Undo in the
    message shown after a dismiss (`ActionSnackbar`, 10 s); it opens a small dialog with the comment box. Nothing
    changes for a dismiss without a comment. The dialog must outlive the message, and the row's article.
