@@ -7,7 +7,7 @@ Individual work items live in [`tickets/`](tickets/), one file per ticket.
 - Ticket IDs: `T-NNN`. Open questions: `Q-NN` (product) and `D-NN` (technical decision).
 - Status: `todo` · `in-progress` · `blocked` · `review` · `done` · `dropped`.
 - A ticket's `blocked_by` lists the `Q-`/`D-`/`T-` items that must be resolved first.
-- When a question is resolved, record the answer + date in the Decision Log at the bottom and update any tickets it unblocks.
+- When a question is resolved, record the answer + date in the Decision Log at the bottom and update any tickets it unblocks. Strike through the question (`~~...~~`): `make tickets` reads that as resolved.
 
 ---
 
@@ -148,6 +148,7 @@ M5 and M4 tickets written 2026-12-19 (T-021..T-024); M6 tickets 2026-12-21 (T-02
 | 2027-01-01 | T-057 | The topic filter uses my labels as well as the LLM scores, and my label wins where I gave one ("wrong topic" hides, a confirmed topic or my own label shows) | The one place labels have an effect; priority, order and shown scores still ignore them (M8 row below). [T-057](tickets/T-057-topic-filter.md) |
 | 2027-01-01 | T-051 | Commenting on a dismiss: a "Say why" button next to Undo in the message after dismissing opens a comment dialog; the row still leaves the list at once | No always-visible comment box. [T-051](tickets/T-051-article-feedback.md) |
 | 2027-01-01 | M8 | My labels and "wrong topic" marks are data only: each is a second rating (rater=`user`, score 1 or 0) beside the LLM's, which stays as it was. They don't change priority or the scores shown | Keeps LLM and user scores comparable for M9. Resolves Q-06. Score queries must keep the two raters apart |
+| 2027-01-01 | Workflow | `make tickets` lists open tickets from the front matter; blocked is computed from `blocked_by`, not set by hand. New T3 threads in this project default to a worktree; no hook blocks work in the main checkout | A hook and a `/plan-ticket` stop were tried and dropped as overcomplicated: planning in main is fine. `scripts/tickets.py`; CLAUDE.md Parallel work |
 | 2026-12-30 | Roadmap | Next up, in order: notes (M11, new), feedback (M8), summaries (M4), feed categories (M12, new), filters then design (M13, new). Criteria scores (T-023) parked | Suggestions already surface relevant articles; the gap is reading and capturing what I got from it |
 | 2026-12-30 | M11 | Notes are written in Obsidian, not in an editor in the app; the app creates and opens the note. Notes and feedback stay separate: notes are what I gained from the article, feedback is how the system could do better | How: Q-15 |
 | 2026-12-30 | M4 | Summaries are one or two sentences on why I might care; no full summary. Models and prompts are compared by my own review of a sample (high scores per topic plus low scorers), no LLM judge. Backfill budget $10 | Changes T-024, which left "why I'd care" out until after M8 |

@@ -29,7 +29,7 @@ make format    # ruff + prettier/eslint fixes
 Run one test: `cd backend && uv run pytest tests/test_health.py -k name`.
 
 ## Parallel work
-- One worktree per ticket session: T3's worktree option at session start, with the branch named `t-NNN-short-name` (or renamed at `/plan-ticket`). Never switch branches in the main checkout.
+- One worktree per ticket session: new T3 threads default to a worktree (a T3 project setting), with the branch named `t-NNN-short-name` (or renamed at `/plan-ticket`). Never switch branches in the main checkout.
 - T3 runs `make worktree-init` on worktree creation. The worktree gets its own copy of main's DB, so a branch's
   migrations never touch main's. To refresh the copy, delete `data/app.db*` and run it again.
 - Ports come from `scripts/ports.sh`: :8000/:5173 in the main checkout, and the next free offset in each

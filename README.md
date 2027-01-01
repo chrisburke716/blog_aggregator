@@ -19,6 +19,7 @@ make dev         # API at http://localhost:8000 (docs at /docs)
 make dev-fe      # frontend at http://localhost:5173 (run alongside make dev)
 make worktree-init  # in a new git worktree: link backend/.env, install deps, snapshot the main checkout's DB
 make gen-api     # regenerate frontend API types after changing backend schemas
+make tickets     # open tickets: in progress (any worktree), ready, blocked
 make check       # lint + typecheck + tests, backend and frontend
 ```
 

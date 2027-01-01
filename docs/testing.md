@@ -46,7 +46,7 @@ backend/tests/
 ```
 
 `test_health.py` stays flat as the reference slice, and modules at the package root (`config.py`,
-`logging_setup.py`, `main.py`) get flat tests too; everything else goes in its layer's folder (started in
+`logging_setup.py`, `main.py`) get flat tests too, as does `scripts/tickets.py` (`test_tickets_script.py`); everything else goes in its layer's folder (started in
 T-008: `models/`, `migrations/`, `repos/`). The folders have no `__init__.py`, so test file names must be unique
 across folders.
 
