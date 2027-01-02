@@ -53,19 +53,20 @@ and opening a note doesn't change the article's state (saved, done).
 2. **Notes folder client.** New `clients/notes.py`, `NotesFolder(path)`: `find(document_id)` lists file names only
    (never opens a note) and `create(name, text)` writes with exclusive create. Folder problems raise `NotesFolderError`.
    - Tests (`tests/clients/test_notes.py`, on `tmp_path`): finds a note after a rename that keeps the ID, and after a
-     move to a subfolder; ID 234 doesn't match `(1234).md`; notes in hidden folders (Obsidian's `.trash`) don't count;
+     move to a subfolder; ID 234 doesn't match `(a1234).md`, and article 2026
+     doesn't match `Best posts (2026).md`; notes in hidden folders (Obsidian's `.trash`) don't count;
      `create` never changes a file that already exists; a missing folder is an error and isn't created; a subfolder
      that can't be listed is an error, not "no note" (that would create a second one); a failed write leaves no
      partial note.
 3. **Note service.** New `services/note.py`, `NoteService.open_note(document_id)`: get the article, find its note or
    create it, return the `obsidian://open?path=` link with the whole path percent-encoded. File name: title with
    control characters and `/ \ : # ^ [ ] | ? * " < >` replaced by spaces, spaces collapsed, leading dots dropped, cut
-   to 100 UTF-8 bytes (the file name limit is 255 bytes, not characters), then ` (<id>).md`; `Untitled` when nothing is
+   to 100 UTF-8 bytes (the file name limit is 255 bytes, not characters), then ` (a<id>).md`; `Untitled` when nothing is
    left. Front matter: `title`, `author`, `published` (date), `url`, `app`, `article_id`, written with PyYAML
    (already installed through uvicorn; becomes a direct dependency) instead of hand-made escaping. `app` is always
    `http://localhost:5173/articles/<id>`, a constant.
    - Tests (`tests/services/test_note.py`): the new note's properties; no author or date leaves the property out; no
-     title gives `Untitled (<id>).md`; a second open returns the same note and keeps what I wrote in it; two articles
+     title gives `Untitled (a<id>).md`; a second open returns the same note and keeps what I wrote in it; two articles
      with one title get two notes; titles such as `../../x`, `<antirez>`, a 256-character one and an emoji one stay
      inside the folder with a valid name; `a: "b" #c` and a title with a newline read back unchanged from the YAML; the
      link decodes back to the note's path, with no raw `/`, space or `&`.
@@ -89,18 +90,22 @@ can't tell whether Obsidian is installed or opened the note, so there is no mess
 ### Open points
 1. **Finding the note again.** T-047: a stored path breaks on any rename or move, and reading notes to search them
    downloads the ones iCloud has offloaded, about 1 s each. (a) Store the note's path on the article. (b) Search the
-   front matter for the article's ID: survives any rename, but slow. (c) Search file names ending in `(<id>).md`
+   front matter for the article's ID: survives any rename, but slow. (c) Search file names ending in `(a<id>).md`
    under the notes folder: reads nothing, survives moves within the folder and renames that keep the ID; without the
    ID, or outside the folder, the app would create a second note. **Recommend (c)**, no migration. The ID is in the
    front matter too, so (b) stays possible.
+   *Settled 2027-01-02: (c).*
 2. **File name.** *Settled 2027-01-01:* the cleaned, shortened title, then the article's ID:
    `How to build an agent (1234).md`. Easy to browse, and always unique. Without a title: `Untitled (1234).md`.
    Follow-on: a note of my own in that folder ending in a year, such as `Best posts (2026).md`, would be taken as
    article 2026's (articles 2020-2027 exist). (a) Accept: keep only article notes there; nothing is overwritten, the
    wrong note opens and renaming it fixes that. (b) Mark the ID, `(a1234)`, which changes the settled name.
    **Recommend (a).**
+   *Settled 2027-01-02: both. The folder is reserved for article notes, and the ID is marked:
+   `How to build an agent (a1234).md`, `Untitled (a1234).md`. Replaces the 2027-01-01 format.*
 3. **Starting text.** (a) Properties only, so the note starts blank. (b) Also headings to fill in.
    **Recommend (a)**; headings are easy to add once a habit shows.
+   *Settled 2027-01-02: (a).*
 4. **Notes folder in a worktree.** A worktree has its own DB copy, so its new articles get IDs that mean other articles
    in main: a note written from there could later open for the wrong article. `make dev` in a worktree would use
    `<worktree>/data/notes`, ignoring `backend/.env`, unless `BLOG_AGG_NOTES_DIR` is given on the command line; `/qa`
@@ -108,10 +113,15 @@ can't tell whether Obsidian is installed or opened the note, so there is no mess
    walkthrough only, run the worktree with the real folder on the command line and use articles that are already in
    main (same ID). (b) Open the worktree's folder as a vault in Obsidian. **Recommend (a):** it tests the real
    setup, and the notes are ones to keep.
+   *Settled 2027-01-02: (a).*
 5. **Showing which articles have notes** (in Library, say). (a) Not in this ticket. (b) Add it here. **Recommend (a)**;
    the button reads "Notes" whether or not the note exists.
+   *Settled 2027-01-02: (a).*
 6. **Rule exception.** The frontend skill says never `window.location`. T-047 showed `location.assign` is the way to
    open Obsidian without an empty tab. **Recommend** the exception, only for links to another app and only in
    `openExternalApp.ts`.
+   *Settled 2027-01-02: yes.*
 
 No architecture exceptions needed: file access is a client, used only by the service.
+
+*Go-ahead 2027-01-02*
