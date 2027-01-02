@@ -2,7 +2,7 @@
 id: T-048
 title: "Notes: create and open an article's Obsidian note"
 milestone: M11
-status: todo
+status: in-progress
 blocked_by: []
 ---
 
@@ -33,18 +33,85 @@ A Notes button on the article page opens the article's note in Obsidian, creatin
   path percent-encoded. Check that the note exists first: for a missing one only Obsidian shows an error. No wait is
   needed after writing it.
 
-### Open points (draft, with leans)
+## Out of scope
+- Editing or showing notes in the app. AI features that read notes. An in-app setting for the folder.
+- Feedback on recommendations (M8).
+
+## Plan
+User-visible: a **Notes** button on the article page, its error messages, and the note itself. Not visible: the
+setting, the endpoint, and how worktrees are kept away from the real vault. No migration, nothing stored in the DB,
+and opening a note doesn't change the article's state (saved, done).
+
+1. **Setting and worktree safety.** `config.py`: `notes_dir: Path | None = None` (`BLOG_AGG_NOTES_DIR`); `~` is
+   expanded, an empty value means unset, a relative path is rejected (it would write wherever the API was started).
+   `.env.example`. `tests/conftest.py`: `notes_dir=None`, so no test sees the real folder. `Makefile` `dev` in a
+   worktree (port other than 8000) and `/qa`'s `stack.sh` export their own folder, which wins over `backend/.env` (open
+   point 4).
+   - Tests (`test_config.py`): an empty value is unset; `~` is expanded; a relative path is rejected.
+   - By hand, in the Build log: with the variable in a scratch `.env`, a worktree's `make dev` and the QA stack
+     resolve to their own folders.
+2. **Notes folder client.** New `clients/notes.py`, `NotesFolder(path)`: `find(document_id)` lists file names only
+   (never opens a note) and `create(name, text)` writes with exclusive create. Folder problems raise `NotesFolderError`.
+   - Tests (`tests/clients/test_notes.py`, on `tmp_path`): finds a note after a rename that keeps the ID, and after a
+     move to a subfolder; ID 234 doesn't match `(1234).md`; notes in hidden folders (Obsidian's `.trash`) don't count;
+     `create` never changes a file that already exists; a missing folder is an error and isn't created; a subfolder
+     that can't be listed is an error, not "no note" (that would create a second one); a failed write leaves no
+     partial note.
+3. **Note service.** New `services/note.py`, `NoteService.open_note(document_id)`: get the article, find its note or
+   create it, return the `obsidian://open?path=` link with the whole path percent-encoded. File name: title with
+   control characters and `/ \ : # ^ [ ] | ? * " < >` replaced by spaces, spaces collapsed, leading dots dropped, cut
+   to 100 UTF-8 bytes (the file name limit is 255 bytes, not characters), then ` (<id>).md`; `Untitled` when nothing is
+   left. Front matter: `title`, `author`, `published` (date), `url`, `app`, `article_id`, written with PyYAML
+   (already installed through uvicorn; becomes a direct dependency) instead of hand-made escaping. `app` is always
+   `http://localhost:5173/articles/<id>`, a constant.
+   - Tests (`tests/services/test_note.py`): the new note's properties; no author or date leaves the property out; no
+     title gives `Untitled (<id>).md`; a second open returns the same note and keeps what I wrote in it; two articles
+     with one title get two notes; titles such as `../../x`, `<antirez>`, a 256-character one and an emoji one stay
+     inside the folder with a valid name; `a: "b" #c` and a title with a newline read back unchanged from the YAML; the
+     link decodes back to the note's path, with no raw `/`, space or `&`.
+4. **Endpoint.** `POST /api/documents/{document_id}/note` → `{"obsidian_url": "..."}`; 404 for no such article, 503
+   with a readable `detail` when the folder isn't set, is missing or can't be read or written. Declared before
+   `/documents/{document_id}/{action}`, which would otherwise catch it. `api/deps.py`, `routers/documents.py`,
+   `schemas/document.py`, `main.py`; then `make gen-api`.
+   - Tests (`tests/api/`): returns the link and the note exists; 404; 503 for not set and for missing folder; the
+     existing actions still work.
+5. **Button.** `api/documents.ts` `useOpenNote`; new `features/articles/NotesButton.tsx` beside Save and Done;
+   `openExternalApp.ts`, a one-line wrapper around `location.assign` (jsdom can't fake it); `routes/article.tsx`. It is
+   disabled while the request runs. Errors show in an `Alert` with the API's message. MSW handler in `test/handlers.ts`.
+   - Tests (`routes/article.test.tsx`): a click opens the link the API returned; disabled while pending; a 503 shows
+     its message and opens nothing; after an error, a second click works and clears the message.
+6. **Docs.** `docs/architecture.md` (client, endpoint, note format), frontend skill (the `window.location` exception),
+   CLAUDE.md "Parallel work" (a worktree's notes folder), `Q-15` resolved and the decision log.
+
+Two technical notes: clicking twice at once can't create two notes (same file name, exclusive create); and the app
+can't tell whether Obsidian is installed or opened the note, so there is no message for that.
+
+### Open points
 1. **Finding the note again.** T-047: a stored path breaks on any rename or move, and reading notes to search them
    downloads the ones iCloud has offloaded, about 1 s each. (a) Store the note's path on the article. (b) Search the
    front matter for the article's ID: survives any rename, but slow. (c) Search file names ending in `(<id>).md`
    under the notes folder: reads nothing, survives moves within the folder and renames that keep the ID; without the
-   ID, or outside the folder, the app would create a second note. **Lean (c)**, no migration. Keep the ID in the
+   ID, or outside the folder, the app would create a second note. **Recommend (c)**, no migration. The ID is in the
    front matter too, so (b) stays possible.
 2. **File name.** *Settled 2027-01-01:* the cleaned, shortened title, then the article's ID:
    `How to build an agent (1234).md`. Easy to browse, and always unique. Without a title: `Untitled (1234).md`.
-3. **Starting text.** **Lean:** properties only, no headings, so the note starts blank.
-4. **Showing which articles have notes** (in Library, say). **Lean:** not in this ticket.
+   Follow-on: a note of my own in that folder ending in a year, such as `Best posts (2026).md`, would be taken as
+   article 2026's (articles 2020-2027 exist). (a) Accept: keep only article notes there; nothing is overwritten, the
+   wrong note opens and renaming it fixes that. (b) Mark the ID, `(a1234)`, which changes the settled name.
+   **Recommend (a).**
+3. **Starting text.** (a) Properties only, so the note starts blank. (b) Also headings to fill in.
+   **Recommend (a)**; headings are easy to add once a habit shows.
+4. **Notes folder in a worktree.** A worktree has its own DB copy, so its new articles get IDs that mean other articles
+   in main: a note written from there could later open for the wrong article. `make dev` in a worktree would use
+   `<worktree>/data/notes`, ignoring `backend/.env`, unless `BLOG_AGG_NOTES_DIR` is given on the command line; `/qa`
+   uses its temp folder. Obsidian can't open a file outside a vault, so the walkthrough needs one. (a) For the
+   walkthrough only, run the worktree with the real folder on the command line and use articles that are already in
+   main (same ID). (b) Open the worktree's folder as a vault in Obsidian. **Recommend (a):** it tests the real
+   setup, and the notes are ones to keep.
+5. **Showing which articles have notes** (in Library, say). (a) Not in this ticket. (b) Add it here. **Recommend (a)**;
+   the button reads "Notes" whether or not the note exists.
+6. **Rule exception.** The frontend skill says never `window.location`. T-047 showed `location.assign` is the way to
+   open Obsidian without an empty tab. **Recommend** the exception, only for links to another app and only in
+   `openExternalApp.ts`.
 
-## Out of scope
-- Editing or showing notes in the app. AI features that read notes. An in-app setting for the folder.
-- Feedback on recommendations (M8).
+No architecture exceptions needed: file access is a client, used only by the service.

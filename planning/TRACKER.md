@@ -85,7 +85,7 @@ organized to take notes.
 | [T-045](tickets/T-045-graph-readability.md) | Graph view: readable at ~400 nodes | — | done | — |
 | [T-046](tickets/T-046-graph-followed-only.md) | Graph view: followed feeds only | — | todo | — |
 | [T-047](tickets/T-047-obsidian-link-spike.md) | Spike: create and open an Obsidian note from outside | M11 | done | — |
-| [T-048](tickets/T-048-article-notes.md) | Notes: create and open an article's Obsidian note | M11 | todo | — |
+| [T-048](tickets/T-048-article-notes.md) | Notes: create and open an article's Obsidian note | M11 | in-progress | — |
 | [T-049](tickets/T-049-labels-api.md) | Labels: my own topic ratings (backend) | M8 | todo | — |
 | [T-050](tickets/T-050-fe-labels.md) | FE: label an article's topics | M8 | todo | T-049 |
 | [T-051](tickets/T-051-article-feedback.md) | Feedback: comments and a "great" rating | M8 | todo | T-049 |
