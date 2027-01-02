@@ -63,9 +63,14 @@ is nothing to run: the user's checks happen during steps 2-5.
 1. **Which folder.** Obsidian knows three vaults; the one in use is the iCloud one, and it already has a folder for
    blog notes. (a) Use that folder. (b) Another folder or vault. **Recommend (a):** the spike should run where
    T-048 will write.
+   *Settled 2027-01-01: (a), the existing blog notes folder (empty today).*
 2. **Quitting Obsidian.** The "Obsidian closed" case needs it quit once; it is running now. (a) Claude quits it
    normally (not a force quit) and the link reopens it. (b) The user quits it when asked. **Recommend (a).**
+   *Settled 2027-01-01: (a), once.*
 3. **Which browser.** The default is Zen (Firefox-based), and prompts differ per browser. (a) Zen only. (b) Also
    Chrome or Safari. **Recommend (a)** if that is where the app is read.
+   *Settled 2027-01-01: (a), Zen only.*
 
 No architecture exceptions needed: no app code.
+
+*Go-ahead 2027-01-01*
