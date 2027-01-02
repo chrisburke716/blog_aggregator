@@ -30,3 +30,5 @@ See at a glance on the graph what kind of source each feed is.
   `~/explainers/color-playground/` (README there; `build.sh <checkout>`). Add one role per category, and refresh its data once the API
   returns categories.
 - From T-058: category dots need 3:1 against the graph's surface; extend `frontend/src/theme.test.tsx` with each new color.
+- From T-058: dots drawn after a followed feed's label cover parts of it ("Eugene Ya…"), since each node draws its own label in turn. Draw all labels
+  after all dots (`onRenderFramePost`).

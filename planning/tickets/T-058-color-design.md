@@ -137,10 +137,13 @@ Fixed (red first: the filled warning and info rows, the focused row and the lege
 - Muted text on a sidebar row that is both selected and keyboard-focused was 3.95:1 (frontend). It turns full strength there.
 - Graph labels nearly vanished where they cross the dark indigo links, 1.27:1 (bugs). Labels now have a surface-colored outline.
 - Code blocks had no contrast rows (bugs): added.
+- From the first `/qa` pass at 4ab5def: a hovered Save, Dismiss or Done label was 4.43:1 on MUI's own gray. `action.active` is now the muted text
+  color (red first).
 - The plan said nothing carries over to T-054 (bugs): corrected.
 
 Dropped:
 - Faint lines to suggested feeds, and a legend line darker than they are (frontend, pre-existing): deliberate, see T-045's review.
+- Green dots drawn over followed feeds' labels (seen in `/qa`, pre-existing): carried to T-054, which reworks the dots.
 
 ### Lessons
 - The plan's contrast pairs listed where a color is *mainly* used. List every place it shows, including legends and MUI's tints for selected

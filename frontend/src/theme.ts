@@ -8,6 +8,7 @@ export const theme = createTheme({
     secondary: { main: '#0aa883' },
     background: { default: '#f7f7f8', paper: '#ffffff' },
     text: { primary: '#1b2430', secondary: '#566273' },
+    action: { active: '#566273' }, // muted text; MUI's 54% black is below 4.5:1 on a hovered toggle button
   },
   typography: {
     fontFamily: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',

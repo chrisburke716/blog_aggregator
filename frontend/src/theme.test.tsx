@@ -1,5 +1,6 @@
 import ListItemButton from '@mui/material/ListItemButton';
 import ListItemText from '@mui/material/ListItemText';
+import ToggleButton from '@mui/material/ToggleButton';
 import { getContrastRatio } from '@mui/material/styles';
 import { screen } from '@testing-library/react';
 import { renderWithProviders } from './test/render';
@@ -35,4 +36,10 @@ test('the second line of a selected row turns full strength while it has keyboar
   );
 
   expect(screen.getByText('3 saved')).toHaveStyle({ color: text.primary });
+});
+
+test('a toggle button label uses the muted text color', () => {
+  renderWithProviders(<ToggleButton value="save">Save</ToggleButton>);
+
+  expect(screen.getByRole('button', { name: 'Save' })).toHaveStyle({ color: text.secondary });
 });
