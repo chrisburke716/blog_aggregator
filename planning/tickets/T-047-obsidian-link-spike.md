@@ -74,3 +74,10 @@ is nothing to run: the user's checks happen during steps 2-5.
 No architecture exceptions needed: no app code.
 
 *Go-ahead 2027-01-01*
+
+## Build log
+**Step 1** Three notes written from Python and opened at once with `open "obsidian://open?path=<percent-encoded path>"`
+(Obsidian 1.16.2), no retries needed. Opened = the note became the active tab in the vault's `workspace.json`, which Obsidian
+saves with a delay, so the times are upper bounds: running 1.5 s; file name with an apostrophe, `&`, `é` and
+parentheses 1.1 s; Obsidian quit first 5.8 s, including its start. Added: a link to a file that never existed leaves
+the current note active and creates no file (what Obsidian shows is for the user to report, step 5).
