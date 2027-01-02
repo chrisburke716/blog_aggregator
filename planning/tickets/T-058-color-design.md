@@ -73,13 +73,22 @@ No architecture exceptions needed.
    | Newspaper: black on white, one red | `#ffffff` | `#f4f4f4` | `#111111` | `#555555` | `#222222` | `#c8102e` |
 
    **Recommend: (a).** Reacting to real alternatives is easier than starting from a picker.
+   *Settled 2027-01-02: (a), plus my own palette from Realtime Colors:* text `#001f47`, background `#fafafa`, primary `#f1824b`,
+   secondary `#d959ca`, accent `#ffc999`. It names no surface or muted text, so the playground fills in `#ffffff` and `#4d6280`.
+   The app has no accent role, so the playground offers the accent as a top bar color (point 3). The orange primary as link
+   text on the background is 2.5:1, below AA, so a second version darkens it in the same hue to `#c44b0f` (4.6:1).
 2. **Muted text as a sixth color.** The scope lists five roles. Dates, source lines and hints use a separate muted text color.
    Options: (a) add a picker for it; (b) leave it at MUI's 60% black.
    **Recommend: (a).** It is on every list row, and it is the text most likely to fail contrast.
+   *Settled 2027-01-02: (a).*
 3. **The top bar.** It is the largest block of color, and today it is always primary. Options: (a) a switch in the playground between
    a primary bar and a plain bar (surface color, normal text), applied in `theme.ts` if you pick plain; (b) keep it primary.
    **Recommend: (a).** It changes the feel as much as any single color, and it is a color choice, not layout.
+   *Settled 2027-01-02: (a),* with accent as a third choice for palettes that have one.
 4. **Is AA a warning or a rule?** The scope only asks the playground to warn. Options: (a) the playground warns, and
    `theme.test.ts` fails `make check` on a palette below the limits; (b) warn only, no test.
    **Recommend: (a).** It also protects later hand edits to `theme.ts`. The cost: you can't ship a failing color you like without
    changing the test.
+   *Settled 2027-01-02: (a).*
+
+*Go-ahead 2027-01-02*
