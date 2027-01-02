@@ -121,6 +121,7 @@ and [Choosing the State Structure](https://react.dev/learn/choosing-the-state-st
   `p: 2`, `borderRadius: 1`), never hex codes or raw pixels.
 - `Typography`'s `color` prop takes `textSecondary`, not `text.secondary`: the dotted path works only inside `sx`, and as a prop it is
   silently ignored (the text stays full strength).
+- Colors must pass WCAG AA: 4.5:1 for text, 3:1 for graphics. `theme.test.ts` checks the theme's pairs; add a row for each new color.
 - Change MUI defaults once, in the theme's `components` section, not per usage.
 - Layout with `Stack`, `Box` and `Container`; `Grid` only for real grids.
 - Desktop-first. Light mode only.

@@ -95,9 +95,19 @@ No architecture exceptions needed.
    surface (2.6:1), followed dots on the graph (2.6:1, needs 3:1).
    **Recommend:** if it's the favorite, its "readable links" version (`#c44b0f` primary, passes everything), with the accent top
    bar to keep the light orange.
+   *Settled 2027-01-02: my own mix,* top bar primary (as now). It passes every check; the closest is suggested dots on the
+   surface, 3.0:1 against a minimum of 3.
+
+   | Background | Surface | Text | Muted text | Primary | Secondary |
+   |---|---|---|---|---|---|
+   | `#f7f7f8` | `#ffffff` | `#1b2430` | `#566273` | `#2d208d` | `#0aa883` |
+6. **Keep the playground?** I asked for it to last, for choosing category colors (T-054). It stays outside the repo, as scoped, but no longer depends
+   on this worktree: `~/explainers/color-playground/build.sh <checkout>` rebuilds it. Noted in T-054.
+
+*Go-ahead 2027-01-02*
 
 ## Build log
-Go-ahead for points 1-4 given 2027-01-02. Point 5 was the plan's own stop, so the go-ahead line is off until it is answered.
+Go-ahead for points 1-4 given 2027-01-02. Point 5 was the plan's own stop; answered the same day.
 
 - **Step 1** (2027-01-02): playground built at `~/explainers/2027-01-02-color-playground.html`; source, data snapshot and build command
   in `~/explainers/color-playground/`. Checked in a headless browser with all seven palettes: three pages on real data, each palette
@@ -108,3 +118,7 @@ Go-ahead for points 1-4 given 2027-01-02. Point 5 was the plan's own stop, so th
     color="text.secondary">` is ignored by our MUI version, so dates, source lines and hints showed at full strength. Now
     `textSecondary` in all eight files that used it. Red run: `SourceLine.test.tsx` failed for lack of `rgba(0, 0, 0, 0.6)`. Rule
     added to the `frontend` skill. `make check` green.
+- **Step 2** (2027-01-02): palette chosen (open point 5). The playground got a build script that links the packages of the checkout it
+  builds from; checked by building from both the main checkout and this worktree.
+- **Step 3** (2027-01-02): palette and `contrastThreshold: 4.5` in `theme.ts`, with `theme.test.ts` (nine pairs). Red run with a pale primary
+  (`#f1824b`): links on background, links on surface and followed dots failed; the other six passed.

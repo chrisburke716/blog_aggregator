@@ -1,12 +1,13 @@
 import { createTheme } from '@mui/material/styles';
 
-// Placeholder look: calm reading app. Serif headings, muted teal accent, soft paper background.
 export const theme = createTheme({
   palette: {
     mode: 'light',
-    primary: { main: '#1f6f6b' },
-    secondary: { main: '#b5643c' },
-    background: { default: '#f7f5f0', paper: '#ffffff' },
+    contrastThreshold: 4.5, // WCAG AA for text; MUI's default of 3 allows white labels on colors too light for them
+    primary: { main: '#2d208d' },
+    secondary: { main: '#0aa883' },
+    background: { default: '#f7f7f8', paper: '#ffffff' },
+    text: { primary: '#1b2430', secondary: '#566273' },
   },
   typography: {
     fontFamily: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
