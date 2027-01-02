@@ -85,6 +85,28 @@ def test_list_gives_each_scored_document_its_highest_current_topic(
     assert unscored.id not in page.top_topics
 
 
+def test_a_user_rating_changes_neither_the_top_topic_nor_the_scores(
+    session: Session, make_document: Callable[..., Document]
+) -> None:
+    doc = make_document()
+    _rate(session, doc, "relevance:a", 0.9)
+    for dimension, score in [("relevance:a", 0), ("relevance:b", 1)]:
+        RatingRepo(session).add(
+            Rating(
+                document_id=doc.id,
+                dimension=dimension,
+                score=score,
+                scale="binary",
+                rater=Rater.USER,
+            )
+        )
+
+    page = service(session).list_documents(feed_id=None, limit=10, offset=0)
+
+    assert (page.top_topics[doc.id].topic, page.top_topics[doc.id].score) == ("a", 0.9)
+    assert [(s.topic, s.score) for s in service(session).topic_scores(doc)] == [("a", 0.9)]
+
+
 A = DocumentAction
 
 

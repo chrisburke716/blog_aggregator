@@ -2,6 +2,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 
 import pytest
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from blog_aggregator.models import Document, DocumentSource, Feed, FeedStatus, Rater, Rating
@@ -154,3 +155,50 @@ def test_needing_with_since_still_includes_linked_articles_of_any_date(
         old_link.id,
         undated_link.id,
     }
+
+
+def _label(session: Session, doc: Document, dimension: str, score: float) -> None:
+    RatingRepo(session).add(
+        Rating(
+            document_id=doc.id, dimension=dimension, score=score, scale="binary", rater=Rater.USER
+        )
+    )
+
+
+@pytest.mark.usefixtures("prompts")
+def test_latest_ignores_a_newer_user_rating(
+    session: Session, make_document: Callable[..., Document]
+) -> None:
+    doc = make_document()
+    _rate(session, doc, "relevance:a", 0.9, "hash-a2")
+    _label(session, doc, "relevance:a", 0)
+
+    assert {d: r.score for d, r in RatingRepo(session).latest(doc.id).items()} == {
+        "relevance:a": 0.9
+    }
+
+
+@pytest.mark.usefixtures("prompts")
+def test_latest_by_document_ignores_a_newer_user_rating(
+    session: Session, make_document: Callable[..., Document]
+) -> None:
+    doc = make_document()
+    _rate(session, doc, "relevance:a", 0.9, "hash-a2")
+    _label(session, doc, "relevance:a", 0)
+    _label(session, doc, "relevance:b", 1)
+
+    latest = RatingRepo(session).latest_by_document(["relevance:a", "relevance:b"])
+
+    assert {d: r.score for d, r in latest[doc.id].items()} == {"relevance:a": 0.9}
+
+
+def test_only_one_user_rating_per_article_and_dimension(
+    session: Session, make_document: Callable[..., Document]
+) -> None:
+    doc, other = make_document(), make_document()
+    _label(session, doc, "relevance:a", 1)
+    _label(session, doc, "relevance:b", 1)
+    _label(session, other, "relevance:a", 1)
+
+    with pytest.raises(IntegrityError, match="UNIQUE"):
+        _label(session, doc, "relevance:a", 0)

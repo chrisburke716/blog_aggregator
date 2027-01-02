@@ -14,6 +14,7 @@ from blog_aggregator.services.document import DocumentService
 from blog_aggregator.services.feed import FeedService
 from blog_aggregator.services.health import HealthService
 from blog_aggregator.services.ingestion import IngestionService
+from blog_aggregator.services.label import LabelService
 from blog_aggregator.services.note import NoteService
 
 
@@ -57,6 +58,13 @@ def get_document_service(session: SessionDep) -> DocumentService:
 
 
 DocumentServiceDep = Annotated[DocumentService, Depends(get_document_service)]
+
+
+def get_label_service(session: SessionDep) -> LabelService:
+    return LabelService(session)
+
+
+LabelServiceDep = Annotated[LabelService, Depends(get_label_service)]
 
 
 def get_notes_folder(request: Request) -> NotesFolder | None:

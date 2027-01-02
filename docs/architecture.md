@@ -144,17 +144,25 @@ isn't the site URL. Otherwise `sha256(feed_id, title, published_at)`. Re-ingesti
 
 ### Built in M5 (T-021)
 
-**rating**: long format, one row per (document, dimension, run). History is kept: a re-score adds a row.
+**rating**: long format, one row per (document, dimension, run). History is kept for LLM scores: a re-score adds
+a row. My own ratings keep none (T-049): one row per (document, dimension), enforced by a partial unique index,
+updated in place and deleted when cleared.
 | column | type | notes |
 |---|---|---|
-| id | int pk | "latest" = highest id per (document, dimension) |
+| id | int pk | "latest" = highest id per (document, dimension), among `llm` rows |
 | document_id | fk → document, `ON DELETE CASCADE` | |
 | dimension | text | `relevance:<topic key>` now; `sensationalism`, … later. A new dimension needs no migration |
-| score, scale | float, text | `scale=prob`: a 0-1 probability (Decisions API predicate) |
+| score, scale | float, text | `scale=prob`: a 0-1 probability (Decisions API predicate). `scale=binary`: my label, 1 = applies, 0 = wrong topic |
+| label | text | display name, on my labels only; a label exists while some row carries it |
 | rationale | text | null for Decisions API scores (it gives none) |
 | rater | text | `llm` \| `user` (`classifier` later). **My own ratings go in the same table**, so comparing LLM scores with mine (M9 evals) is a single join |
 | model, prompt_hash | text, fk → prompt | what made the score |
 | created_at | datetime | |
+
+**Labels** (T-049, `services/label.py`) are my ratings on `relevance:<key>`. The key is what I typed, ignoring case
+and extra spaces, with `_` between words; a key matching a topic's key or name in `relevance.toml` is that topic. To
+promote a label to a scored topic, use the label's key as the topic's `key`, so its ratings line up. Labels never
+change scores or `priority`: `RatingRepo.latest` and `latest_by_document` read `llm` rows only.
 
 **prompt**: `hash pk, name, template, created_at`. See "Prompt versioning" below.
 
@@ -364,6 +372,10 @@ which *database row* came from which prompt, though. So:
   `POST /api/documents/{id}/{action}` (`save`, `dismiss`, `unsave`, `undismiss`, `done`, `undone`, `opened`)
   returns the updated summary (with `triage`, `triaged_at`, `done_at`); 404 unknown id, 409 a disallowed triage
   move, 422 an unknown action.
+  `PUT /api/documents/{id}/labels` takes `{"label": "<key or name>", "applies": true | false | null}` (null clears;
+  the label is in the body because it may contain `/`) and returns the article's labels, which the detail also
+  carries as `labels`, apart from `scores`. 404 unknown article, 422 blank or over 50 characters. `GET /api/labels`
+  is the picker's list, unpaginated: every current topic, then my labels that apply to at least one article.
   `POST /api/feeds/import` takes `{"opml": "<file text>"}` (JSON, not multipart; 1,000,000 chars max) and
   returns 200 with one `added`/`already_following`/`failed` row per feed, or 422 when the text isn't OPML.
 - Document detail exposes only the sanitized `content_html`; raw HTML and plain text stay internal.

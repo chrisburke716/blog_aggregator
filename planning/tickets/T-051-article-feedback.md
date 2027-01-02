@@ -28,3 +28,7 @@ outside the app (M9).
    *Settled 2027-01-01:* add a "Say why" button next to Undo in the
    message shown after a dismiss (`ActionSnackbar`, 10 s); it opens a small dialog with the comment box. Nothing
    changes for a dismiss without a comment. The dialog must outlive the message, and the row's article.
+
+## Carried over
+- From T-049: user ratings keep no history. There is one per article and dimension (a unique index enforces it),
+  updated in place and deleted when cleared; "great" follows the same rule.
