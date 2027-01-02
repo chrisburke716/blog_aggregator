@@ -9,6 +9,7 @@ from fastapi import FastAPI
 from blog_aggregator.api.routers import documents, feeds, health
 from blog_aggregator.clients.decisions import decision_client
 from blog_aggregator.clients.feed import FeedClient, default_http_client
+from blog_aggregator.clients.notes import NotesFolder
 from blog_aggregator.config import Settings, get_settings
 from blog_aggregator.db import create_db_engine, create_session_factory
 from blog_aggregator.logging_setup import configure_logging
@@ -27,6 +28,7 @@ def create_app(settings: Settings | None = None, feed_client: FeedClient | None 
         app.state.engine = engine
         app.state.session_factory = create_session_factory(engine)
         app.state.feed_client = feed_client or FeedClient(default_http_client())
+        app.state.notes_folder = NotesFolder(settings.notes_dir) if settings.notes_dir else None
         stop = threading.Event()
         poller = None
         decisions = decision_client(settings)

@@ -15,8 +15,11 @@ worktree-init:  ## Set up a new worktree: link main's backend/.env, install deps
 tickets:  ## List open tickets: in progress (any worktree), ready, blocked
 	@python3 scripts/tickets.py
 
+# A worktree's article IDs differ from main's, so it doesn't write to the notes folder in backend/.env.
 dev:  ## Run the backend with auto-reload on :8000 or this worktree's port (single worker: the scheduler must not run twice)
-	$(PORTS) $(BACKEND) uv run uvicorn blog_aggregator.main:create_app --factory --reload --port $$API_PORT
+	$(PORTS) if [ "$$API_PORT" != 8000 ]; then \
+	  export BLOG_AGG_NOTES_DIR="$${BLOG_AGG_NOTES_DIR:-$(CURDIR)/data/notes}"; mkdir -p "$(CURDIR)/data/notes"; fi && \
+	$(BACKEND) uv run uvicorn blog_aggregator.main:create_app --factory --reload --port $$API_PORT
 
 # --strictPort: fail on a busy port instead of sliding onto another worktree's.
 dev-fe:  ## Run the frontend dev server on :5173 or this worktree's port (proxies /api to make dev's port)

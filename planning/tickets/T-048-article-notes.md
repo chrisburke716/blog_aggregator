@@ -125,3 +125,22 @@ can't tell whether Obsidian is installed or opened the note, so there is no mess
 No architecture exceptions needed: file access is a client, used only by the service.
 
 *Go-ahead 2027-01-02*
+
+## Build log
+**Step 1** Red: 3 failures in `test_config.py` (no `notes_dir` setting). Green after. By hand, with `BLOG_AGG_NOTES_DIR`
+in a scratch `.env`: a worktree's `make dev` resolves to its own `data/notes`, and a folder given on the command line
+wins over that. `make dev` and `/qa` create their folder, since the app never does.
+
+**Step 2** Red: `clients/notes.py` didn't exist. Green after, 10 tests.
+
+**Step 3** Red: `services/note.py` didn't exist (written with step 2's tests, one red run for both). Green after, 18
+tests. An article without a title leaves `title` out of the properties, like author and date.
+
+**Step 4** Red: 3 failures, 422 because the `{action}` route caught `/note`. Green after declaring `/note` first.
+
+**Step 5** Red: 3 failures, no Notes button. The test then caught `openExternalApp` getting TanStack's extra callback
+arguments. Deviations: no `NotesButton.tsx`, since a plain `Button` next to `ArticleActions` follows how the page
+already wires Save and Done; `ArticleView` gets `key={id}`, so an error doesn't follow to the next article (extra test).
+
+**Step 6** Docs: architecture.md "Article notes", frontend skill exception, CLAUDE.md worktree line, Q-15 resolved.
+`make check`: 434 backend and 229 frontend tests pass.

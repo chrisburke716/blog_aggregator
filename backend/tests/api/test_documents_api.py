@@ -1,9 +1,14 @@
 from collections.abc import Callable
 from datetime import UTC, datetime
+from pathlib import Path
+from urllib.parse import quote
 
 from fastapi.testclient import TestClient
+from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
+from blog_aggregator.config import Settings
+from blog_aggregator.main import create_app
 from blog_aggregator.models import (
     ContentStatus,
     Document,
@@ -387,3 +392,50 @@ def test_detail_lists_links_out_and_in_as_summaries(
     assert out["linked_from"] == []
     assert [d["id"] for d in back["linked_from"]] == [citing.id]
     assert (none["links"], none["linked_from"]) == ([], [])
+
+
+def test_open_note_creates_it_and_returns_the_link(
+    settings: Settings,
+    engine: Engine,
+    tmp_path: Path,
+    session: Session,
+    make_document: Callable[..., Document],
+) -> None:
+    folder = tmp_path / "notes"
+    folder.mkdir()
+    doc = make_document(title="Post")
+    session.commit()
+
+    with TestClient(create_app(settings.model_copy(update={"notes_dir": folder}))) as client:
+        response = client.post(f"/api/documents/{doc.id}/note")
+
+    assert response.status_code == 200
+    note = folder / f"Post (a{doc.id}).md"
+    assert response.json() == {"obsidian_url": f"obsidian://open?path={quote(str(note), safe='')}"}
+    assert note.is_file()
+
+
+def test_open_note_for_an_unknown_article_is_404(client: TestClient) -> None:
+    assert client.post("/api/documents/999/note").status_code == 404
+
+
+def test_open_note_without_a_usable_folder_is_503(
+    client: TestClient,
+    settings: Settings,
+    engine: Engine,
+    tmp_path: Path,
+    session: Session,
+    make_document: Callable[..., Document],
+) -> None:
+    doc = make_document()
+    session.commit()
+
+    unset = client.post(f"/api/documents/{doc.id}/note")
+    assert unset.status_code == 503
+    assert "BLOG_AGG_NOTES_DIR" in unset.json()["detail"]
+
+    missing_dir = settings.model_copy(update={"notes_dir": tmp_path / "gone"})
+    with TestClient(create_app(missing_dir)) as broken:
+        missing = broken.post(f"/api/documents/{doc.id}/note")
+    assert missing.status_code == 503
+    assert "No such file" in missing.json()["detail"]

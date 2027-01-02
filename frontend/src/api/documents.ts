@@ -72,6 +72,24 @@ export function useDocumentAction() {
   });
 }
 
+/** Finds or creates the article's Obsidian note; resolves to the link that opens it. */
+export function useOpenNote() {
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const result = await client.POST('/api/documents/{document_id}/note', {
+        params: { path: { document_id: id } },
+      });
+      if (!result.data) {
+        const detail = (result.error as { detail?: unknown } | undefined)?.detail;
+        throw new Error(
+          typeof detail === 'string' ? detail : `Couldn't open the note (${result.response.status})`,
+        );
+      }
+      return result.data.obsidian_url;
+    },
+  });
+}
+
 /** Records that the article was opened. Nothing on screen shows `opened_at`, so nothing is invalidated. */
 export function useMarkOpened() {
   return useMutation({

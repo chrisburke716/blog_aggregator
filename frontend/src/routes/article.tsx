@@ -8,7 +8,7 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { createRoute, useCanGoBack, useRouter } from '@tanstack/react-router';
 import { useEffect } from 'react';
-import { useDocument, useDocumentAction, useMarkOpened } from '../api/documents';
+import { useDocument, useDocumentAction, useMarkOpened, useOpenNote } from '../api/documents';
 import { NavLink } from '../components/NavLink';
 import { ArticleActions } from '../features/articles/ArticleActions';
 import { ArticleContent } from '../features/articles/ArticleContent';
@@ -16,6 +16,7 @@ import { LinkedArticles } from '../features/articles/LinkedArticles';
 import { LinkedFrom } from '../features/articles/LinkedFrom';
 import { SourceLine } from '../features/articles/SourceLine';
 import { formatScore } from '../format';
+import { openExternalApp } from '../openExternalApp';
 import { rootRoute } from './__root';
 
 export const articleRoute = createRoute({
@@ -45,7 +46,7 @@ function ArticlePage() {
         >
           Back
         </NavLink>
-        {Number.isInteger(id) && id > 0 ? <ArticleView id={id} /> : <NotFound />}
+        {Number.isInteger(id) && id > 0 ? <ArticleView key={id} id={id} /> : <NotFound />}
       </Stack>
     </Container>
   );
@@ -54,6 +55,7 @@ function ArticlePage() {
 function ArticleView({ id }: { id: number }) {
   const { data: doc, error, isPending, isFetching, refetch } = useDocument(id);
   const act = useDocumentAction();
+  const note = useOpenNote();
   const { mutate: markOpened } = useMarkOpened();
   const loadedId = doc?.id;
   // Syncs the server's opened flag with the article being on screen. `opened` is idempotent, so StrictMode's
@@ -109,14 +111,25 @@ function ArticleView({ id }: { id: number }) {
         <Link href={doc.url} target="_blank" rel="noopener noreferrer" sx={{ alignSelf: 'flex-start' }}>
           Open original
         </Link>
-        <ArticleActions
-          doc={doc}
-          // Dismiss belongs to triage lists; here it shows only so a dismissed article can be undismissed.
-          actions={doc.triage === 'dismissed' ? ['save', 'dismiss', 'done'] : ['save', 'done']}
-          disabled={act.isPending}
-          onAction={(action) => act.mutate({ id: doc.id, action })}
-        />
+        <Stack direction="row" spacing={1}>
+          <ArticleActions
+            doc={doc}
+            // Dismiss belongs to triage lists; here it shows only so a dismissed article can be undismissed.
+            actions={doc.triage === 'dismissed' ? ['save', 'dismiss', 'done'] : ['save', 'done']}
+            disabled={act.isPending}
+            onAction={(action) => act.mutate({ id: doc.id, action })}
+          />
+          <Button
+            variant="outlined"
+            size="small"
+            disabled={note.isPending}
+            onClick={() => note.mutate(doc.id, { onSuccess: (url) => openExternalApp(url) })}
+          >
+            Notes
+          </Button>
+        </Stack>
         {act.error && <Alert severity="error">{act.error.message}</Alert>}
+        {note.error && <Alert severity="error">{note.error.message}</Alert>}
       </Stack>
       {doc.content_html ? (
         <ArticleContent html={doc.content_html} url={doc.url} />

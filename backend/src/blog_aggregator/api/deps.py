@@ -7,12 +7,14 @@ from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
 from blog_aggregator.clients.feed import FeedClient
+from blog_aggregator.clients.notes import NotesFolder
 from blog_aggregator.db import session_scope
 from blog_aggregator.repos.health import HealthRepo
 from blog_aggregator.services.document import DocumentService
 from blog_aggregator.services.feed import FeedService
 from blog_aggregator.services.health import HealthService
 from blog_aggregator.services.ingestion import IngestionService
+from blog_aggregator.services.note import NoteService
 
 
 def get_session(request: Request) -> Iterator[Session]:
@@ -55,3 +57,17 @@ def get_document_service(session: SessionDep) -> DocumentService:
 
 
 DocumentServiceDep = Annotated[DocumentService, Depends(get_document_service)]
+
+
+def get_notes_folder(request: Request) -> NotesFolder | None:
+    return request.app.state.notes_folder
+
+
+NotesFolderDep = Annotated[NotesFolder | None, Depends(get_notes_folder)]
+
+
+def get_note_service(session: SessionDep, notes: NotesFolderDep) -> NoteService:
+    return NoteService(session, notes)
+
+
+NoteServiceDep = Annotated[NoteService, Depends(get_note_service)]

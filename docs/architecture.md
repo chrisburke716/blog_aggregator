@@ -16,7 +16,7 @@ Frontend (React) ──HTTP/JSON──▶ API ──▶ Service ──▶ Repo �
 | **API** | `api/` | FastAPI routers, request/response Pydantic schemas, dependency wiring, HTTP errors | Touch repos or the DB session directly; business logic |
 | **Service** | `services/` | Business logic and orchestration; owns the transaction (`commit`); calls repos and clients | Build SQL; know about HTTP request/response shapes |
 | **Repo** | `repos/` | All DB reads and writes via SQLAlchemy; one repo per aggregate (feed, document, …) | Commit; call clients or LLMs; contain business rules |
-| **Client** | `clients/` | Thin wrappers around outside systems (feed HTTP fetch, article fetch, LLM). LLM calls use the provider SDK directly (no LangChain, D-05); services see only our client | Touch the DB |
+| **Client** | `clients/` | Thin wrappers around outside systems (feed HTTP fetch, article fetch, LLM, the Obsidian notes folder). LLM calls use the provider SDK directly (no LangChain, D-05); services see only our client | Touch the DB |
 | **Ingestion adapters** | `ingestion/adapters/` | Feed-type-specific parsing and backfill (see below) | Touch the DB. They return plain data objects |
 
 Rules:
@@ -42,7 +42,7 @@ backend/
     models/                     # SQLAlchemy ORM models
     repos/
     services/
-    clients/                    # feed.py: FeedClient over httpx2
+    clients/                    # feed.py: FeedClient over httpx2; notes.py: the Obsidian notes folder
     ingestion/
       discovery.py              # feed links from a page's <link rel="alternate"> (adding feeds)
       links.py                  # a page's <a href> links and the skip rules (link resolution)
@@ -374,6 +374,18 @@ which *database row* came from which prompt, though. So:
   `frontend/src/api/schema.d.ts` from `create_app().openapi()` without a running server; the file is committed.
   In dev, Vite on :5173 proxies `/api` to the backend on :8000 (other worktrees: their own ports from
   `scripts/ports.sh`, which the Makefile passes to both).
+
+## Article notes (Obsidian, T-048)
+The article page's Notes button calls `POST /api/documents/{id}/note`, which finds the article's note or creates it and
+returns `{obsidian_url}` (404 no such article, 503 when the folder isn't set or can't be used, with a readable
+`detail`). The app opens that link in the same tab. Notes live only in the vault: nothing about them is in the DB.
+- **Folder:** `BLOG_AGG_NOTES_DIR`, reserved for article notes. The app never creates it. A worktree's `make dev` uses
+  its own `data/notes` and `/qa` its temp folder, because a worktree's article IDs can mean other articles in main.
+- **Identity:** the file name ends in `(a<id>).md` (`How to build an agent (a1234).md`), searched for by name through the
+  folder's visible subfolders. Renames that keep the ID and moves inside the folder are fine; otherwise the next
+  click creates a second note. Note contents are never read: iCloud would download each offloaded one.
+- **Content:** YAML properties only (`title`, `author`, `published`, `url`, `app`, `article_id`), written once. An
+  existing file is never changed. `app` always points at main's frontend (`http://localhost:5173`).
 
 ## Logging
 - stdlib `logging`, configured once at startup: stdout plus a rotating file at `data/logs/app.log` (a few files

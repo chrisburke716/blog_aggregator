@@ -107,6 +107,10 @@ export const handlers = [
     HttpResponse.json({ items: summaries, total: summaries.length } satisfies Schemas['DocumentPage']),
   ),
   http.get('/api/documents/:id', () => HttpResponse.json(detail satisfies Schemas['DocumentDetail'])),
+  // Before /:action, which would match "note" too.
+  http.post('/api/documents/:id/note', () =>
+    HttpResponse.json({ obsidian_url: 'obsidian://open?path=note' } satisfies Schemas['NoteLink']),
+  ),
   http.post('/api/documents/:id/:action', () =>
     HttpResponse.json(first satisfies Schemas['DocumentSummary']),
   ),
