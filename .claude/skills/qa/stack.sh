@@ -15,6 +15,7 @@ FE_PORT=$QA_FE_PORT
 export BLOG_AGG_DATABASE_URL="sqlite:///$QA_DIR/app.db"
 export BLOG_AGG_POLL_FEEDS=false  # never fetch real feeds from a QA stack
 export BLOG_AGG_LOG_DIR="$QA_DIR/logs"
+export BLOG_AGG_NOTES_DIR="$QA_DIR/notes"  # never the real vault
 
 wait_for() { # url, name
   for _ in $(seq 60); do curl -s -o /dev/null "$1" && return 0; sleep 0.5; done
@@ -43,7 +44,7 @@ case "${1:-}" in
         echo "port $port is busy (left over from a previous run? try: $0 down)" >&2; exit 1
       fi
     done
-    rm -rf "$QA_DIR" && mkdir -p "$QA_DIR/screens"
+    rm -rf "$QA_DIR" && mkdir -p "$QA_DIR/screens" "$QA_DIR/notes"
     trap 'kill_port $FE_PORT; kill_port $API_PORT' EXIT  # a failed `up` leaves nothing running
     (cd "$ROOT/backend" && uv run alembic upgrade head >"$QA_DIR/migrate.log" 2>&1) \
       || { echo "migration failed; see $QA_DIR/migrate.log" >&2; exit 1; }

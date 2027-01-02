@@ -54,3 +54,7 @@ class DocumentPage(BaseModel):
 
     items: list[DocumentListItem]
     total: int
+
+
+class NoteLink(BaseModel):
+    obsidian_url: str

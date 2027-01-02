@@ -2,11 +2,12 @@ from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, status
 
-from blog_aggregator.api.deps import DocumentServiceDep
+from blog_aggregator.api.deps import DocumentServiceDep, NoteServiceDep
 from blog_aggregator.api.schemas.document import (
     DocumentDetail,
     DocumentPage,
     DocumentSummary,
+    NoteLink,
     TopicScore,
 )
 from blog_aggregator.api.schemas.feed import ErrorDetail
@@ -17,6 +18,7 @@ from blog_aggregator.services.document import (
     DocumentSort,
     InvalidMoveError,
 )
+from blog_aggregator.services.note import NotesFolderError
 
 router = APIRouter(tags=["documents"])
 
@@ -62,6 +64,25 @@ def get_document(document_id: int, service: DocumentServiceDep) -> DocumentDetai
     detail.links = [DocumentSummary.model_validate(d) for d in links]
     detail.linked_from = [DocumentSummary.model_validate(d) for d in linked_from]
     return detail
+
+
+# Before the {action} route, which would match "note" too.
+@router.post(
+    "/documents/{document_id}/note",
+    response_model=NoteLink,
+    responses={
+        404: {"model": ErrorDetail, "description": "No such document"},
+        503: {"model": ErrorDetail, "description": "The notes folder isn't set or can't be used"},
+    },
+)
+def open_note(document_id: int, service: NoteServiceDep) -> NoteLink:
+    """Find the article's Obsidian note, or create it, and return the link that opens it."""
+    try:
+        return NoteLink(obsidian_url=service.open_note(document_id))
+    except DocumentNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Document not found") from None
+    except NotesFolderError as exc:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from None
 
 
 @router.post(

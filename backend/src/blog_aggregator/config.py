@@ -2,7 +2,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # backend/ directory; the repo root is its parent.
@@ -24,6 +24,22 @@ class Settings(BaseSettings):
     poll_interval_minutes: int = Field(default=60, gt=0)
     openai_api_key: SecretStr | None = None
     decision_model: str = "gpt-6-luna"
+    notes_dir: Path | None = None
+
+    @field_validator("notes_dir", mode="before")
+    @classmethod
+    def _empty_is_unset(cls, value: object) -> object:
+        return None if value == "" else value
+
+    @field_validator("notes_dir")
+    @classmethod
+    def _absolute(cls, value: Path | None) -> Path | None:
+        if value is None:
+            return None
+        value = value.expanduser()
+        if not value.is_absolute():
+            raise ValueError("must be an absolute path")
+        return value
 
 
 @lru_cache

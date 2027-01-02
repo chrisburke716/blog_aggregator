@@ -224,6 +224,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/documents/{document_id}/note': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Open Note
+     * @description Find the article's Obsidian note, or create it, and return the link that opens it.
+     */
+    post: operations['open_note_api_documents__document_id__note_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/documents/{document_id}/{action}': {
     parameters: {
       query?: never;
@@ -533,6 +553,11 @@ export interface components {
      * @enum {string}
      */
     ImportStatus: 'added' | 'already_following' | 'failed';
+    /** NoteLink */
+    NoteLink: {
+      /** Obsidian Url */
+      obsidian_url: string;
+    };
     /** OpmlImport */
     OpmlImport: {
       /**
@@ -1058,6 +1083,55 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  open_note_api_documents__document_id__note_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        document_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['NoteLink'];
+        };
+      };
+      /** @description No such document */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorDetail'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+      /** @description The notes folder isn't set or can't be used */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorDetail'];
         };
       };
     };

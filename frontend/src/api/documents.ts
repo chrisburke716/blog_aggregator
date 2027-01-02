@@ -54,13 +54,7 @@ export function useDocumentAction() {
       const result = await client.POST('/api/documents/{document_id}/{action}', {
         params: { path: { document_id: id, action } },
       });
-      if (!result.data) {
-        const detail = (result.error as { detail?: unknown } | undefined)?.detail;
-        throw new Error(
-          typeof detail === 'string' ? detail : `Couldn't ${action} (${result.response.status})`,
-        );
-      }
-      return result.data;
+      return dataOrDetail(result, `Couldn't ${action}`);
     },
     // Invalidate rather than patch the cache: the response has no `top_topic`, so a patched row would lose its chip.
     // Candidates too: Suggested feeds counts and sorts by saved articles.
@@ -69,6 +63,18 @@ export function useDocumentAction() {
         queryClient.invalidateQueries({ queryKey: documentKeys.all }),
         queryClient.invalidateQueries({ queryKey: feedKeys.candidates }),
       ]),
+  });
+}
+
+/** Finds or creates the article's Obsidian note; resolves to the link that opens it. */
+export function useOpenNote() {
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const result = await client.POST('/api/documents/{document_id}/note', {
+        params: { path: { document_id: id } },
+      });
+      return dataOrDetail(result, "Couldn't open the note").obsidian_url;
+    },
   });
 }
 
@@ -82,4 +88,11 @@ export function useMarkOpened() {
         }),
       ),
   });
+}
+
+/** Like `ensureOk`, but a failure carries the API's own message, to show as it is. */
+function dataOrDetail<T>(result: { data?: T; error?: unknown; response: Response }, fallback: string): T {
+  if (result.data) return result.data;
+  const detail = (result.error as { detail?: unknown } | undefined)?.detail;
+  throw new Error(typeof detail === 'string' ? detail : `${fallback} (${result.response.status})`);
 }

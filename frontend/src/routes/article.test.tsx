@@ -3,10 +3,14 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import type { Schemas } from '../api/client';
+import { openExternalApp } from '../openExternalApp';
 import { detail } from '../test/handlers';
 import { hold } from '../test/hold';
 import { renderRoute } from '../test/render';
 import { server } from '../test/server';
+
+vi.mock('../openExternalApp');
+beforeEach(() => vi.mocked(openExternalApp).mockClear());
 
 const serve = (doc: Partial<Schemas['DocumentDetail']>) =>
   server.use(http.get('/api/documents/:id', () => HttpResponse.json({ ...detail, ...doc })));
@@ -341,4 +345,52 @@ test('a linked article says which articles link to it', async () => {
     '/articles/22',
   );
   expect(screen.getByText(/^via/)).toHaveTextContent(/^via Linked Blog · not followed · Murat · /);
+});
+
+test('Notes opens the link the API returns, and is disabled until it does', async () => {
+  const response = hold();
+  server.use(
+    http.post('/api/documents/:id/note', async ({ params }) => {
+      await response.wait;
+      return HttpResponse.json({ obsidian_url: `obsidian://open?path=${String(params.id)}` });
+    }),
+  );
+  renderRoute('/articles/1');
+  const button = await screen.findByRole('button', { name: 'Notes' });
+  await userEvent.click(button);
+  expect(button).toBeDisabled();
+  expect(openExternalApp).not.toHaveBeenCalled();
+  response.release();
+  await waitFor(() => expect(openExternalApp).toHaveBeenCalledExactlyOnceWith('obsidian://open?path=1'));
+  expect(button).toBeEnabled();
+});
+
+test('a failed Notes click shows the API’s message and opens nothing; the next click works', async () => {
+  server.use(
+    http.post(
+      '/api/documents/:id/note',
+      () => HttpResponse.json({ detail: "The notes folder isn't set" }, { status: 503 }),
+      { once: true },
+    ),
+  );
+  renderRoute('/articles/1');
+  const button = await screen.findByRole('button', { name: 'Notes' });
+  await userEvent.click(button);
+  expect(await screen.findByText("The notes folder isn't set")).toBeInTheDocument();
+  expect(openExternalApp).not.toHaveBeenCalled();
+  await userEvent.click(button);
+  await waitFor(() => expect(openExternalApp).toHaveBeenCalledOnce());
+  expect(screen.queryByText("The notes folder isn't set")).not.toBeInTheDocument();
+});
+
+test('a Notes error doesn’t follow to the next article', async () => {
+  server.use(
+    http.post('/api/documents/:id/note', () => HttpResponse.json({ detail: 'No folder' }, { status: 503 })),
+  );
+  const { router } = renderRoute('/articles/1');
+  await userEvent.click(await screen.findByRole('button', { name: 'Notes' }));
+  await screen.findByText('No folder');
+  await act(() => router.navigate({ to: '/articles/$documentId', params: { documentId: '2' } }));
+  await screen.findByRole('button', { name: 'Notes' });
+  expect(screen.queryByText('No folder')).not.toBeInTheDocument();
 });
