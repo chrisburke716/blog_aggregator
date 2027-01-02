@@ -122,3 +122,6 @@ Go-ahead for points 1-4 given 2027-01-02. Point 5 was the plan's own stop; answe
   builds from; checked by building from both the main checkout and this worktree.
 - **Step 3** (2027-01-02): palette and `contrastThreshold: 4.5` in `theme.ts`, with `theme.test.ts` (nine pairs). Red run with a pale primary
   (`#f1824b`): links on background, links on surface and followed dots failed; the other six passed.
+- **Step 4** (2027-01-02): every page checked on the isolated stack with a copy of the real data: Suggestions, All feeds, a followed and a suggested
+  feed, Library, two articles, Graph, both dialogs, success and error messages, 404. A sweep of all visible text found none below 4.5:1; console clean.
+  - Fixed: code blocks were `grey.100`, nearly the new background color, so they vanished. Now `grey.200`.
