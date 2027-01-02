@@ -79,7 +79,7 @@ function FeedView({ feed }: { feed: Schemas['FeedResponse'] }) {
           <Typography variant="h1" sx={{ overflowWrap: 'anywhere' }}>
             {feedName(feed)}
           </Typography>
-          {candidate && <Typography color="text.secondary">Suggested feed: not followed</Typography>}
+          {candidate && <Typography color="textSecondary">Suggested feed: not followed</Typography>}
           {/* site_url is the feed's own <link>, unchecked: never put a javascript: URL in href. */}
           {feed.site_url && /^https?:\/\//i.test(feed.site_url) && (
             <Link href={feed.site_url} target="_blank" rel="noopener noreferrer">

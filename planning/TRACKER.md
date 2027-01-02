@@ -32,7 +32,7 @@ organized to take notes.
 | M10 | Suggestions from web search | todo | Blocked on Q-10 |
 | M11 | Notes on articles (Obsidian) | done | From an article, one click creates its note in my Obsidian vault and opens it; the note links back to the article page. Written in Obsidian, not in the app (Q-15). Spike on the real vault done (T-047: links work, from Obsidian and the browser), then the feature (T-048, done: Notes button on the article page). No AI features read the notes yet |
 | M12 | Feeds: categories, better suggestions, summaries | todo | Fourth in the order. (1) Category per feed, shown as color on the graph and on the feed page (Q-16; T-053, T-054). (2) Suggested feeds ranked by what they publish, not only by links (Q-11; T-055). (3) Feed summaries: low priority, after M4 (Q-11; T-056) |
-| M13 | Filters and design | todo | Fifth and sixth in the order. Filters (T-057): by topic (score ≥ 0.8) on Suggestions and Library, in the URL; my own labels filter too. Design (T-058): I choose the colors, starting from a playground on real pages. Also the graph's settling time (T-059): it stops after 15 s and has cooled well before that, so slow the cooling (`d3AlphaDecay`, `cooldownTime`) |
+| M13 | Filters and design | in-progress | Fifth and sixth in the order. Filters (T-057): by topic (score ≥ 0.8) on Suggestions and Library, in the URL; my own labels filter too. Design (T-058, done): indigo and green on near-white, chosen in a playground on real pages. Also the graph's settling time (T-059): it stops after 15 s and has cooled well before that, so slow the cooling (`d3AlphaDecay`, `cooldownTime`) |
 
 ## Tickets
 
@@ -95,7 +95,7 @@ organized to take notes.
 | [T-055](tickets/T-055-suggested-feeds-by-content.md) | Suggested feeds: rank by what they publish | M12 | todo | — |
 | [T-056](tickets/T-056-feed-summaries.md) | Feed summaries: what is this feed about? | M12 | todo | T-024 |
 | [T-057](tickets/T-057-topic-filter.md) | Filter Suggestions and Library by topic | M13 | todo | T-049 |
-| [T-058](tickets/T-058-color-design.md) | Design: choose the app's colors | M13 | todo | — |
+| [T-058](tickets/T-058-color-design.md) | Design: choose the app's colors | M13 | done | — |
 | [T-059](tickets/T-059-graph-settling.md) | Graph view: settle without having to drag a node | M13 | todo | — |
 
 M5 and M4 tickets written 2026-12-19 (T-021..T-024); M6 tickets 2026-12-21 (T-027..T-029); M7 tickets 2026-12-23 (T-030..T-034, plus T-035 flaky test); M4 and M8-M13 replanned 2026-12-30: tickets 2027-01-01 (M11: T-047, T-048; M8: T-049..T-051; M4: T-052, then T-024; M12: T-053..T-056; M13: T-057..T-059). M9 waits for feedback data and M10 for Q-10.
@@ -145,6 +145,7 @@ M5 and M4 tickets written 2026-12-19 (T-021..T-024); M6 tickets 2026-12-21 (T-02
 
 | Date | ID | Decision | Notes |
 |------|----|----------|-------|
+| 2027-01-02 | T-058 | The app's colors: indigo primary `#2d208d`, green secondary `#0aa883`, near-white background `#f7f7f8`, white surface, text `#1b2430`, muted text `#566273`; the top bar stays primary. WCAG AA is a rule, not a warning: `theme.test.tsx` fails on text below 4.5:1 or graph dots below 3:1 | [T-058](tickets/T-058-color-design.md) |
 | 2027-01-02 | T-048 | An article's note is found by its file name, which ends in the marked article ID: `How to build an agent (a1234).md`, anywhere under the notes folder. No path stored, no note read. The folder is reserved for article notes. A new note has properties only | Survives moves inside the folder and renames that keep the ID; otherwise the next click makes a second note. The `a` keeps a name ending in a year from matching. [T-048](tickets/T-048-article-notes.md) |
 | 2027-01-02 | T-048 | A worktree's `make dev` writes notes to its own `data/notes`, and `/qa` to its temp folder, never to the folder in `backend/.env`; `BLOG_AGG_NOTES_DIR` on the command line overrides it | Article IDs differ between a worktree's DB and main's, so its notes could open for the wrong article |
 | 2027-01-01 | T-057 | The topic filter uses my labels as well as the LLM scores, and my label wins where I gave one ("wrong topic" hides, a confirmed topic or my own label shows) | The one place labels have an effect; priority, order and shown scores still ignore them (M8 row below). [T-057](tickets/T-057-topic-filter.md) |

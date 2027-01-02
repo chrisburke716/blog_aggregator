@@ -96,6 +96,11 @@ export function FeedGraph({ graph, onOpenFeed }: Props) {
     ctx.font = `${12 / scale}px ${theme.typography.fontFamily}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
+    // An outline keeps the label readable where it crosses dark links and dots.
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 3 / scale;
+    ctx.strokeStyle = theme.palette.background.paper;
+    ctx.strokeText(name(node), x, y + r + 2 / scale);
     ctx.fillStyle = theme.palette.text.primary;
     ctx.fillText(name(node), x, y + r + 2 / scale);
   };

@@ -36,7 +36,7 @@ export function ArticleContent({ html, url }: Props) {
         '& h1, & h2, & h3, & h4': { typography: 'h6', mt: 4, mb: 1 },
         '& h2': { typography: 'h5' },
         '& img, & video, & iframe': { maxWidth: '100%', height: 'auto' },
-        '& pre': { overflowX: 'auto', p: 2, bgcolor: 'grey.100', borderRadius: 1, overflowWrap: 'normal' },
+        '& pre': { overflowX: 'auto', p: 2, bgcolor: 'grey.200', borderRadius: 1, overflowWrap: 'normal' },
         '& code': { fontFamily: 'monospace', fontSize: '0.9em' },
         '& blockquote': { borderLeft: 4, borderColor: 'divider', m: 0, pl: 2, color: 'text.secondary' },
         '& table': { borderCollapse: 'collapse', display: 'block', overflowX: 'auto' },

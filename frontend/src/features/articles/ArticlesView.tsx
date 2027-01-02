@@ -135,7 +135,7 @@ function ListBody({
         Couldn&apos;t load articles ({error.message})
       </Alert>
     );
-  if (data.total === 0) return <Typography color="text.secondary">{emptyText}</Typography>;
+  if (data.total === 0) return <Typography color="textSecondary">{emptyText}</Typography>;
   const pageCount = Math.ceil(data.total / PAGE_SIZE);
   // Past the end (an old link, or the last row of the last page was just triaged away): show the new last page.
   if (data.items.length === 0)

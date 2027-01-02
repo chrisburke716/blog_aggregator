@@ -55,7 +55,7 @@ function FeedLinks() {
     );
   if (data.length === 0)
     return (
-      <Typography color="text.secondary" sx={{ px: 2, pt: 1 }}>
+      <Typography color="textSecondary" sx={{ px: 2, pt: 1 }}>
         No feeds yet. Add one to start reading.
       </Typography>
     );
