@@ -2,7 +2,7 @@
 id: T-058
 title: "Design: choose the app's colors"
 milestone: M13
-status: in-progress
+status: done
 blocked_by: []
 ---
 
@@ -154,10 +154,10 @@ Dropped:
 
 ### Walkthrough
 Run `make dev` and `make dev-fe` in this worktree and open the URL `make dev-fe` prints.
-1. [ ] Open Suggestions. Expected: indigo top bar with white links, near-white page, dates and source lines softer than the titles.
-2. [ ] Click Feeds, then a feed in the sidebar. Expected: the current feed has a light indigo tint; outlined buttons are indigo.
-3. [ ] Open an article with code. Expected: indigo links; code blocks are a light gray box that stands out from the page.
-4. [ ] Open Graph. Expected: indigo followed feeds, green suggested feeds, a legend on a white strip, and labels readable across the lines.
+1. [x] Open Suggestions. Expected: indigo top bar with white links, near-white page, dates and source lines softer than the titles.
+2. [x] Click Feeds, then a feed in the sidebar. Expected: the current feed has a light indigo tint; outlined buttons are indigo.
+3. [x] Open an article with code. Expected: indigo links; code blocks are a light gray box that stands out from the page.
+4. [x] Open Graph. Expected: indigo followed feeds, green suggested feeds, a legend on a white strip, and labels readable across the lines.
 
 ### /qa checks
 /qa run 2027-01-02 at 20616c4 (the first run, at 4ab5def, failed check 7 on a hovered Dismiss label; fixed):
