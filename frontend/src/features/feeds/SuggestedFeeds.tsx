@@ -54,7 +54,7 @@ function CandidateLinks() {
     );
   if (data.length === 0)
     return (
-      <Typography variant="body2" color="text.secondary" sx={{ px: 2 }}>
+      <Typography variant="body2" color="textSecondary" sx={{ px: 2 }}>
         No suggested feeds yet. They come from links in the articles you read.
       </Typography>
     );

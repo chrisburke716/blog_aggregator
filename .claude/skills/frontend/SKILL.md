@@ -119,6 +119,8 @@ and [Choosing the State Structure](https://react.dev/learn/choosing-the-state-st
 ## Styling and the theme
 - All colors, spacing, fonts and radii come from `theme.ts`. In `sx`, use theme values (`color: 'text.secondary'`,
   `p: 2`, `borderRadius: 1`), never hex codes or raw pixels.
+- `Typography`'s `color` prop takes `textSecondary`, not `text.secondary`: the dotted path works only inside `sx`, and as a prop it is
+  silently ignored (the text stays full strength).
 - Change MUI defaults once, in the theme's `components` section, not per usage.
 - Layout with `Stack`, `Box` and `Container`; `Grid` only for real grids.
 - Desktop-first. Light mode only.

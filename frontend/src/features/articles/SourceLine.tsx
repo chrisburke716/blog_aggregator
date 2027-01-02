@@ -14,7 +14,7 @@ export function SourceLine({ doc, author, variant = 'body2' }: Props) {
   const rest = [author, formatDate(doc.published_at)].filter(Boolean);
   if (doc.feed_status === 'candidate' && doc.feed_id !== null)
     return (
-      <Typography variant={variant} color="text.secondary">
+      <Typography variant={variant} color="textSecondary">
         via{' '}
         <NavLink to="/feeds/$feedId" params={{ feedId: String(doc.feed_id) }} underline="always">
           {doc.feed_title ?? 'an untitled feed'}
@@ -23,7 +23,7 @@ export function SourceLine({ doc, author, variant = 'body2' }: Props) {
       </Typography>
     );
   return (
-    <Typography variant={variant} color="text.secondary">
+    <Typography variant={variant} color="textSecondary">
       {[doc.feed_title, ...rest].filter(Boolean).join(' · ')}
     </Typography>
   );

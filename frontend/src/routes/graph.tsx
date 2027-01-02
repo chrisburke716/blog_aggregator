@@ -47,7 +47,7 @@ function GraphView() {
     );
   if (data.edges.length === 0)
     return (
-      <Typography color="text.secondary">
+      <Typography color="textSecondary">
         No feed links to show yet: a feed appears here once articles from feeds you follow link to it twice.
       </Typography>
     );

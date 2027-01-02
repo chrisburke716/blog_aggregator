@@ -7,7 +7,7 @@ import { NavLink } from '../../components/NavLink';
 export function LinkedFrom({ docs }: { docs: Schemas['DocumentSummary'][] }) {
   if (docs.length === 0) return null;
   return (
-    <Typography variant="body2" color="text.secondary">
+    <Typography variant="body2" color="textSecondary">
       Linked from{' '}
       {docs.map((doc, i) => (
         <Fragment key={doc.id}>

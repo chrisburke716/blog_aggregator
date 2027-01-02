@@ -11,7 +11,7 @@ export function GraphLegend({ followedColor, candidateColor, lineColor }: Props)
       <Swatch color={candidateColor} label="Suggested" round />
       <Swatch color={followedColor} label="Between followed feeds" />
       <Swatch color={lineColor} label="To suggested feeds" />
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" color="textSecondary">
         Size: times cited · Hover a feed to see its links · click to pin · double-click to open
       </Typography>
     </Stack>

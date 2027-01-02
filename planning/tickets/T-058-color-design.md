@@ -90,5 +90,21 @@ No architecture exceptions needed.
    **Recommend: (a).** It also protects later hand edits to `theme.ts`. The cost: you can't ship a failing color you like without
    changing the test.
    *Settled 2027-01-02: (a).*
+5. **Which palette?** Choose in `~/explainers/2027-01-02-color-playground.html` and paste its export here, including the top bar choice.
+   The Realtime Colors palette as sent fails three checks, so point 4's test would reject it: links on background (2.5:1), links on
+   surface (2.6:1), followed dots on the graph (2.6:1, needs 3:1).
+   **Recommend:** if it's the favorite, its "readable links" version (`#c44b0f` primary, passes everything), with the accent top
+   bar to keep the light orange.
 
-*Go-ahead 2027-01-02*
+## Build log
+Go-ahead for points 1-4 given 2027-01-02. Point 5 was the plan's own stop, so the go-ahead line is off until it is answered.
+
+- **Step 1** (2027-01-02): playground built at `~/explainers/2027-01-02-color-playground.html`; source, data snapshot and build command
+  in `~/explainers/color-playground/`. Checked in a headless browser with all seven palettes: three pages on real data, each palette
+  reaches all three including the graph canvas, failing pairs are flagged, the export matches the pickers, a POST is refused, a
+  reload keeps the choice, no network requests, no console errors.
+  - Deviation: two versions of the Realtime Colors palette, as sent and with a darker primary.
+  - Found a bug in the app and fixed it here, ahead of step 4, because muted text can't be judged without it: `<Typography
+    color="text.secondary">` is ignored by our MUI version, so dates, source lines and hints showed at full strength. Now
+    `textSecondary` in all eight files that used it. Red run: `SourceLine.test.tsx` failed for lack of `rgba(0, 0, 0, 0.6)`. Rule
+    added to the `frontend` skill. `make check` green.
