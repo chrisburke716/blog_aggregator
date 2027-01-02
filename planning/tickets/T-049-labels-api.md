@@ -2,7 +2,7 @@
 id: T-049
 title: "Labels: my own topic ratings (backend)"
 milestone: M8
-status: todo
+status: in-progress
 blocked_by: []
 ---
 
@@ -22,10 +22,57 @@ Data only, for M9: nothing here changes priority or the scores shown (decision 2
 - The UI (T-050). Labels affecting priority. Filtering by label (T-057). Promoting a label to a scored topic: done
   by hand in `relevance.toml`.
 
-## Open points (settle in /plan-ticket)
-1. **How a new label is named in `dimension`.** LLM topics use `relevance:<key>`. Lean: the same form with a slug of
-   the label, so its ratings line up if it later becomes a topic. Then the display name needs a home, or is
-   derived from the slug.
-2. **Clearing a label.** `rating` keeps history for re-scores. Lean: delete my row, since undoing a click isn't
-   worth keeping.
-3. **Renaming or merging labels.** Lean: not now.
+## Plan
+Not visible in the app: the API only, seen through `/docs` or `curl` until T-050. Nothing shown today changes.
+Resolves no open question: Q-14's data model is already decided, and its remaining part (the UI) is T-050's.
+
+1. **Keep the raters apart.** `repos/rating.py`: `latest` and `latest_by_document` return LLM ratings only.
+   - Tests (`test_rating_repo.py`): a newer user rating doesn't replace the LLM score, one test per method.
+   - Tests (`test_scoring.py`): an article I labelled but the LLM hasn't scored still gets scored on that topic; my
+     "wrong topic" leaves `priority` unchanged, on scoring and in `refresh_priorities`.
+   - Tests (`test_document_service.py`): a user rating changes neither the top topic nor the scores on the detail.
+2. **Storage.** `models/rating.py` and a migration, as settled in open points 1 and 2: a nullable `label` column
+   (the display name, user rows only) and a partial unique index on (`document_id`, `dimension`) where
+   `rater = 'user'`. A label row has `scale=binary`, score 1 or 0, no model and no prompt.
+   - Tests: two user ratings for one article and dimension are refused, two LLM ones are still fine. The migration
+     keeps existing ratings (`test_migrations.py`); `test_models_match_migrations` covers the rest.
+3. **Labels in the repo and service.** `repos/rating.py`: set (insert or update), delete and list my ratings. New
+   `services/label.py` (`LabelService`). A typed label becomes a key by trimming, collapsing spaces, ignoring case and
+   joining words with `_`. A key that matches a topic's key or its name in `relevance.toml` is that topic.
+   - Tests (`test_rating_repo.py`, new `test_label_service.py`): "LLM evals", " llm  EVALS " and `llm_evals` all
+     label the topic; a second spelling of my own label reuses the first one's key and name; `C++` and `C` stay
+     separate; confirming then marking wrong leaves one row with score 0; clearing removes only my row, never the
+     LLM's, and clearing twice is fine; a label on an unknown article is an error; setting a label leaves `priority`
+     and triage alone; the LLM's rows are unchanged throughout.
+4. **API.** New `api/routers/labels.py`, `api/schemas/label.py`, wiring in `deps.py` and `main.py`.
+   - `PUT /api/documents/{id}/labels` with `{"label": "LLM evals", "applies": true | false | null}`: true confirms or
+     adds, false is "wrong topic", null clears. Returns the article's labels. One endpoint, with the label in the body,
+     because a label can contain `/`. 404 unknown article; 422 blank or over 50 characters.
+   - `GET /api/labels`: what the picker offers, as `{key, name, is_topic}`. Current topics first in file order, then
+     my labels by name. Topics are included because no other endpoint lists them, and an unscored article shows none.
+     A label counts as used while at least one article has it with score 1.
+   - `GET /api/documents/{id}` gains `labels: [{key, name, applies, labelled_at}]`, next to `scores`. List rows don't.
+   - Tests (`test_labels_api.py`): set, flip and clear round trip through the detail; `scores` is the same before and
+     after; `CI/CD` works; 404 and 422s; the picker's order; a label cleared from its last article leaves the picker.
+5. **Frontend types and docs.** `make gen-api`; `labels: []` in the article fixture (`frontend/src/test/handlers.ts`),
+   which the new required field would otherwise break. `docs/architecture.md`: the `rating` table and the endpoints.
+   No UI. No new tests: the type check covers it.
+
+### Open points
+No exceptions to the architecture rules. Points 1 and 2 need a decision from you because they change the schema.
+
+1. **Where a label's name is kept.** The key is settled by the ticket's lean, `relevance:<slug>`, so a label lines up
+   if it becomes a topic later (when promoting by hand, use the label's key). The name as typed needs a home:
+   (a) a `label` column on `rating`, repeated on each of my rows; a label disappears once no article has it;
+   (b) a separate `label` table: names stored once, easier to rename later, but unused labels need cleaning up;
+   (c) derive it from the slug: no migration, but "RLHF" shows as "rlhf".
+   **Recommend (a):** the least to maintain while renaming is out of scope.
+2. **History of my own labels.** `rating` keeps every LLM score. For mine: (a) one row per article and topic,
+   updated when I change my mind and deleted when I clear it; (b) keep every click as history.
+   **Recommend (a):** undoing a click says nothing useful for M9, and the unique index also stops a double click from
+   storing two rows. This makes an exception to "history is kept" for user ratings, T-051's "great" included.
+3. **Renaming or merging labels.** **Recommend:** not now. Until then, a misspelt label is fixed by clearing it on
+   each article that has it.
+4. **What counts as the same label.** (a) Ignore only case and extra spaces, as the ticket says: "open-source" and
+   "open source" are two labels. (b) Ignore hyphens too. Ignoring all punctuation is out, since it merges `C++` with `C`.
+   **Recommend (a):** the picker shows existing labels before you type a new one, which catches the rest.
