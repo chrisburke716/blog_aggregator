@@ -67,12 +67,18 @@ No exceptions to the architecture rules. Points 1 and 2 need a decision from you
    (b) a separate `label` table: names stored once, easier to rename later, but unused labels need cleaning up;
    (c) derive it from the slug: no migration, but "RLHF" shows as "rlhf".
    **Recommend (a):** the least to maintain while renaming is out of scope.
+   *Settled 2027-01-02: (a).*
 2. **History of my own labels.** `rating` keeps every LLM score. For mine: (a) one row per article and topic,
    updated when I change my mind and deleted when I clear it; (b) keep every click as history.
    **Recommend (a):** undoing a click says nothing useful for M9, and the unique index also stops a double click from
    storing two rows. This makes an exception to "history is kept" for user ratings, T-051's "great" included.
+   *Settled 2027-01-02: (a).*
 3. **Renaming or merging labels.** **Recommend:** not now. Until then, a misspelt label is fixed by clearing it on
    each article that has it.
+   *Settled 2027-01-02: not now.*
 4. **What counts as the same label.** (a) Ignore only case and extra spaces, as the ticket says: "open-source" and
    "open source" are two labels. (b) Ignore hyphens too. Ignoring all punctuation is out, since it merges `C++` with `C`.
    **Recommend (a):** the picker shows existing labels before you type a new one, which catches the rest.
+   *Settled 2027-01-02: (a).*
+
+*Go-ahead 2027-01-02*
