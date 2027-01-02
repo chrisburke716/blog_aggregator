@@ -94,3 +94,46 @@ No exceptions to the architecture rules. Points 1 and 2 need a decision from you
 - **Step 4** Red: 6 API tests failed (no `labels` on the detail, 404/405 on the routes). Green with the router and
   schemas.
 - **Step 5** `make gen-api`, `labels: []` in the article fixture, `docs/architecture.md`.
+
+## Review
+`/multi-review` on PR #59 (bugs, ponytail, spec, frontend). Each fix has a test that was seen failing first.
+
+Fixed:
+- A label could be unreachable or duplicated when a topic's name differs from its key (3 reviewers; can't happen with
+  today's three topics). Keys are now matched before names, and stored labels are matched by name too.
+- A label made only of control characters (U+001C) was stored with a blank name; now a 422.
+- After a topic was renamed and then removed, its label showed different names in the picker and on articles. The
+  newest name is now used everywhere.
+
+Dropped:
+- Composed and decomposed Unicode ("Café") count as different labels (nit). One person typing on one keyboard
+  produces one form.
+
+## Lessons
+- The plan said "matches a topic's key or its name" without saying which wins. Matching rules need their order
+  written down in the plan, with a case where name and key disagree.
+- `git log HEAD..origin/main` in the same command as a `git push` trips the merge hook's push-to-main check. Run them
+  separately.
+
+## Manual QA
+API only; the UI is T-050. Start it with `make dev` and open `/docs` on the URL it prints.
+
+### Walkthrough
+1. [ ] `GET /api/labels`: the three scored topics, `is_topic: true`.
+2. [ ] `PUT /api/documents/{document_id}/labels` on an article you know (the number in its page URL), with
+   `{"label": "llm EVALS", "applies": true}`: returns one label, key `llm_evals`, name "LLM evals", `applies: true`.
+3. [ ] The same article with a label of your own, such as `{"label": "Formal methods", "applies": true}`: both labels
+   come back, and `GET /api/labels` now lists yours last, `is_topic: false`.
+4. [ ] Mark the topic wrong: `{"label": "LLM evals", "applies": false}`. `GET /api/documents/{document_id}` shows
+   `applies: false` in `labels`, while `scores` and `priority` are as before.
+5. [ ] Clear both with `"applies": null`: `labels` is empty, and your label is gone from `GET /api/labels`.
+
+### /qa checks
+1. [ ] The migration runs on a copy of the real database: the number of ratings and the sum of their scores are
+   unchanged, and every `label` is empty.
+2. [ ] On that copy, marking an article's top topic wrong leaves its `top_topic`, `scores`, `priority` and place in
+   Suggestions (`sort=priority`) unchanged.
+3. [ ] Two identical PUTs sent at the same time both return 200 and leave one row.
+4. [ ] `CI/CD`, `C++`, an emoji and a 50-character label work and come back exactly as typed; 51 characters, blank, a
+   missing `applies` and an unknown article give 422, 422, 422 and 404.
+5. [ ] The article page and Suggestions look the same as before for a labelled article, with no console errors.

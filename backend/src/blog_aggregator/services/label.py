@@ -3,6 +3,7 @@ from datetime import datetime
 
 from sqlalchemy.orm import Session
 
+from blog_aggregator.models import Rating
 from blog_aggregator.repos.document import DocumentRepo
 from blog_aggregator.repos.rating import RatingRepo
 from blog_aggregator.services.document import DocumentNotFoundError
@@ -50,42 +51,49 @@ class LabelService:
 
     def for_document(self, document_id: int) -> list[ArticleLabel]:
         """Topics first, in topic-file order, then my own labels by name."""
-        names = {t.dimension: t.name for t in self._topics}
-        order = list(names)
-        labels = [
-            (r.dimension, names.get(r.dimension, r.label or ""), r)
-            for r in self._ratings.labels(document_id)
-        ]
-        labels.sort(
-            key=lambda row: (
-                order.index(row[0]) if row[0] in names else len(order),
-                row[1].casefold(),
-            )
-        )
+        order = [t.dimension for t in self._topics]
+        names = self._names()
+
+        def position(rating: Rating) -> tuple[int, str]:
+            d = rating.dimension
+            return (order.index(d) if d in order else len(order), names[d].casefold())
+
         return [
-            ArticleLabel(dimension.removeprefix(_PREFIX), name, r.score == 1, r.created_at)
-            for dimension, name, r in labels
+            ArticleLabel(
+                r.dimension.removeprefix(_PREFIX), names[r.dimension], r.score == 1, r.created_at
+            )
+            for r in sorted(self._ratings.labels(document_id), key=position)
         ]
 
     def choices(self) -> list[LabelChoice]:
         """All current topics, in file order, then my own labels that apply to some article."""
-        topics = {t.dimension for t in self._topics}
+        names = self._names()
         own = [
-            LabelChoice(dimension.removeprefix(_PREFIX), name, is_topic=False)
-            for dimension, name in self._ratings.applied_labels().items()
-            if dimension not in topics
+            LabelChoice(dimension.removeprefix(_PREFIX), names[dimension], is_topic=False)
+            for dimension in self._ratings.applied_dimensions()
+            - {t.dimension for t in self._topics}
         ]
         return [
             *(LabelChoice(t.key, t.name, is_topic=True) for t in self._topics),
             *sorted(own, key=lambda c: c.name.casefold()),
         ]
 
+    def _names(self) -> dict[str, str]:
+        return self._ratings.label_names() | {t.dimension: t.name for t in self._topics}
+
     def _resolve(self, label: str) -> tuple[str, str]:
         key = _key(label)
+        names = self._names()
+        # keys before names: a topic's name can equal the key of one of my labels
+        if (name := names.get(_PREFIX + key)) is not None:
+            return key, name
         for t in self._topics:
-            if key in (_key(t.key), _key(t.name)):
+            if key == _key(t.name):
                 return t.key, t.name
-        return key, self._ratings.label_name(_PREFIX + key) or " ".join(label.split())
+        for dimension, name in names.items():
+            if key == _key(name):
+                return dimension.removeprefix(_PREFIX), name
+        return key, " ".join(label.split())
 
 
 def _key(text: str) -> str:

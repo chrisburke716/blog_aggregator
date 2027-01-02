@@ -100,14 +100,15 @@ class RatingRepo:
         # set_label writes past the identity map, so refresh rows already loaded
         return list(self.session.scalars(query.execution_options(populate_existing=True)))
 
-    def label_name(self, dimension: str) -> str | None:
-        query = select(Rating.label).where(Rating.dimension == dimension, _IS_LABEL)
-        return self.session.scalars(query.order_by(Rating.id).limit(1)).first()
-
-    def applied_labels(self) -> dict[str, str]:
-        """Dimension -> name of every label with score 1 on at least one article."""
-        query = select(Rating.dimension, Rating.label).where(_IS_LABEL, Rating.score == 1)
+    def label_names(self) -> dict[str, str]:
+        """Dimension -> name of every label; the newest row's, if a topic was renamed."""
+        query = select(Rating.dimension, Rating.label).where(_IS_LABEL).order_by(Rating.id)
         return {dimension: name or "" for dimension, name in self.session.execute(query)}
+
+    def applied_dimensions(self) -> set[str]:
+        """Dimensions I gave score 1 on at least one article."""
+        query = select(Rating.dimension).where(_IS_LABEL, Rating.score == 1)
+        return set(self.session.scalars(query))
 
 
 def _needs(dimension: str, prompt_hash: str, outdated: bool) -> ColumnElement[bool]:

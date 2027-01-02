@@ -162,3 +162,44 @@ def test_a_topic_removed_from_the_file_stays_as_my_label(
         ("llm_evals", True),
         ("agents", False),
     ]
+
+
+def test_a_label_left_by_a_removed_topic_is_still_matched_by_name(
+    service: LabelService, session: Session, make_document: Callable[..., Document]
+) -> None:
+    doc, other = make_document(), make_document()
+    service.set(doc.id, "building agents", True)
+    later = LabelService(session, TOPICS[:1])
+
+    later.set(other.id, "Building agents", True)
+    later.set(doc.id, "Building agents", None)
+
+    assert _labels(later, other) == [("agents", "Building agents", True)]
+    assert _labels(later, doc) == []
+
+
+def test_my_label_can_be_cleared_after_a_topic_takes_its_name(
+    service: LabelService, session: Session, make_document: Callable[..., Document]
+) -> None:
+    doc = make_document()
+    LabelService(session, TOPICS[:1]).set(doc.id, "building agents", True)
+    assert [key for key, _, _ in _labels(service, doc)] == ["building_agents"]
+
+    service.set(doc.id, "building_agents", None)
+
+    assert _labels(service, doc) == []
+
+
+def test_a_label_has_one_name_everywhere_after_its_topic_was_renamed_and_removed(
+    service: LabelService, session: Session, make_document: Callable[..., Document]
+) -> None:
+    first, second = make_document(), make_document()
+    service.set(first.id, "agents", True)
+    renamed = LabelService(session, [Topic("agents", "Agent building", "", "hash-a")])
+    renamed.set(second.id, "agents", False)
+
+    later = LabelService(session, [])
+
+    assert [c.name for c in later.choices()] == ["Agent building"]
+    assert _labels(later, first) == [("agents", "Agent building", True)]
+    assert _labels(later, second) == [("agents", "Agent building", False)]

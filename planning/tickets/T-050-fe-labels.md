@@ -24,3 +24,10 @@ add another label.
    articles at the plan gate.
 2. **Topics with a low score.** Every topic's score shows on the page, most of them near 0. Lean: all can be
    confirmed or rejected, with no extra emphasis on the low ones.
+
+## Carried over
+- From T-049: `labels[].key` equals `scores[].topic` for a scored topic. Send the key back as `label` to confirm
+  (`applies: true`), reject (`false`) or clear (`null`). `GET /api/labels` is the picker's list, topics first.
+- From T-049's review: after a change, refetch the article instead of caching the PUT's response (quick clicks can
+  answer out of order), and refresh the picker's own query key, or a new label won't show in it. `test/handlers.ts` has no
+  handlers for the two new endpoints yet.

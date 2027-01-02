@@ -72,6 +72,7 @@ def test_labelling_an_unknown_article_is_404(client: TestClient) -> None:
     "body",
     [
         {"label": "  ", "applies": True},
+        {"label": "\x1c", "applies": True},
         {"label": "x" * 51, "applies": True},
         {"label": "x"},
     ],
