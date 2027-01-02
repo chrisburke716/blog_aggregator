@@ -2,7 +2,7 @@
 id: T-048
 title: "Notes: create and open an article's Obsidian note"
 milestone: M11
-status: in-progress
+status: done
 blocked_by: []
 ---
 
@@ -158,19 +158,19 @@ already wires Save and Done; `ArticleView` gets `key={id}`, so an error doesn't 
 - The file name needed a second look only because real IDs reach into the 2020s: checking a naming rule against the real
   DB during planning paid off.
 - Writing steps 2 and 3's tests together gave one red run for two steps; one step at a time would show more.
-- The workflow needs no change.
+- The QA gate report must link the ticket file, since that is where the boxes are ticked; now a rule in `/orchestrate`.
 
 ## Manual QA
 ### Walkthrough
 Uses your real notes folder, so pick articles that are also in main (any older one): the notes are ones to keep.
-1. [ ] In this worktree, run `make migrate`, then `make dev BLOG_AGG_NOTES_DIR="<your notes folder>"` and, in a second
+1. [x] In this worktree, run `make migrate`, then `make dev BLOG_AGG_NOTES_DIR="<your notes folder>"` and, in a second
    terminal, `make dev-fe`. Open the frontend URL it prints, then any article: a **Notes** button sits next to Save and
    Done.
-2. [ ] Click **Notes**. The browser may ask once to open Obsidian; allow it. Obsidian opens a new, blank note named
+2. [x] Click **Notes**. The browser may ask once to open Obsidian; allow it. Obsidian opens a new, blank note named
    `<title> (a<id>)`, with title, author, published, url, app and article_id as properties. No empty tab is left.
-3. [ ] Write a line in the note, go back to the article and click **Notes** again: the same note opens, with your line.
-4. [ ] Rename the note in Obsidian, keeping `(a<id>)`, and move it to a subfolder. Click **Notes**: the same note opens.
-5. [ ] With main's `make dev` and `make dev-fe` running, click the `app` property: the article's page opens.
+3. [x] Write a line in the note, go back to the article and click **Notes** again: the same note opens, with your line.
+4. [x] Rename the note in Obsidian, keeping `(a<id>)`, and move it to a subfolder. Click **Notes**: the same note opens.
+5. [x] With main's `make dev` and `make dev-fe` running, click the `app` property: the article's page opens.
 
 ### /qa checks
 /qa run 2027-01-02 at ba7f8be:

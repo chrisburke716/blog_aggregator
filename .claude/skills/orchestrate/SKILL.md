@@ -79,5 +79,7 @@ Ran: <step>: <outcome> (<short sha>), one line each since the last gate (or "not
 You: <exactly what to answer, run or decide>
 Next: /orchestrate <id> after that
 ```
-At the QA gate, `You:` gives the explainer path first (read it before the walkthrough), then lists the walkthrough and needs-you items and says: run them, tick each one (or note what
-failed), then re-run. Ticking is how the gate opens; `/qa` never ticks those.
+At the QA gate, `You:` gives the explainer path first (read it before the walkthrough), then the ticket file, both as
+Markdown links with the absolute path (`[T-NNN-slug.md](/abs/path/planning/tickets/T-NNN-slug.md)`) so the user can open
+them from the reply. Then it lists the walkthrough and needs-you items and says: run them, tick each one in the ticket
+(or note what failed), then re-run. Ticking is how the gate opens; `/qa` never ticks those.
