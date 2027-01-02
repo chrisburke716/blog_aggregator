@@ -121,7 +121,7 @@ Go-ahead for points 1-4 given 2027-01-02. Point 5 was the plan's own stop; answe
     added to the `frontend` skill. `make check` green.
 - **Step 2** (2027-01-02): palette chosen (open point 5). The playground got a build script that links the packages of the checkout it
   builds from; checked by building from both the main checkout and this worktree.
-- **Step 3** (2027-01-02): palette and `contrastThreshold: 4.5` in `theme.ts`, with `theme.test.ts` (nine pairs). Red run with a pale primary
+- **Step 3** (2027-01-02): palette and `contrastThreshold: 4.5` in `theme.ts`, with `theme.test.tsx` (nine pairs). Red run with a pale primary
   (`#f1824b`): links on background, links on surface and followed dots failed; the other six passed.
 - **Step 4** (2027-01-02): every page checked on the isolated stack with a copy of the real data: Suggestions, All feeds, a followed and a suggested
   feed, Library, two articles, Graph, both dialogs, success and error messages, 404. A sweep of all visible text found none below 4.5:1; console clean.
@@ -160,11 +160,22 @@ Run `make dev` and `make dev-fe` in this worktree and open the URL `make dev-fe`
 4. [ ] Open Graph. Expected: indigo followed feeds, green suggested feeds, a legend on a white strip, and labels readable across the lines.
 
 ### /qa checks
-1. [ ] Every page (Suggestions, All feeds, a followed feed, a suggested feed, Library, an article, Graph, 404): no visible enabled text below 4.5:1.
-2. [ ] Article content: code, quote, table and math are all readable, and code blocks differ from the page background.
-3. [ ] Dates and source lines use the muted color; titles use the text color.
-4. [ ] Graph: the canvas shows the primary and secondary colors, and the legend dots are at least 3:1 on what is behind them.
-5. [ ] Graph: labels are outlined where they cross links.
-6. [ ] A selected sidebar row reached with the keyboard: its second line is at least 4.5:1.
-7. [ ] Add feed and Remove feed dialogs, a success message and an error message are readable.
-8. [ ] No console errors or warnings.
+/qa run 2027-01-02 at 20616c4 (the first run, at 4ab5def, failed check 7 on a hovered Dismiss label; fixed):
+1. [x] Every page (Suggestions, All feeds, a followed feed, a suggested feed, Library, an article, Graph, 404): no visible enabled text below 4.5:1.
+   (QA: copy of the real data; 7 to 397 text elements per page, none below)
+2. [x] Article content: code, quote, table and math are all readable, and code blocks differ from the page background.
+   (QA: code 13.5:1 on `#eeeeee` against a `#f7f7f8` page, quote 5.8:1, table 14.6:1; 88 formulas rendered)
+3. [x] Dates and source lines use the muted color; titles use the text color.
+   (QA: `#566273` and `#1b2430`)
+4. [x] Graph: the canvas shows the primary and secondary colors, and the legend dots are at least 3:1 on what is behind them.
+   (QA: both colors on the canvas; dots 12.3:1 and 3.03:1)
+5. [x] Graph: labels are outlined where they cross links.
+   (QA: seen in the screenshot; later dots still cover some labels, pre-existing, carried to T-054)
+6. [x] A selected sidebar row reached with the keyboard: its second line is at least 4.5:1.
+   (QA: 10:1)
+7. [x] Add feed and Remove feed dialogs, a success message and an error message are readable.
+   (QA: none below 4.5:1, including the hovered Dismiss button)
+8. [x] No console errors or warnings.
+   (QA: none, apart from the forced 500 for the error message)
+
+Explainer: ~/explainers/2027-01-02-T-058-color-design.html at 20616c4
