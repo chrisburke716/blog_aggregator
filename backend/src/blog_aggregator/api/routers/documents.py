@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, status
 
-from blog_aggregator.api.deps import DocumentServiceDep, NoteServiceDep
+from blog_aggregator.api.deps import DocumentServiceDep, LabelServiceDep, NoteServiceDep
 from blog_aggregator.api.schemas.document import (
     DocumentDetail,
     DocumentPage,
@@ -11,6 +11,7 @@ from blog_aggregator.api.schemas.document import (
     TopicScore,
 )
 from blog_aggregator.api.schemas.feed import ErrorDetail
+from blog_aggregator.api.schemas.label import ArticleLabel
 from blog_aggregator.models import Triage
 from blog_aggregator.services.document import (
     DocumentAction,
@@ -53,13 +54,16 @@ def list_documents(
     response_model=DocumentDetail,
     responses={404: {"description": "No such document"}},
 )
-def get_document(document_id: int, service: DocumentServiceDep) -> DocumentDetail:
+def get_document(
+    document_id: int, service: DocumentServiceDep, labels: LabelServiceDep
+) -> DocumentDetail:
     try:
         document = service.get_document(document_id)
     except DocumentNotFoundError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Document not found") from None
     detail = DocumentDetail.model_validate(document)
     detail.scores = [TopicScore.model_validate(s) for s in service.topic_scores(document)]
+    detail.labels = [ArticleLabel.model_validate(x) for x in labels.for_document(document_id)]
     links, linked_from = service.links(document)
     detail.links = [DocumentSummary.model_validate(d) for d in links]
     detail.linked_from = [DocumentSummary.model_validate(d) for d in linked_from]

@@ -200,3 +200,45 @@ def test_refresh_priorities_drops_a_removed_topic_without_calling_the_api(
     session.refresh(doc)
     assert doc.priority == 0.2
     assert client.calls == []
+
+
+def _label(session: Session, doc: Document, topic: Topic, score: float) -> None:
+    session.add(
+        Rating(
+            document_id=doc.id,
+            dimension=topic.dimension,
+            score=score,
+            scale="binary",
+            rater=Rater.USER,
+        )
+    )
+    session.commit()
+
+
+def test_a_topic_i_labelled_is_still_scored_by_the_llm(
+    session: Session, make_document: Callable[..., Document]
+) -> None:
+    doc = make_document(published_at=RECENT)
+    _label(session, doc, AGENTS, 1)
+    client = FakeDecisions({"agents": 0.3})
+
+    assert _service(session, client, [AGENTS]).score_pending() == 1
+
+    session.refresh(doc)
+    assert len(client.calls) == 1
+    assert doc.priority == 0.3
+
+
+def test_a_wrong_topic_mark_does_not_change_priority(
+    session: Session, make_document: Callable[..., Document]
+) -> None:
+    doc = make_document(published_at=RECENT)
+    service = _service(session, FakeDecisions({"agents": 0.8}), [AGENTS])
+    service.score([doc])
+    _label(session, doc, AGENTS, 0)
+
+    assert service.refresh_priorities() == 0
+    service.score([doc])
+
+    session.refresh(doc)
+    assert doc.priority == 0.8

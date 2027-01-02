@@ -6,7 +6,7 @@ from datetime import timedelta
 
 from fastapi import FastAPI
 
-from blog_aggregator.api.routers import documents, feeds, health
+from blog_aggregator.api.routers import documents, feeds, health, labels
 from blog_aggregator.clients.decisions import decision_client
 from blog_aggregator.clients.feed import FeedClient, default_http_client
 from blog_aggregator.clients.notes import NotesFolder
@@ -64,4 +64,5 @@ def create_app(settings: Settings | None = None, feed_client: FeedClient | None 
     app.include_router(health.router, prefix="/api")
     app.include_router(feeds.router, prefix="/api")
     app.include_router(documents.router, prefix="/api")
+    app.include_router(labels.router, prefix="/api")
     return app

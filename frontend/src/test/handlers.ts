@@ -51,6 +51,7 @@ export const detail: Schemas['DocumentDetail'] = {
   scores: [],
   links: [],
   linked_from: [],
+  labels: [],
 };
 
 export const metadataFeed: Schemas['FeedResponse'] = {

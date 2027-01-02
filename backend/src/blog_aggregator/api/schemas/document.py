@@ -2,6 +2,7 @@ from datetime import datetime
 
 from pydantic import AliasPath, BaseModel, ConfigDict, Field
 
+from blog_aggregator.api.schemas.label import ArticleLabel
 from blog_aggregator.models import ContentStatus, FeedStatus, Triage
 
 
@@ -41,6 +42,7 @@ class DocumentDetail(DocumentSummary):
     content_html: str | None
     # filled by the router; required in the response schema
     scores: list[TopicScore] = []
+    labels: list[ArticleLabel] = Field(default=[], description="My own topic ratings")
     links: list[DocumentSummary] = Field(default=[], description="Articles this one links to")
     linked_from: list[DocumentSummary] = Field(default=[], description="Articles linking to it")
 

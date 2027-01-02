@@ -82,3 +82,15 @@ No exceptions to the architecture rules. Points 1 and 2 need a decision from you
    *Settled 2027-01-02: (a).*
 
 *Go-ahead 2027-01-02*
+
+## Build log
+- **Step 1** Red: 5 new tests failed on the user rating winning (`{'relevance:a': 0.0} == {'relevance:a': 0.9}`, top
+  topic `b` instead of `a`, the labelled article never sent to the LLM, `refresh_priorities` changing 1). Green after
+  filtering both queries on `rater = llm`.
+- **Step 2** Red: no `IntegrityError` on a second user rating; `no such column: label` after migrating. Green with the
+  model change and migration `65315fa7ba0a` (add column, add partial index; no data touched).
+- **Step 3** Red: 12 service tests failed against a stub that stored nothing. Green with `RatingRepo`'s label methods
+  and `LabelService`. Deviation: the repo's label methods are tested through the service, not again on their own.
+- **Step 4** Red: 6 API tests failed (no `labels` on the detail, 404/405 on the routes). Green with the router and
+  schemas.
+- **Step 5** `make gen-api`, `labels: []` in the article fixture, `docs/architecture.md`.

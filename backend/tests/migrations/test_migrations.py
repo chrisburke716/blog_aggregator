@@ -244,3 +244,32 @@ def test_skipped_links_to_stored_documents_are_repointed(tmp_path: Path) -> None
         ("https://a.com/p/2", "skipped", None),
         ("https://a.com/x", "skipped", None),
     ]
+
+
+def test_adding_labels_keeps_existing_ratings(tmp_path: Path) -> None:
+    db_url = f"sqlite:///{tmp_path / 'm.db'}"
+    cfg = Config(BACKEND_DIR / "alembic.ini")
+    cfg.cmd_opts = type("Opts", (), {"x": [f"db_url={db_url}"]})()  # type: ignore[assignment]
+    command.upgrade(cfg, "87c9cdc80bc7")
+    engine = create_db_engine(db_url)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO document (url, source, dedupe_key, content_status, extra,"
+                " created_at, updated_at) VALUES ('u', 'link', 'u', 'extracted', '{}',"
+                " '2026-12-29', '2026-12-29')"
+            )
+        )
+        for score in (0.2, 0.9):
+            conn.execute(
+                text(
+                    "INSERT INTO rating (document_id, dimension, score, scale, rater, created_at)"
+                    " VALUES (1, 'relevance:a', :score, 'prob', 'llm', '2026-12-29')"
+                ),
+                {"score": score},
+            )
+    command.upgrade(cfg, "head")
+    with engine.connect() as conn:
+        rows = conn.execute(text("SELECT score, label FROM rating ORDER BY id")).all()
+    engine.dispose()
+    assert [tuple(r) for r in rows] == [(0.2, None), (0.9, None)]
