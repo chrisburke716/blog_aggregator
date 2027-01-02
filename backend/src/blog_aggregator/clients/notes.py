@@ -1,4 +1,5 @@
 import os
+from contextlib import suppress
 from pathlib import Path
 
 
@@ -14,6 +15,8 @@ class NotesFolder:
 
     def find(self, document_id: int) -> Path | None:
         # Names only: reading a note that iCloud has offloaded downloads it, about 1 s each.
+        # "a": a name of my own ending in a year, "(2026).md", must not match. Kept in step with
+        # _file_name in services/note.py.
         suffix = f"(a{document_id}).md"
         try:
             # onerror: os.walk skips unreadable folders by default, which would look like "no note".
@@ -40,7 +43,8 @@ class NotesFolder:
             with file:
                 file.write(data)
         except OSError as exc:
-            path.unlink(missing_ok=True)
+            with suppress(OSError):
+                path.unlink(missing_ok=True)
             raise NotesFolderError(f"Can't create the note: {exc.strerror}") from exc
         return path
 

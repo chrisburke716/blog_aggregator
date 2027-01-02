@@ -46,6 +46,7 @@ function ArticlePage() {
         >
           Back
         </NavLink>
+        {/* key: a Save or Notes error must not follow to the next article. */}
         {Number.isInteger(id) && id > 0 ? <ArticleView key={id} id={id} /> : <NotFound />}
       </Stack>
     </Container>

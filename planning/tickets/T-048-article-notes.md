@@ -144,3 +144,44 @@ already wires Save and Done; `ArticleView` gets `key={id}`, so an error doesn't 
 
 **Step 6** Docs: architecture.md "Article notes", frontend skill exception, CLAUDE.md worktree line, Q-15 resolved.
 `make check`: 434 backend and 229 frontend tests pass.
+
+## Review
+`/multi-review` on 2027-01-02 (bugs, ponytail, spec, frontend): no blockers.
+- **Fixed:** a failed cleanup after a failed write hid the readable 503 behind a 500 (test first); the message handling
+  copied between `useDocumentAction` and `useOpenNote` is one helper; comments on why the ID has an `a` and why
+  `ArticleView` has a `key`; architecture.md says to move old notes away if main's DB is rebuilt, since IDs restart.
+- **Dropped:** `published` is the UTC date while the page shows the local one. Kept: feeds that send only a date arrive
+  as midnight UTC, and a local date west of it would be a day early. Running `uvicorn` directly in a worktree, without
+  `make dev`, still uses the real folder: outside the documented commands.
+
+### Lessons
+- The file name needed a second look only because real IDs reach into the 2020s: checking a naming rule against the real
+  DB during planning paid off.
+- Writing steps 2 and 3's tests together gave one red run for two steps; one step at a time would show more.
+- The workflow needs no change.
+
+## Manual QA
+### Walkthrough
+Uses your real notes folder, so pick articles that are also in main (any older one): the notes are ones to keep.
+1. [ ] In this worktree, run `make migrate`, then `make dev BLOG_AGG_NOTES_DIR="<your notes folder>"` and, in a second
+   terminal, `make dev-fe`. Open the frontend URL it prints, then any article: a **Notes** button sits next to Save and
+   Done.
+2. [ ] Click **Notes**. The browser may ask once to open Obsidian; allow it. Obsidian opens a new, blank note named
+   `<title> (a<id>)`, with title, author, published, url, app and article_id as properties. No empty tab is left.
+3. [ ] Write a line in the note, go back to the article and click **Notes** again: the same note opens, with your line.
+4. [ ] Rename the note in Obsidian, keeping `(a<id>)`, and move it to a subfolder. Click **Notes**: the same note opens.
+5. [ ] With main's `make dev` and `make dev-fe` running, click the `app` property: the article's page opens.
+
+### /qa checks
+1. [ ] API: `POST /api/documents/{id}/note` returns 200 and an encoded `obsidian://open?path=` link; the file exists in
+   the QA notes folder with the article's properties, and not anywhere else.
+2. [ ] API: a second call returns the same link, and text added to the note is still there.
+3. [ ] API: after a rename that keeps the ID and a move to a subfolder, the link points to the new place.
+4. [ ] API: an unknown article gives 404; `save` and `done` still work.
+5. [ ] UI: the Notes button looks right next to Save and Done; clicking it requests the `obsidian://` link and the
+   article stays on screen.
+6. [ ] UI: with the notes folder gone, clicking Notes shows a readable error under the buttons, and the folder isn't
+   created. After the folder is back, the next click works and the error is gone.
+7. [ ] UI: an untitled article's note is `Untitled (a<id>).md`.
+8. [ ] UI: the button is reachable with Tab and works with Enter.
+9. [ ] UI: no console errors or warnings on the article page, apart from the failed request in check 6.

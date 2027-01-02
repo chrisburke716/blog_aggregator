@@ -62,12 +62,11 @@ def test_an_unreadable_subfolder_is_an_error_not_a_missing_note(
         locked.chmod(0o700)
 
 
-def test_a_failed_write_leaves_no_partial_note(
-    notes: NotesFolder, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+@pytest.fixture
+def full_disk(monkeypatch: pytest.MonkeyPatch) -> None:
     real_open = Path.open
 
-    def full_disk(self: Path, *args: object, **kwargs: object) -> object:
+    def open_full(self: Path, *args: object, **kwargs: object) -> object:
         file = real_open(self, *args, **kwargs)  # type: ignore[call-overload]
 
         class Full:
@@ -83,7 +82,23 @@ def test_a_failed_write_leaves_no_partial_note(
 
         return Full()
 
-    monkeypatch.setattr(Path, "open", full_disk)
+    monkeypatch.setattr(Path, "open", open_full)
+
+
+@pytest.mark.usefixtures("full_disk")
+def test_a_failed_write_leaves_no_partial_note(notes: NotesFolder, tmp_path: Path) -> None:
     with pytest.raises(NotesFolderError, match="No space left"):
         notes.create("Post (a1).md", "some text")
     assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.usefixtures("full_disk")
+def test_a_failed_cleanup_still_reports_the_write_error(
+    notes: NotesFolder, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def gone(self: Path, missing_ok: bool = False) -> None:
+        raise OSError(5, "Input/output error")
+
+    monkeypatch.setattr(Path, "unlink", gone)
+    with pytest.raises(NotesFolderError, match="No space left"):
+        notes.create("Post (a1).md", "some text")

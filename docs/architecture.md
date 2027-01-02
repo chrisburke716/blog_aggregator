@@ -383,7 +383,8 @@ returns `{obsidian_url}` (404 no such article, 503 when the folder isn't set or 
   its own `data/notes` and `/qa` its temp folder, because a worktree's article IDs can mean other articles in main.
 - **Identity:** the file name ends in `(a<id>).md` (`How to build an agent (a1234).md`), searched for by name through the
   folder's visible subfolders. Renames that keep the ID and moves inside the folder are fine; otherwise the next
-  click creates a second note. Note contents are never read: iCloud would download each offloaded one.
+  click creates a second note. IDs belong to one database: if main's `data/app.db` is ever rebuilt from scratch,
+  move the old notes away first. Note contents are never read: iCloud would download each offloaded one.
 - **Content:** YAML properties only (`title`, `author`, `published`, `url`, `app`, `article_id`), written once. An
   existing file is never changed. `app` always points at main's frontend (`http://localhost:5173`).
 
