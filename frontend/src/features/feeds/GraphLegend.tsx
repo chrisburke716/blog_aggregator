@@ -6,7 +6,21 @@ type Props = { followedColor: string; candidateColor: string; lineColor: string 
 
 export function GraphLegend({ followedColor, candidateColor, lineColor }: Props) {
   return (
-    <Stack direction="row" spacing={3} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+    <Stack
+      role="group"
+      aria-label="Legend"
+      direction="row"
+      spacing={3}
+      // On the graph's surface, not the page background: the suggested color is below 3:1 there.
+      sx={{
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        bgcolor: 'background.paper',
+        borderRadius: 1,
+        px: 2,
+        py: 1,
+      }}
+    >
       <Swatch color={followedColor} label="Followed" round />
       <Swatch color={candidateColor} label="Suggested" round />
       <Swatch color={followedColor} label="Between followed feeds" />

@@ -29,4 +29,4 @@ See at a glance on the graph what kind of source each feed is.
 - From T-058: try the category colors in its playground, which shows the app's real pages with color pickers and contrast checks.
   `~/explainers/color-playground/` (README there; `build.sh <checkout>`). Add one role per category, and refresh its data once the API
   returns categories.
-- From T-058: category dots need 3:1 against the graph's surface; extend `frontend/src/theme.test.ts` with each new color.
+- From T-058: category dots need 3:1 against the graph's surface; extend `frontend/src/theme.test.tsx` with each new color.

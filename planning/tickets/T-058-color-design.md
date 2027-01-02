@@ -58,7 +58,8 @@ Contrast now: links on background 5.4:1, white on the top bar 5.9:1; both pass A
    Graph, the dialogs, and an error and a success message. Fix any place that ignores the theme. Files: `.claude/skills/frontend/SKILL.md` (the
    contrast rule), the decision log (the palette).
 
-Later tickets: T-054 (category colors on the graph) already plans to take its colors from the theme, so nothing to carry over.
+Later tickets: T-054 (category colors on the graph) already plans to take its colors from the theme; its "Carried over" section has the playground
+and the contrast rule.
 
 ### Open points
 No architecture exceptions needed.
@@ -125,3 +126,42 @@ Go-ahead for points 1-4 given 2027-01-02. Point 5 was the plan's own stop; answe
 - **Step 4** (2027-01-02): every page checked on the isolated stack with a copy of the real data: Suggestions, All feeds, a followed and a suggested
   feed, Library, two articles, Graph, both dialogs, success and error messages, 404. A sweep of all visible text found none below 4.5:1; console clean.
   - Fixed: code blocks were `grey.100`, nearly the new background color, so they vanished. Now `grey.200`.
+
+## Review
+`/multi-review` on 2027-01-02 (bugs, ponytail, spec, frontend). No bugs in behavior.
+
+Fixed (red first: the filled warning and info rows, the focused row and the legend test failed):
+- The legend's "Suggested" dot sat on the page background, where the chosen green is 2.83:1 (ponytail, spec). The legend now sits on the
+  surface color, like the graph; the palette is unchanged.
+- Nothing tested `contrastThreshold` (bugs, frontend): added rows for filled warning and info messages, which fail without it.
+- Muted text on a sidebar row that is both selected and keyboard-focused was 3.95:1 (frontend). It turns full strength there.
+- Graph labels nearly vanished where they cross the dark indigo links, 1.27:1 (bugs). Labels now have a surface-colored outline.
+- Code blocks had no contrast rows (bugs): added.
+- The plan said nothing carries over to T-054 (bugs): corrected.
+
+Dropped:
+- Faint lines to suggested feeds, and a legend line darker than they are (frontend, pre-existing): deliberate, see T-045's review.
+
+### Lessons
+- The plan's contrast pairs listed where a color is *mainly* used. List every place it shows, including legends and MUI's tints for selected
+  and focused rows.
+- A playground on the real components found a real bug (muted text) that tests and reviews had missed since the first pages.
+
+## Manual QA
+
+### Walkthrough
+Run `make dev` and `make dev-fe` in this worktree and open the URL `make dev-fe` prints.
+1. [ ] Open Suggestions. Expected: indigo top bar with white links, near-white page, dates and source lines softer than the titles.
+2. [ ] Click Feeds, then a feed in the sidebar. Expected: the current feed has a light indigo tint; outlined buttons are indigo.
+3. [ ] Open an article with code. Expected: indigo links; code blocks are a light gray box that stands out from the page.
+4. [ ] Open Graph. Expected: indigo followed feeds, green suggested feeds, a legend on a white strip, and labels readable across the lines.
+
+### /qa checks
+1. [ ] Every page (Suggestions, All feeds, a followed feed, a suggested feed, Library, an article, Graph, 404): no visible enabled text below 4.5:1.
+2. [ ] Article content: code, quote, table and math are all readable, and code blocks differ from the page background.
+3. [ ] Dates and source lines use the muted color; titles use the text color.
+4. [ ] Graph: the canvas shows the primary and secondary colors, and the legend dots are at least 3:1 on what is behind them.
+5. [ ] Graph: labels are outlined where they cross links.
+6. [ ] A selected sidebar row reached with the keyboard: its second line is at least 4.5:1.
+7. [ ] Add feed and Remove feed dialogs, a success message and an error message are readable.
+8. [ ] No console errors or warnings.

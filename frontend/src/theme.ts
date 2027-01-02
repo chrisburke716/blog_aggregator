@@ -26,6 +26,14 @@ export const theme = createTheme({
         },
       },
     },
+    MuiListItemButton: {
+      styleOverrides: {
+        root: {
+          // Selected plus keyboard focus is MUI's darkest row tint: muted text falls below 4.5:1 on it.
+          '&.Mui-selected.Mui-focusVisible .MuiListItemText-secondary': { color: 'inherit' },
+        },
+      },
+    },
     MuiButton: { defaultProps: { disableElevation: true } },
   },
 });
