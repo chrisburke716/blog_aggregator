@@ -2,7 +2,7 @@
 id: T-047
 title: "Spike: create and open an Obsidian note from outside"
 milestone: M11
-status: in-progress
+status: done
 blocked_by: []
 ---
 

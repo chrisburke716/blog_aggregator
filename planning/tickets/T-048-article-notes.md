@@ -3,7 +3,7 @@ id: T-048
 title: "Notes: create and open an article's Obsidian note"
 milestone: M11
 status: todo
-blocked_by: [T-047]
+blocked_by: []
 ---
 
 ## Problem
@@ -29,7 +29,6 @@ A Notes button on the article page opens the article's note in Obsidian, creatin
   escaped in YAML.
 - Worktrees share main's `backend/.env`: `/qa`, tests and worktree dev servers must not write to the real vault.
 - The app link must point at the main app (:5173), not a worktree's port.
-
 - From T-047: open the note with `location.assign` in the same tab (`target="_blank"` leaves an empty tab), with the whole
   path percent-encoded. Check that the note exists first: for a missing one only Obsidian shows an error. No wait is
   needed after writing it.
