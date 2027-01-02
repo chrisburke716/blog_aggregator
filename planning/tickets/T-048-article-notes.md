@@ -173,15 +173,25 @@ Uses your real notes folder, so pick articles that are also in main (any older o
 5. [ ] With main's `make dev` and `make dev-fe` running, click the `app` property: the article's page opens.
 
 ### /qa checks
-1. [ ] API: `POST /api/documents/{id}/note` returns 200 and an encoded `obsidian://open?path=` link; the file exists in
+/qa run 2027-01-02 at ba7f8be:
+1. [x] API: `POST /api/documents/{id}/note` returns 200 and an encoded `obsidian://open?path=` link; the file exists in
    the QA notes folder with the article's properties, and not anywhere else.
-2. [ ] API: a second call returns the same link, and text added to the note is still there.
-3. [ ] API: after a rename that keeps the ID and a move to a subfolder, the link points to the new place.
-4. [ ] API: an unknown article gives 404; `save` and `done` still work.
-5. [ ] UI: the Notes button looks right next to Save and Done; clicking it requests the `obsidian://` link and the
+   (QA: 200; `A Field Guide to Evals (a1).md` in the QA folder with its properties (no author in the feed, so none shown); `data/notes` not created)
+2. [x] API: a second call returns the same link, and text added to the note is still there.
+   (QA: same link, `my line` still at the end)
+3. [x] API: after a rename that keeps the ID and a move to a subfolder, the link points to the new place.
+   (QA: link points to `notes/sub/My name (a1).md`, no second file)
+4. [x] API: an unknown article gives 404; `save` and `done` still work.
+   (QA: 404 `Document not found`; save, done, undone and unsave all 200)
+5. [x] UI: the Notes button looks right next to Save and Done; clicking it requests the `obsidian://` link and the
    article stays on screen.
-6. [ ] UI: with the notes folder gone, clicking Notes shows a readable error under the buttons, and the folder isn't
+   (QA: outlined button level with Save and Done; one `currentTab` navigation to `obsidian://open`, same page, no new tab)
+6. [x] UI: with the notes folder gone, clicking Notes shows a readable error under the buttons, and the folder isn't
    created. After the folder is back, the next click works and the error is gone.
-7. [ ] UI: an untitled article's note is `Untitled (a<id>).md`.
-8. [ ] UI: the button is reachable with Tab and works with Enter.
-9. [ ] UI: no console errors or warnings on the article page, apart from the failed request in check 6.
+   (QA: 503, "Can't read the notes folder: No such file or directory" under the buttons, folder not created; then 200 and the alert is gone)
+7. [x] UI: an untitled article's note is `Untitled (a<id>).md`.
+   (QA: `Untitled (a2).md` (title set to null in the QA DB))
+8. [x] UI: the button is reachable with Tab and works with Enter.
+   (QA: reached by Tab, MUI's focus ripple shows as on Save and Done, Enter gives 200)
+9. [x] UI: no console errors or warnings on the article page, apart from the failed request in check 6.
+   (QA: only check 6's 503)
