@@ -195,3 +195,5 @@ Uses your real notes folder, so pick articles that are also in main (any older o
    (QA: reached by Tab, MUI's focus ripple shows as on Save and Done, Enter gives 200)
 9. [x] UI: no console errors or warnings on the article page, apart from the failed request in check 6.
    (QA: only check 6's 503)
+
+Explainer: ~/explainers/2027-01-02-T-048-article-notes.html at fa8876c
