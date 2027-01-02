@@ -30,10 +30,17 @@ A Notes button on the article page opens the article's note in Obsidian, creatin
 - Worktrees share main's `backend/.env`: `/qa`, tests and worktree dev servers must not write to the real vault.
 - The app link must point at the main app (:5173), not a worktree's port.
 
+- From T-047: open the note with `location.assign` in the same tab (`target="_blank"` leaves an empty tab), with the whole
+  path percent-encoded. Check that the note exists first: for a missing one only Obsidian shows an error. No wait is
+  needed after writing it.
+
 ### Open points (draft, with leans)
-1. **Finding the note again.** (a) Store the note's path on the article. (b) Store nothing: put the article's ID
-   in the note's front matter and search the folder for it. **Lean (b)** if T-047 shows nothing against it: it
-   survives renames and moves within the folder, and needs no migration.
+1. **Finding the note again.** T-047: a stored path breaks on any rename or move, and reading notes to search them
+   downloads the ones iCloud has offloaded, about 1 s each. (a) Store the note's path on the article. (b) Search the
+   front matter for the article's ID: survives any rename, but slow. (c) Search file names ending in `(<id>).md`
+   under the notes folder: reads nothing, survives moves within the folder and renames that keep the ID; without the
+   ID, or outside the folder, the app would create a second note. **Lean (c)**, no migration. Keep the ID in the
+   front matter too, so (b) stays possible.
 2. **File name.** *Settled 2027-01-01:* the cleaned, shortened title, then the article's ID:
    `How to build an agent (1234).md`. Easy to browse, and always unique. Without a title: `Untitled (1234).md`.
 3. **Starting text.** **Lean:** properties only, no headings, so the note starts blank.
