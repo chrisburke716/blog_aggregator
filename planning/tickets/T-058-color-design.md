@@ -2,7 +2,7 @@
 id: T-058
 title: "Design: choose the app's colors"
 milestone: M13
-status: todo
+status: in-progress
 blocked_by: []
 ---
 
@@ -20,6 +20,66 @@ Replace the placeholder colors with a palette I chose, and learn enough vocabula
 ## Out of scope
 - Dark mode, fonts, spacing and layout.
 
-## Open points (settle in /plan-ticket)
-1. **Starting points.** Lean: the current colors plus three or four contrasting palettes to react to, which is easier
-   than starting from a blank color picker.
+## Plan
+Resolves no `Q-`/`D-` question. User-visible: the app's colors (every page), nothing else. The playground isn't shipped.
+
+**What the code does today.** `theme.ts` sets four colors: primary, secondary, page background, paper. The article list and
+the article page sit straight on the page background; paper is only the graph's canvas, dialogs and menus. Primary is
+the top bar, links, outlined and contained buttons, and followed feeds on the graph. Secondary is used in one place:
+suggested feeds on the graph. Text colors are MUI's defaults (black at 87% and 60%).
+Contrast now: links on background 5.4:1, white on the top bar 5.9:1; both pass AA.
+
+1. **Playground** (outside the repo: source and data in `~/explainers/color-playground/`, built to one file,
+   `~/explainers/YYYY-MM-DD-color-playground.html`).
+   - The app's own components, not a copy: a small Vite entry imports `routeTree` and `theme.ts` from this worktree and mounts
+     the app three times with in-memory routers, at `/feeds`, one article and `/graph`, all under one `ThemeProvider`.
+     Changing a color re-renders all three.
+   - Data: JSON saved once from this worktree's copy of the DB, served by a stubbed `fetch` that refuses anything but a
+     GET. Save/Dismiss/Done therefore show the app's error message and change nothing. Captured through the API without
+     starting the scheduler, so no polling and no paid scoring.
+   - Controls: one picker per role, each saying where that color shows up; hue, saturation and lightness sliders, with the terms
+     explained beside them; palette buttons to start from (open point 1).
+   - Contrast, live, with pass/fail: text and muted text on background and surface; primary (links) on both; the label on
+     a primary button or bar. 4.5:1 for text. Graph dots on surface need 3:1 (AA for graphics).
+   - Export: the `palette` block for `theme.ts`, ready to copy.
+   - Tests: none in the repo, since nothing ships. Checked in a headless browser: all three screens render real data, a changed color reaches
+     all three including the graph canvas, a bad pair shows the warning, the export matches the pickers.
+2. **Choose** (user). The build stops here: the playground link goes to the user and "which palette" is added as an open point.
+   Settled with the exported values, pasted into this ticket.
+3. **Apply** the values. Files: `frontend/src/theme.ts` (also drop the "Placeholder look" comment) and a new
+   `frontend/src/theme.test.ts`. Set `contrastThreshold: 4.5`: MUI's default of 3 would put white labels on a
+   button too light for them.
+   Tests (MUI's `getContrastRatio`, on the theme the app uses):
+   - text, muted text and primary each reach 4.5:1 on the background and on the surface;
+   - the label on a primary button or bar reaches 4.5:1;
+   - primary and secondary each reach 3:1 on the surface (graph dots).
+   The current colors already pass most of these, so the red run also uses a deliberately pale primary.
+4. **Check every page** and update the docs. Suggestions, Feeds, a feed page, Library, an article (code, quote, table, math),
+   Graph, the dialogs, and an error and a success message. Fix any place that ignores the theme. Files: `.claude/skills/frontend/SKILL.md` (the
+   contrast rule), the decision log (the palette).
+
+Later tickets: T-054 (category colors on the graph) already plans to take its colors from the theme, so nothing to carry over.
+
+### Open points
+No architecture exceptions needed.
+1. **Starting points.** Options: (a) the current colors plus four contrasting palettes; (b) the current colors and the pickers
+   only. The four, all passing the contrast checks:
+
+   | Palette | Background | Surface | Text | Muted text | Primary | Secondary |
+   |---|---|---|---|---|---|---|
+   | Ink blue: cool, neutral | `#f5f7fa` | `#ffffff` | `#1b2430` | `#566273` | `#2b4c8c` | `#c2570c` |
+   | Forest: warm, earthy | `#f6f4ec` | `#fffdf7` | `#26291f` | `#5f6353` | `#3d5a2c` | `#a86a12` |
+   | Plum: soft, more colorful | `#faf6f8` | `#ffffff` | `#2a1f28` | `#6b5a66` | `#7a2e5d` | `#2f7f86` |
+   | Newspaper: black on white, one red | `#ffffff` | `#f4f4f4` | `#111111` | `#555555` | `#222222` | `#c8102e` |
+
+   **Recommend: (a).** Reacting to real alternatives is easier than starting from a picker.
+2. **Muted text as a sixth color.** The scope lists five roles. Dates, source lines and hints use a separate muted text color.
+   Options: (a) add a picker for it; (b) leave it at MUI's 60% black.
+   **Recommend: (a).** It is on every list row, and it is the text most likely to fail contrast.
+3. **The top bar.** It is the largest block of color, and today it is always primary. Options: (a) a switch in the playground between
+   a primary bar and a plain bar (surface color, normal text), applied in `theme.ts` if you pick plain; (b) keep it primary.
+   **Recommend: (a).** It changes the feel as much as any single color, and it is a color choice, not layout.
+4. **Is AA a warning or a rule?** The scope only asks the playground to warn. Options: (a) the playground warns, and
+   `theme.test.ts` fails `make check` on a palette below the limits; (b) warn only, no test.
+   **Recommend: (a).** It also protects later hand edits to `theme.ts`. The cost: you can't ship a failing color you like without
+   changing the test.
